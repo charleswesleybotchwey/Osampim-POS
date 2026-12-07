@@ -50,15 +50,31 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 | POST | /orders/{id}/void | sales.void | reason required; refused once a payment is confirmed |
 | POST | /orders/{id}/pay | sales.sell (+ sales.complimentary) | list of payments with client ids (replay-safe); MoMo/card/transfer need a reference; cash over-tender → change; closes when paid ≥ total, else stays open part-paid |
 
+### Sprint 1.2 — Cash sessions, refunds, quotations
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /cash-sessions/current | sales.sell | the terminal's (or cashier's) open session; 204 when none |
+| GET | /cash-sessions?outletId=&status=&from=&to= | sales.sell (+ cash_session.view_all for others' sessions) | |
+| POST | /cash-sessions | sales.cash_session.open | `{id, openingFloat, notes}`; one open session per terminal |
+| POST | /cash-sessions/{id}/movements | sales.sell (pay-out needs sales.open_drawer) | `{id, kind: PayIn|PayOut, amount, reason}` |
+| POST | /cash-sessions/{id}/close | sales.cash_session.close | `{countedCash, varianceReason, notes}` → report; reason required above `pos.cash_variance_alert` |
+| GET | /cash-sessions/{id}/report | sales.sell | X report while open, Z report when closed |
+| POST | /orders/{id}/refunds | sales.refund | `{id, lines[{orderLineId, qty}] | amount, method, reason, reference, restockItems}`; creates RFD-number + negative payment row; `OrderRefunded` event |
+| POST | /payments/{id}/reverse | sales.refund | `{reason}`; original → Reversed, negative reversal row; closed order reopens if under-paid |
+| PUT | /orders/{id} with `isQuotation: true` | sales.quotations | QUO-number, valid 14 days by default |
+| POST | /orders/{id}/convert | sales.sell | quotation → open order with a new ORD-number |
+
+Cash payments are refused without an open session when `pos.require_cash_session` is true (default).
+
 ## Planned endpoint groups (added per sprint; each ships with Swagger schemas and tests)
 
 | Sprint | Group | Key endpoints |
 |---|---|---|
 | 2.x | /catalogue (cont.) | recipes/BOM (1.3), promotions, combos |
 | 2.3 | /orders (cont.) | split/merge bills, send tickets, table binding |
-| 1.2 | /payments | `POST /orders/{id}/payments` (mixed), `POST /payments/{id}/reverse`, `POST /orders/{id}/refunds`; methods catalogue; `POST /payments/{id}/verify` |
-| 1.2 | /cash-sessions | open, pay-in/out, close with count, `GET /cash-sessions/{id}/report` |
-| 1.2 | /receipts | `GET /orders/{id}/receipt` (ESC/POS bytes or PDF), `/print-jobs` for server-side printing |
+| 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
+| 4.3 | /payments/{id}/verify | provider-side verification via gateway |
 | 1.3 | /inventory | items, units, locations, movements (receipt/issue/adjust/wastage), transfers workflow, batches, counts workflow, `GET /inventory/stock?locationId=`, valuation |
 | 1.4 | /sync | `POST /sync/outbox` (batch replay, per-item results incl. conflicts), `GET /sync/status`, device heartbeat |
 | 1.5 | /reports | sales, products, cashiers, stock; `?format=json|pdf|xlsx`; `/reports/schedules` |

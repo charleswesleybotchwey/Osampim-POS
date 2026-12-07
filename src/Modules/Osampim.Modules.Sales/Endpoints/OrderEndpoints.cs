@@ -37,6 +37,15 @@ public static class OrderEndpoints
         g.MapPost("/{id:guid}/pay", async (Guid id, PayOrderRequest req, OrderService svc, CancellationToken ct) =>
             (await svc.PayAsync(id, req, ct)).ToHttp()).RequireAuthorization(Permissions.PosSell);
 
+        g.MapPost("/{id:guid}/convert", async (Guid id, OrderService svc, CancellationToken ct) =>
+            (await svc.ConvertQuotationAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.PosSell);
+
+        g.MapPost("/{id:guid}/refunds", async (Guid id, RefundRequest req, OrderService svc, CancellationToken ct) =>
+            (await svc.RefundAsync(id, req, ct)).ToHttp()).RequireAuthorization(Permissions.PosRefund);
+
+        app.MapPost("/api/payments/{id:guid}/reverse", async (Guid id, ReversePaymentRequest req, OrderService svc, CancellationToken ct) =>
+            (await svc.ReversePaymentAsync(id, req.Reason, ct)).ToHttp()).RequireAuthorization(Permissions.PosRefund).WithTags("Sales");
+
         g.MapGet("/{id:guid}/receipt", async (Guid id, OrderService svc, CancellationToken ct) =>
         {
             var r = await svc.ReceiptAsync(id, ct);

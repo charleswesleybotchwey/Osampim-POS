@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -13,8 +13,12 @@ import { uuid, formatDateTime, cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
 import type { ModifierGroup, Product } from '@/features/catalogue/types'
 import type { CartLine } from './store'
-import { MOMO_PROVIDERS, type DiscountType, type OrderDto, type OrderSummary, type PaymentMethod, type PaymentRequest, type ReceiptDto } from './types'
+import { MOMO_PROVIDERS, type DiscountType, type OrderDto, type OrderSummary, type PaymentMethod, type PaymentRequest, type ReceiptDto, type RefundRequest } from './types'
 import { printHtml, receiptHtml } from './receipt'
+import { isDesktopApp, parseTarget, printBytes, receiptBytes } from '@/lib/printer'
+import { toast } from 'sonner'
+import { post } from '@/lib/api'
+import { SwitchField } from '@/components/ui/switch'
 import type { PosConfig } from './usePos'
 
 // ---------- Modifiers ----------
@@ -228,9 +232,26 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
 }
 
 // ---------- Receipt ----------
-export function ReceiptDialog({ orderId, cfg, onDone }: { orderId: string | null; cfg: PosConfig | undefined; onDone: () => void }) {
+/** Prints to the terminal's ESC/POS printer through the desktop app, falling back to the browser print dialog. */
+export async function printReceipt(r: ReceiptDto, cfg: PosConfig | undefined, copy = false, kickDrawer = false) {
+  const target = parseTarget(cfg?.receiptPrinter)
+  if (isDesktopApp() && target.kind !== 'browser') {
+    try { await printBytes(target, receiptBytes(r, cfg, copy, kickDrawer)); return } catch (e) { toast.error((e as Error).message) }
+  }
+  printHtml(receiptHtml(r, cfg, copy))
+}
+
+export function ReceiptDialog({ orderId, cfg, onDone, onRefund, autoPrint = false }: { orderId: string | null; cfg: PosConfig | undefined; onDone: () => void; onRefund?: (o: OrderDto) => void; autoPrint?: boolean }) {
+  const has = useSession((s) => s.has)
   const q = useQuery({ queryKey: ['receipt', orderId], enabled: !!orderId, queryFn: () => get<ReceiptDto>(`/api/orders/${orderId}/receipt`) })
   const html = useMemo(() => (q.data ? receiptHtml(q.data, cfg) : ''), [q.data, cfg])
+  const [printed, setPrinted] = useState<string | null>(null)
+  useEffect(() => {
+    if (autoPrint && q.data && printed !== q.data.order.id && isDesktopApp() && parseTarget(cfg?.receiptPrinter).kind !== 'browser') {
+      setPrinted(q.data.order.id)
+      void printReceipt(q.data, cfg, false, q.data.order.payments.some((p) => p.method === 'Cash' && p.status === 'Confirmed'))
+    }
+  }, [autoPrint, q.data, cfg, printed])
   if (!orderId) return null
   const o = q.data?.order
   return (
@@ -241,12 +262,14 @@ export function ReceiptDialog({ orderId, cfg, onDone }: { orderId: string | null
         {o && (
           <div className="space-y-3">
             {o.changeDue > 0 && <div className="rounded-xl bg-accent/20 p-4 text-center"><div className="text-xs">Change due</div><div className="text-3xl font-semibold">{formatMoney(o.changeDue)}</div></div>}
+            {o.amountRefunded > 0 && <div className="text-sm text-destructive">Refunded {formatMoney(o.amountRefunded)} ({o.refunds.map((r) => r.number).join(', ')})</div>}
             <iframe title="receipt" srcDoc={html} className="h-72 w-full rounded-lg border bg-white" />
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => printHtml(html)} disabled={!html}><Printer /> Print</Button>
-          <Button onClick={onDone} autoFocus>New sale</Button>
+          {o?.status === 'Closed' && onRefund && has('sales.refund') && o.amountPaid - o.amountRefunded > 0.004 && <Button variant="destructive" onClick={() => onRefund(o)}>Refund</Button>}
+          <Button variant="outline" onClick={() => q.data && printReceipt(q.data, cfg, printed === q.data.order.id)} disabled={!html}><Printer /> {printed === o?.id ? 'Print copy' : 'Print'}</Button>
+          <Button onClick={onDone} autoFocus>{o?.status === 'Closed' || o?.status === 'Quotation' ? 'New sale' : 'Close'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -255,24 +278,83 @@ export function ReceiptDialog({ orderId, cfg, onDone }: { orderId: string | null
 
 // ---------- Held / recent orders ----------
 export function OrdersDialog({ open, onPick, onClose }: { open: boolean; onPick: (o: OrderDto) => void; onClose: () => void }) {
-  const [tab, setTab] = useState<'Held' | 'Open' | 'Closed'>('Held')
+  const [tab, setTab] = useState<'Held' | 'Open' | 'Closed' | 'Quotation'>('Held')
   const q = useQuery({ queryKey: ['orders', tab], enabled: open, queryFn: () => get<{ items: OrderSummary[] }>('/api/orders', { status: tab, pageSize: 50 }) })
   const [picking, setPicking] = useState<string | null>(null)
   const pick = async (id: string) => { setPicking(id); try { onPick(await get<OrderDto>(`/api/orders/${id}`)) } finally { setPicking(null) } }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent title="Orders" className="max-w-2xl">
-        <div className="flex gap-1">{(['Held', 'Open', 'Closed'] as const).map((t) => <Button key={t} size="sm" variant={tab === t ? 'default' : 'secondary'} onClick={() => setTab(t)}>{t === 'Closed' ? 'Recent paid' : t}</Button>)}</div>
+        <div className="flex gap-1">{(['Held', 'Open', 'Closed', 'Quotation'] as const).map((t) => <Button key={t} size="sm" variant={tab === t ? 'default' : 'secondary'} onClick={() => setTab(t)}>{t === 'Closed' ? 'Recent paid' : t === 'Quotation' ? 'Quotes' : t}</Button>)}</div>
         {q.isLoading && <Loading />}
         {q.error && <ErrorBox error={q.error} />}
         <div className="max-h-[50dvh] divide-y overflow-y-auto rounded-lg border">
           {q.data?.items.map((o) => (
             <button key={o.id} className={cn('flex w-full items-center justify-between px-3 py-3 text-left text-sm hover:bg-secondary', picking === o.id && 'opacity-50')} onClick={() => pick(o.id)} disabled={!!picking}>
               <span><span className="font-mono text-xs">{o.number}</span> {o.tableName ? `· ${o.tableName} ` : ''}{o.customerName ? `· ${o.customerName} ` : ''}<span className="text-muted-foreground">· {o.lineCount} item{o.lineCount === 1 ? '' : 's'} · {formatDateTime(o.openedAt)}</span></span>
-              <span className="flex items-center gap-2 tabular-nums"><Badge variant={o.status === 'Closed' ? 'success' : o.status === 'Held' ? 'warning' : 'secondary'}>{o.status}</Badge>{formatMoney(o.total)}</span>
+              <span className="flex items-center gap-2 tabular-nums"><Badge variant={o.status === 'Closed' ? 'success' : o.status === 'Held' ? 'warning' : o.status === 'Quotation' ? 'accent' : 'secondary'}>{o.status === 'Quotation' ? 'Quote' : o.status}</Badge>{formatMoney(o.total)}</span>
             </button>
           ))}
           {q.data?.items.length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">Nothing here.</div>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------- Refund ----------
+const REFUND_METHODS: PaymentMethod[] = ['Cash', 'MobileMoney', 'Card', 'BankTransfer']
+
+export function RefundDialog({ order, onDone, onClose }: { order: OrderDto | null; onDone: (o: OrderDto) => void; onClose: () => void }) {
+  const [qty, setQty] = useState<Record<string, number>>({})
+  const [amountMode, setAmountMode] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [method, setMethod] = useState<PaymentMethod>('Cash')
+  const [reason, setReason] = useState('')
+  const [reference, setReference] = useState('')
+  const [restock, setRestock] = useState(true)
+  useEffect(() => { setQty({}); setAmountMode(false); setAmount(''); setReason(''); setReference(''); setMethod((order?.payments.find((p) => p.status === 'Confirmed')?.method as PaymentMethod) ?? 'Cash') }, [order?.id])
+  const m = useMutation({
+    mutationFn: (body: RefundRequest) => post<OrderDto>(`/api/orders/${order!.id}/refunds`, body),
+    onSuccess: (o) => { toast.success(`Refunded ${formatMoney(o.amountRefunded)}`); onDone(o) },
+  })
+  if (!order) return null
+  const refundable = round2(order.amountPaid - order.amountRefunded)
+  const already = (lineId: string) => order.refunds.flatMap((r) => r.lines).filter((l) => l.orderLineId === lineId).reduce((s, l) => s + l.qty, 0)
+  const ratio = order.subtotal ? (order.subtotal - order.discountAmount) / order.subtotal : 1
+  const lineAmount = (l: OrderDto['lines'][number]) => round2((l.lineTotal / l.qty) * (qty[l.id] ?? 0) * ratio)
+  const total = amountMode ? Number(amount) || 0 : round2(order.lines.reduce((s, l) => s + lineAmount(l), 0))
+  const valid = total > 0 && total <= refundable + 0.004 && reason.trim().length > 0 && (method === 'Cash' || reference.trim().length > 0)
+  const submit = () => m.mutate({ id: uuid(), lines: amountMode ? null : order.lines.filter((l) => (qty[l.id] ?? 0) > 0).map((l) => ({ orderLineId: l.id, qty: qty[l.id] })), amount: amountMode ? total : null, method, reason: reason.trim(), reference: reference || null, restockItems: restock })
+  return (
+    <Dialog open onOpenChange={(o) => !o && !m.isPending && onClose()}>
+      <DialogContent title={`Refund ${order.number}`} description={`Refundable: ${formatMoney(refundable)}`} className="max-w-xl">
+        <div className="space-y-3">
+          <div className="flex gap-2"><Button size="sm" variant={!amountMode ? 'default' : 'secondary'} onClick={() => setAmountMode(false)}>By items</Button><Button size="sm" variant={amountMode ? 'default' : 'secondary'} onClick={() => setAmountMode(true)}>By amount</Button></div>
+          {!amountMode ? (
+            <div className="divide-y rounded-lg border text-sm">
+              {order.lines.filter((l) => !l.isVoided).map((l) => {
+                const max = l.qty - already(l.id)
+                return (
+                  <div key={l.id} className="flex items-center gap-2 px-3 py-2">
+                    <div className="min-w-0 flex-1"><div className="truncate">{l.name}</div><div className="text-xs text-muted-foreground">{l.qty} sold{already(l.id) ? ` · ${already(l.id)} refunded` : ''}</div></div>
+                    <Button variant="outline" size="sm" className="h-8 w-8 p-0" disabled={(qty[l.id] ?? 0) <= 0} onClick={() => setQty({ ...qty, [l.id]: (qty[l.id] ?? 0) - 1 })}>−</Button>
+                    <span className="w-6 text-center tabular-nums">{qty[l.id] ?? 0}</span>
+                    <Button variant="outline" size="sm" className="h-8 w-8 p-0" disabled={(qty[l.id] ?? 0) >= max} onClick={() => setQty({ ...qty, [l.id]: (qty[l.id] ?? 0) + 1 })}>+</Button>
+                    <span className="w-20 text-right tabular-nums">{formatMoney(lineAmount(l))}</span>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <Field label="Amount (GH₵)"><Input type="number" step="0.01" min={0.01} max={refundable} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-right text-xl tabular-nums" /></Field>
+          )}
+          <div className="grid grid-cols-4 gap-2">{REFUND_METHODS.map((x) => <Button key={x} type="button" size="sm" variant={method === x ? 'accent' : 'outline'} onClick={() => setMethod(x)}>{x === 'MobileMoney' ? 'MoMo' : x === 'BankTransfer' ? 'Transfer' : x}</Button>)}</div>
+          {method !== 'Cash' && <Input placeholder="Reference of the refund transaction" value={reference} onChange={(e) => setReference(e.target.value)} />}
+          <Field label="Reason (required)"><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Wrong item served, customer complaint" /></Field>
+          {!amountMode && <SwitchField label="Return items to stock" checked={restock} onCheckedChange={setRestock} />}
+          {m.error ? <ErrorBox error={m.error} /> : null}
+          <DialogFooter><Button variant="destructive" size="lg" disabled={!valid} loading={m.isPending} onClick={submit}>Refund {formatMoney(total)}</Button></DialogFooter>
         </div>
       </DialogContent>
     </Dialog>

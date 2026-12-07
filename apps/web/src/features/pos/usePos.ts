@@ -27,7 +27,7 @@ export function useCatalogueSnapshot() {
   })
 }
 
-export interface PosConfig { taxes: TaxComponent[]; pricesIncludeTax: boolean; serviceChargePct: number; companyName: string; outletName: string; branchName: string; terminalCode: string | null; receiptHeader: string; receiptFooter: string; paperWidthMm: number }
+export interface PosConfig { taxes: TaxComponent[]; pricesIncludeTax: boolean; serviceChargePct: number; companyName: string; outletName: string; branchName: string; terminalCode: string | null; receiptHeader: string; receiptFooter: string; paperWidthMm: number; receiptPrinter: string | null; requireCashSession: boolean }
 
 /** Taxes and settings the cart needs: from the terminal bootstrap when registered, otherwise from the API (cached). */
 export function usePosConfig() {
@@ -45,7 +45,7 @@ export function usePosConfig() {
           get<{ name: string }>('/api/company'),
         ])
         const s = Object.fromEntries(settings.map((x) => [x.key, x.value]))
-        const cfg: PosConfig = { taxes, pricesIncludeTax: s['pos.prices_include_tax'] !== 'false', serviceChargePct: Number(s['pos.service_charge_percent'] ?? 0), companyName: company.name, outletName: user?.outletName ?? '', branchName: user?.branchName ?? '', terminalCode: user?.terminalCode ?? null, receiptHeader: s['receipt.header'] ?? '', receiptFooter: s['receipt.footer'] ?? '', paperWidthMm: Number(s['receipt.paper_width_mm'] ?? 80) }
+        const cfg: PosConfig = { taxes, pricesIncludeTax: s['pos.prices_include_tax'] !== 'false', serviceChargePct: Number(s['pos.service_charge_percent'] ?? 0), companyName: company.name, outletName: user?.outletName ?? '', branchName: user?.branchName ?? '', terminalCode: user?.terminalCode ?? null, receiptHeader: s['receipt.header'] ?? '', receiptFooter: s['receipt.footer'] ?? '', paperWidthMm: Number(s['receipt.paper_width_mm'] ?? 80), receiptPrinter: null, requireCashSession: s['pos.require_cash_session'] !== 'false' }
         await kvSet('pos.config', cfg)
         return cfg
       } catch (e) {
@@ -59,5 +59,5 @@ export function usePosConfig() {
 
 function fromBootstrap(b: TerminalBootstrap): PosConfig {
   const s = b.settings
-  return { taxes: b.taxes as TaxComponent[], pricesIncludeTax: s['pos.prices_include_tax'] !== 'false', serviceChargePct: Number(s['pos.service_charge_percent'] ?? 0), companyName: b.company.name, outletName: b.outlet.name, branchName: b.branch.name, terminalCode: b.terminal.code, receiptHeader: s['receipt.header'] ?? '', receiptFooter: s['receipt.footer'] ?? '', paperWidthMm: Number(s['receipt.paper_width_mm'] ?? 80) }
+  return { taxes: b.taxes as TaxComponent[], pricesIncludeTax: s['pos.prices_include_tax'] !== 'false', serviceChargePct: Number(s['pos.service_charge_percent'] ?? 0), companyName: b.company.name, outletName: b.outlet.name, branchName: b.branch.name, terminalCode: b.terminal.code, receiptHeader: s['receipt.header'] ?? '', receiptFooter: s['receipt.footer'] ?? '', paperWidthMm: Number(s['receipt.paper_width_mm'] ?? 80), receiptPrinter: b.terminal.receiptPrinter ?? null, requireCashSession: s['pos.require_cash_session'] !== 'false' }
 }

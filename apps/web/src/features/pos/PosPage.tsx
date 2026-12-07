@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
 import { ErrorBox, Loading } from '@/components/ui/page'
@@ -16,7 +16,8 @@ import { useCart, type CartLine } from './store'
 import { computeOrder } from './calc'
 import { useCatalogueSnapshot, usePosConfig } from './usePos'
 import { ORDER_TYPES, type OrderDto, type OrderType, type PaymentRequest, type UpsertOrder } from './types'
-import { DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog, TenderDialog } from './dialogs'
+import { DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog, RefundDialog, TenderDialog } from './dialogs'
+import { DrawerMenu, OpenSessionDialog, useCashSession } from './session'
 
 export function PosPage() {
   const qc = useQueryClient()
@@ -35,6 +36,9 @@ export function PosPage() {
   const [ordersOpen, setOrdersOpen] = useState(false)
   const [tender, setTender] = useState<OrderDto | null>(null)
   const [receiptId, setReceiptId] = useState<string | null>(null)
+  const [refundOrder, setRefundOrder] = useState<OrderDto | null>(null)
+  const [openSession, setOpenSession] = useState(false)
+  const cashSession = useCashSession()
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (!cart.localNumber && config.data?.terminalCode) cart.newOrder(config.data.terminalCode) }, [config.data?.terminalCode]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,7 +79,7 @@ export function PosPage() {
 
   const buildUpsert = (): UpsertOrder => ({
     outletId, localNumber: cart.localNumber, type: cart.type, priceLevel: cart.priceLevel, customerName: cart.customerName || null, tableName: cart.tableName || null, covers: 0,
-    notes: cart.notes || null, discountType: cart.discountType, discountValue: cart.discountValue, discountReason: cart.discountReason || null, openedAt: cart.openedAt, version: cart.version,
+    notes: cart.notes || null, discountType: cart.discountType, discountValue: cart.discountValue, discountReason: cart.discountReason || null, openedAt: cart.openedAt, version: cart.version, isQuotation: cart.isQuotation,
     lines: cart.lines.map((l, i) => ({ id: l.id, productId: l.productId, qty: l.qty, modifierIds: l.modifierIds, notes: l.notes || null, discountType: l.discountType, discountValue: l.discountValue, sortOrder: i })),
   })
 
@@ -90,12 +94,23 @@ export function PosPage() {
     onSuccess: () => { toast.success('Order cleared'); qc.invalidateQueries({ queryKey: ['orders'] }); cart.newOrder(config.data?.terminalCode) },
     onError: (e) => toast.error(e.message),
   })
+  const saveQuote = useMutation({
+    mutationFn: () => put<OrderDto>(`/api/orders/${cart.orderId}`, { ...buildUpsert(), isQuotation: true }),
+    onSuccess: (o) => { cart.markSaved(o); qc.invalidateQueries({ queryKey: ['orders'] }); setReceiptId(o.id) },
+    onError: (e) => toast.error(e.message),
+  })
+  const convertQuote = useMutation({
+    mutationFn: (id: string) => post<OrderDto>(`/api/orders/${id}/convert`),
+    onSuccess: (o) => { toast.success(`Quotation converted to ${o.number}`); qc.invalidateQueries({ queryKey: ['orders'] }); cart.loadFromOrder(o); setPane('cart') },
+    onError: (e) => toast.error(e.message),
+  })
   const pay = useMutation({
     mutationFn: (payments: PaymentRequest[]) => post<OrderDto>(`/api/orders/${cart.orderId}/pay`, { payments }),
     onSuccess: (o) => { cart.markSaved(o); setTender(null); qc.invalidateQueries({ queryKey: ['orders'] }); if (o.status === 'Closed') setReceiptId(o.id); else { toast.info(`Part-paid · balance ${formatMoney(o.balance)}`) } },
   })
   const startPay = async () => {
     if (cart.lines.length === 0) return
+    if (cart.isQuotation) { saveQuote.mutate(); return }
     try { const o = await save.mutateAsync(); setTender(o) } catch { /* toast shown */ }
   }
   const clear = () => {
@@ -124,11 +139,19 @@ export function PosPage() {
         <div className="ml-auto flex items-center gap-1">
           <Select className="hidden h-9 w-36 md:block" value={cart.type} onChange={(e) => cart.setMeta({ type: e.target.value as OrderType })}>{ORDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select>
           {canLevel && <Select className="hidden h-9 w-28 md:block" value={cart.priceLevel} onChange={(e) => cart.setMeta({ priceLevel: e.target.value as PriceLevel })}>{PRICE_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</Select>}
+          <DrawerMenu cfg={config.data} onSessionEnded={() => qc.invalidateQueries({ queryKey: ['cash-session'] })} />
           <Button variant="ghost" size="icon" title="Orders" onClick={() => setOrdersOpen(true)}><ListOrdered /></Button>
           <Button variant="ghost" size="icon" title="Refresh menu" onClick={() => { qc.invalidateQueries({ queryKey: ['catalogue-snapshot'] }); qc.invalidateQueries({ queryKey: ['pos-config'] }) }}><RefreshCw /></Button>
           <OnlineBadge className="hidden sm:inline-flex" />
         </div>
       </header>
+
+      {config.data?.requireCashSession && cashSession.isSuccess && !cashSession.data && has('sales.cash_session.open') && (
+        <div className="flex items-center justify-between gap-3 border-b bg-warning/15 px-3 py-2 text-sm">
+          <span className="flex items-center gap-2"><Wallet className="h-4 w-4" /> No cash drawer session is open — cash payments are disabled.</span>
+          <Button size="sm" onClick={() => setOpenSession(true)}>Open session</Button>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         {/* Catalogue */}
@@ -196,11 +219,12 @@ export function PosPage() {
             {totals.taxLines.map((t) => <div key={t.code} className="flex justify-between text-xs text-muted-foreground"><span>{t.name} {(t.rate * 100).toFixed(1)}%{config.data?.pricesIncludeTax ? ' incl.' : ''}</span><span className="tabular-nums">{formatMoney(t.amount)}</span></div>)}
             <div className="flex justify-between pt-1 text-xl font-semibold"><span>Total</span><span className="tabular-nums">{formatMoney(totals.total)}</span></div>
           </div>
-          <div className="grid grid-cols-4 gap-2 border-t p-2">
+          <div className={cn('grid gap-2 border-t p-2', has('sales.quotations') ? 'grid-cols-5' : 'grid-cols-4')}>
             <Button variant="outline" onClick={() => setDiscountOpen(true)} disabled={!canDiscount || cart.lines.length === 0} title="Discount"><Percent /></Button>
-            <Button variant="outline" onClick={() => hold.mutate()} disabled={cart.lines.length === 0} loading={hold.isPending} title="Hold"><PauseCircle /></Button>
+            <Button variant="outline" onClick={() => hold.mutate()} disabled={cart.lines.length === 0 || cart.isQuotation} loading={hold.isPending} title="Hold"><PauseCircle /></Button>
+            {has('sales.quotations') && <Button variant={cart.isQuotation ? 'secondary' : 'outline'} onClick={() => cart.setMeta({ isQuotation: !cart.isQuotation })} disabled={!!cart.serverNumber && !cart.isQuotation} title="Quotation"><FileText /></Button>}
             <Button variant="outline" onClick={clear} disabled={cart.lines.length === 0 && !cart.serverNumber} title={cart.serverNumber ? 'Void' : 'Clear'}>{cart.serverNumber ? <Ban /> : <Trash2 />}</Button>
-            <Button variant="accent" className="col-span-1" onClick={startPay} disabled={cart.lines.length === 0} loading={save.isPending}>Pay</Button>
+            <Button variant="accent" onClick={startPay} disabled={cart.lines.length === 0} loading={save.isPending || saveQuote.isPending}>{cart.isQuotation ? 'Save quote' : 'Pay'}</Button>
           </div>
         </aside>
       </div>
@@ -217,12 +241,15 @@ export function PosPage() {
       <OrdersDialog open={ordersOpen} onClose={() => setOrdersOpen(false)} onPick={async (o) => {
         setOrdersOpen(false)
         if (o.status === 'Closed' || o.status === 'Void') { setReceiptId(o.id); return }
+        if (o.status === 'Quotation') { if (confirm(`Convert quotation ${o.number} to a sale?`)) convertQuote.mutate(o.id); return }
         if (cart.lines.length > 0 && !confirm('Replace the current order with the selected one? (The current one is kept locally only if you hold it first.)')) return
         if (o.status === 'Held') { try { await post(`/api/orders/${o.id}/resume`) } catch (e) { toast.error((e as Error).message); return } }
         cart.loadFromOrder(o); setPane('cart')
       }} />
       <TenderDialog order={tender} paying={pay.isPending} error={pay.error} onClose={() => setTender(null)} onPay={(payments) => pay.mutate(payments)} />
-      <ReceiptDialog orderId={receiptId} cfg={config.data} onDone={() => { const wasCurrent = receiptId === cart.orderId; setReceiptId(null); if (wasCurrent) cart.newOrder(config.data?.terminalCode); searchRef.current?.focus() }} />
+      <ReceiptDialog orderId={receiptId} cfg={config.data} autoPrint={receiptId === cart.orderId} onRefund={(o) => { setReceiptId(null); setRefundOrder(o) }} onDone={() => { const wasCurrent = receiptId === cart.orderId; setReceiptId(null); if (wasCurrent) cart.newOrder(config.data?.terminalCode); searchRef.current?.focus() }} />
+      <RefundDialog order={refundOrder} onClose={() => setRefundOrder(null)} onDone={(o) => { setRefundOrder(null); qc.invalidateQueries({ queryKey: ['orders'] }); qc.invalidateQueries({ queryKey: ['cash-session'] }); setReceiptId(o.id) }} />
+      <OpenSessionDialog open={openSession} onClose={() => setOpenSession(false)} />
     </div>
   )
 }

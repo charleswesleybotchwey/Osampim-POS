@@ -73,6 +73,8 @@ public sealed class OrganisationSeeder : IModuleSeeder
                 new Setting { Key = "pos.max_discount_percent_without_approval", Value = "10" },
                 new Setting { Key = "pos.service_charge_percent", Value = "0", Description = "Optional service charge added to restaurant bills" },
                 new Setting { Key = "pos.prices_include_tax", Value = "true" },
+                new Setting { Key = "pos.require_cash_session", Value = "true", Description = "Cash can only be taken inside an open drawer session" },
+                new Setting { Key = "pos.cash_variance_alert", Value = "5", Description = "GH₵ variance at close above which a reason is required" },
                 new Setting { Key = "frontdesk.checkin_time", Value = "14:00" },
                 new Setting { Key = "frontdesk.checkout_time", Value = "11:00" },
                 new Setting { Key = "inventory.allow_negative_stock", Value = "false" });

@@ -4,7 +4,9 @@ using Osampim.Shared.Domain;
 namespace Osampim.Modules.Sales.Domain;
 
 public enum OrderType { Retail = 1, DineIn = 2, Takeaway = 3, Delivery = 4, RoomService = 5 }
-public enum OrderStatus { Open = 1, Held = 2, Closed = 3, Void = 4 }
+public enum OrderStatus { Open = 1, Held = 2, Closed = 3, Void = 4, Quotation = 5 }
+public enum CashSessionStatus { Open = 1, Closed = 2 }
+public enum CashMovementKind { PayIn = 1, PayOut = 2 }
 public enum DiscountType { None = 0, Percent = 1, Amount = 2 }
 public enum PaymentMethod { Cash = 1, MobileMoney = 2, Card = 3, BankTransfer = 4, RoomCharge = 5, Voucher = 6, CustomerCredit = 7, Complimentary = 8 }
 public enum PaymentStatus { Pending = 1, Confirmed = 2, Failed = 3, Reversed = 4, Refunded = 5 }
@@ -50,6 +52,9 @@ public sealed class Order : AuditableEntity, IBranchScoped
     public string TaxLinesJson { get; set; } = "[]";
     public decimal AmountPaid { get; set; }
     public decimal ChangeDue { get; set; }
+    public decimal AmountRefunded { get; set; }
+    /// <summary>Quotations expire; after this date they cannot be converted.</summary>
+    public DateOnly? QuoteValidUntil { get; set; }
 
     public DateTimeOffset OpenedAt { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
@@ -59,6 +64,7 @@ public sealed class Order : AuditableEntity, IBranchScoped
 
     public List<OrderLine> Lines { get; set; } = new();
     public List<Payment> Payments { get; set; } = new();
+    public List<Refund> Refunds { get; set; } = new();
 
     public decimal Balance => Math.Round(Total - AmountPaid, 2);
 }
@@ -126,4 +132,89 @@ public sealed class Payment : Entity, IBranchScoped
     public Guid? CashSessionId { get; set; }
     public Guid? TerminalId { get; set; }
     public Guid? ReversalOfId { get; set; }
+    public Guid? RefundId { get; set; }
+    public string? ReversalReason { get; set; }
 }
+
+/// <summary>Money returned to the customer after a bill was closed. Creates negative payment rows; the original rows are untouched.</summary>
+public sealed class Refund : Entity, IBranchScoped
+{
+    public Refund() { }
+    public Refund(Guid id) : base(id) { }
+
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public string Number { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public PaymentMethod Method { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string? Reference { get; set; }
+    public Guid? ApprovedBy { get; set; }
+    public Guid? RefundedBy { get; set; }
+    public DateTimeOffset RefundedAt { get; set; }
+    public Guid? CashSessionId { get; set; }
+    public Guid? TerminalId { get; set; }
+    public bool RestockItems { get; set; }
+    public List<RefundLine> Lines { get; set; } = new();
+}
+
+public sealed class RefundLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid RefundId { get; set; }
+    public Refund Refund { get; set; } = null!;
+    public Guid OrderLineId { get; set; }
+    public Guid ProductId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Qty { get; set; }
+    public decimal Amount { get; set; }
+}
+
+/// <summary>A cashier's drawer period on one terminal: opening float → sales and movements → blind count → variance.</summary>
+public sealed class CashSession : AuditableEntity, IBranchScoped
+{
+    public CashSession() { }
+    public CashSession(Guid id) : base(id) { }
+
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid OutletId { get; set; }
+    public Guid? TerminalId { get; set; }
+    public string Number { get; set; } = string.Empty;
+    public Guid CashierId { get; set; }
+    public string CashierName { get; set; } = string.Empty;
+    public CashSessionStatus Status { get; set; } = CashSessionStatus.Open;
+    public decimal OpeningFloat { get; set; }
+    public DateTimeOffset OpenedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public Guid? ClosedBy { get; set; }
+    // Filled at close from the ledger (payments + movements), never maintained incrementally.
+    public decimal CashSales { get; set; }
+    public decimal CashRefunds { get; set; }
+    public decimal PayIns { get; set; }
+    public decimal PayOuts { get; set; }
+    public decimal ExpectedCash { get; set; }
+    public decimal? CountedCash { get; set; }
+    public decimal Variance { get; set; }
+    public string? VarianceReason { get; set; }
+    public Guid? VarianceApprovedBy { get; set; }
+    public string? Notes { get; set; }
+    public List<CashMovement> Movements { get; set; } = new();
+}
+
+public sealed class CashMovement : Entity
+{
+    public CashMovement() { }
+    public CashMovement(Guid id) : base(id) { }
+
+    public Guid CashSessionId { get; set; }
+    public CashSession CashSession { get; set; } = null!;
+    public CashMovementKind Kind { get; set; }
+    public decimal Amount { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public Guid? By { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+

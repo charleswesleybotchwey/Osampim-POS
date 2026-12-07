@@ -66,3 +66,17 @@ public class OrderCalculatorTests
         o.Total.Should().Be(0m);
     }
 }
+
+public class RefundMathTests
+{
+    [Fact]
+    public void Line_refund_allocates_order_discount_pro_rata()
+    {
+        // Bill: 2 × 50 = 100 subtotal, 10% order discount → 90 paid. Refund 1 unit → 45.
+        var line = new OrderLine { Qty = 2, UnitPrice = 50m, LineTotal = 100m };
+        decimal subtotal = 100m, discount = 10m;
+        var ratio = (subtotal - discount) / subtotal;
+        var amount = OrderCalculator.R2(line.LineTotal / line.Qty * 1 * ratio);
+        amount.Should().Be(45m);
+    }
+}

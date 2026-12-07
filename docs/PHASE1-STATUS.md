@@ -44,3 +44,21 @@
 
 ## Still in Phase 1
 1.2 cash sessions, refunds/reversals, quotations, ESC/POS printing via Tauri · 1.3 inventory · 1.4 offline outbox replay · 1.5 reports.
+
+---
+
+# Sprint 1.2 — Cash, refunds, quotations, printing (added 7 Dec 2026)
+
+## Backend
+- `CashSession` + `CashMovement` (schema `sales`): open with float, pay-in/pay-out with reasons, close with blind count; expected cash computed from the payment ledger at close (never incremented); variance beyond `pos.cash_variance_alert` needs a reason and records the approver; `CashSessionClosed` event. Payments and refunds carry `CashSessionId`; cash is refused without an open session when `pos.require_cash_session` is true.
+- `Refund` + `RefundLine`: by items (bill discount allocated pro-rata, refundable quantity tracked per line) or by amount; RFD numbering; negative `Payment` row with `RefundId`; `OrderRefunded` event (restock flag for Inventory in 1.3).
+- Payment reversal: original marked Reversed, negative row with `ReversalOfId` and reason; a closed bill reopens when under-paid. Completed rows are never edited or deleted.
+- Quotations: `isQuotation` on upsert → `QUO-` number, 14-day validity, `POST /orders/{id}/convert` issues the ORD number; cannot be paid before conversion.
+- Cashier shift report (X while open, Z at close): by-method totals, bills closed, gross, discounts, service charge, tax, refunds, reversals, voids, expected/counted/variance, movements.
+- Tests: refund pro-rata maths.
+
+## Frontend & desktop
+- POS header drawer menu: session badge, pay in / pay out, open drawer (desktop), print X report, close session (blind count → variance check → Z report preview + print). Banner when no session is open.
+- Refund dialog from any paid bill (items with +/- or amount; method; reference; reason; restock toggle). Quotation toggle in the cart (Save quote → QUOTATION receipt), Quotes tab with convert-to-sale.
+- Printing: `lib/escpos.ts` (ESC/POS encoder, 32/48 columns, bold/size/cut/drawer kick), `lib/printer.ts` (targets `TCP:host[:port]`, `USB:Printer name`, or browser), `receiptBytes` and shift-report bytes. Receipts auto-print (and kick the drawer on cash) when the desktop app has a printer target; otherwise the browser print dialog opens.
+- Tauri: `print_tcp` (any OS, port 9100) and `print_raw` (Windows spooler RAW via winspool: OpenPrinterW/StartDocPrinterW/WritePrinter). Set the target per terminal under Settings → Terminals → Receipt printer.

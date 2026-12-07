@@ -22,11 +22,12 @@ public sealed class OrderService
     private readonly ITerminalDirectory _terminals;
     private readonly ICurrentUser _user;
     private readonly IClock _clock;
+    private readonly CashSessionService _sessions;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
-        ITerminalDirectory terminals, ICurrentUser user, IClock clock)
+        ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions)
     {
-        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock;
+        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions;
     }
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
@@ -38,16 +39,18 @@ public sealed class OrderService
         if (_user.OutletId is not null && outletId != _user.OutletId) return Error.Forbidden("This terminal sells only in its own outlet.");
         if (req.Lines is null || req.Lines.Count == 0) return Error.Validation("An order needs at least one line.");
         if (req.PriceLevel != PriceLevel.Regular && !_user.Has(Permissions.PosPriceLevel)) return Error.Forbidden("You are not allowed to change the price level.");
+        if (req.IsQuotation && !_user.Has(Permissions.PosQuotations)) return Error.Forbidden("You are not allowed to create quotations.");
         var hasDiscount = req.DiscountType != DiscountType.None && req.DiscountValue > 0 || req.Lines.Any(l => l.DiscountType != DiscountType.None && l.DiscountValue > 0);
         if (hasDiscount && !_user.Has(Permissions.PosDiscount)) return Error.Forbidden("You are not allowed to give discounts.");
         if (hasDiscount && string.IsNullOrWhiteSpace(req.DiscountReason) && req.DiscountType != DiscountType.None) return Error.Validation("A reason is required for the discount.");
 
-        var order = await _db.Orders.Include(o => o.Lines).ThenInclude(l => l.Modifiers).Include(o => o.Payments).FirstOrDefaultAsync(o => o.Id == id, ct);
-        var isNew = order is null;
+        var order = await _db.Orders.Include(o => o.Lines).ThenInclude(l => l.Modifiers).Include(o => o.Payments).Include(o => o.Refunds).ThenInclude(r => r.Lines).FirstOrDefaultAsync(o => o.Id == id, ct);
         if (order is not null)
         {
             if (order.CompanyId != CompanyId) return Error.NotFound("Order");
             if (order.Status is OrderStatus.Closed or OrderStatus.Void) return Error.Conflict($"Order {order.Number} is already {order.Status.ToString().ToLowerInvariant()}.");
+            if (order.Status == OrderStatus.Quotation && !req.IsQuotation) return Error.Conflict("Convert the quotation to a sale first.");
+            if (order.Status != OrderStatus.Quotation && req.IsQuotation) return Error.Conflict("An order cannot be turned into a quotation.");
             if (req.Version is not null && req.Version != order.Version) return Error.Conflict("The order was changed on another terminal. Reload it and try again.");
             if (order.Payments.Any(p => p.Status == PaymentStatus.Confirmed) && order.PriceLevel != req.PriceLevel) return Error.Conflict("Price level cannot change after a payment.");
         }
@@ -68,7 +71,8 @@ public sealed class OrderService
             order = new Order(id)
             {
                 CompanyId = CompanyId, BranchId = branchId.Value, OutletId = outletId.Value, TerminalId = _user.TerminalId,
-                Number = await _numbers.NextAsync(branchId.Value, "ORD", "ORD", ct), OpenedAt = req.OpenedAt ?? now, WaiterId = _user.UserId
+                Number = req.IsQuotation ? await _numbers.NextAsync(branchId.Value, "QUO", "QUO", ct) : await _numbers.NextAsync(branchId.Value, "ORD", "ORD", ct),
+                OpenedAt = req.OpenedAt ?? now, WaiterId = _user.UserId, Status = req.IsQuotation ? OrderStatus.Quotation : OrderStatus.Open
             };
             _db.Orders.Add(order); // client-generated id keeps offline replays idempotent
         }
@@ -78,6 +82,7 @@ public sealed class OrderService
         order.TableId = req.TableId; order.TableName = req.TableName; order.Covers = req.Covers; order.Notes = req.Notes;
         order.DiscountType = req.DiscountType; order.DiscountValue = req.DiscountValue; order.DiscountReason = req.DiscountReason;
         if (order.Status == OrderStatus.Held) order.Status = OrderStatus.Open;
+        if (req.IsQuotation) order.QuoteValidUntil = req.QuoteValidUntil ?? DateOnly.FromDateTime(now.DateTime).AddDays(14);
 
         // Lines: upsert by client id, remove missing. Existing lines keep their captured price unless the product/qty changed level.
         order.Lines.RemoveAll(l => req.Lines.All(r => r.Id != l.Id));
@@ -166,9 +171,13 @@ public sealed class OrderService
             if (req.Payments.All(p => order.Payments.Any(x => x.Id == p.Id))) return ToDto(order);
             return Error.Conflict($"Order {order.Number} is already closed.");
         }
+        if (order.Status == OrderStatus.Quotation) return Error.Conflict("Convert the quotation to a sale before taking payment.");
         if (order.Lines.All(l => l.IsVoided)) return Error.Validation("The order has no lines.");
 
         var now = _clock.UtcNow;
+        var session = await _sessions.FindOpenAsync(tracking: false, ct);
+        if (session is null && req.Payments.Any(p => p.Method == PaymentMethod.Cash && !order.Payments.Any(x => x.Id == p.Id)) && await _sessions.IsRequiredAsync(order.BranchId, ct))
+            return Error.Conflict("Open a cash drawer session before taking cash.");
         foreach (var p in req.Payments)
         {
             if (order.Payments.Any(x => x.Id == p.Id)) continue; // replay
@@ -189,12 +198,12 @@ public sealed class OrderService
                 CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = p.Method, Amount = OrderCalculator.R2(p.Amount),
                 Tendered = p.Method == PaymentMethod.Cash ? p.Tendered : null, Reference = p.Reference?.Trim(), Provider = p.Provider, Note = p.Note,
                 ReceivedBy = _user.UserId, VerifiedBy = p.Method == PaymentMethod.Cash ? null : _user.UserId, ReceivedAt = now, TerminalId = _user.TerminalId,
-                Status = PaymentStatus.Confirmed
+                Status = PaymentStatus.Confirmed, CashSessionId = session?.Id
             };
             order.Payments.Add(payment);
         }
 
-        var paid = order.Payments.Where(x => x.Status == PaymentStatus.Confirmed).Sum(x => x.Amount);
+        var paid = PaidAmount(order);
         if (paid > order.Total + 0.005m)
         {
             // Over-payment is only meaningful for cash (change); cap the cash payment and record change.
@@ -262,7 +271,7 @@ public sealed class OrderService
 
     private Task<Order?> LoadAsync(Guid id, CancellationToken ct, bool tracking = true)
     {
-        var q = _db.Orders.Include(o => o.Lines).ThenInclude(l => l.Modifiers).Include(o => o.Payments).Where(o => o.Id == id && o.CompanyId == CompanyId);
+        var q = _db.Orders.Include(o => o.Lines).ThenInclude(l => l.Modifiers).Include(o => o.Payments).Include(o => o.Refunds).ThenInclude(r => r.Lines).Where(o => o.Id == id && o.CompanyId == CompanyId);
         return (tracking ? q : q.AsNoTracking()).FirstOrDefaultAsync(ct);
     }
 
@@ -283,5 +292,117 @@ public sealed class OrderService
         o.Lines.OrderBy(l => l.SortOrder).Select(l => new OrderLineDto(l.Id, l.ProductId, l.Sku, l.Name, l.Station, l.Qty, l.UnitPrice, l.PriceLevel, l.ModifiersTotal,
             l.DiscountType, l.DiscountValue, l.DiscountAmount, l.LineTotal, l.TaxExempt, l.Notes, l.SortOrder, l.IsVoided, l.VoidReason,
             l.Modifiers.Select(m => new OrderLineModifierDto(m.ModifierId, m.Name, m.PriceDelta)).ToList())).ToList(),
-        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId)).ToList());
+        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId)).ToList(),
+        o.AmountRefunded, o.QuoteValidUntil,
+        o.Refunds.OrderBy(r => r.RefundedAt).Select(r => new RefundDto(r.Id, r.OrderId, r.Number, r.Amount, r.Method, r.Reason, r.Reference, r.RefundedBy, r.RefundedAt, r.RestockItems,
+            r.Lines.Select(l => new RefundLineDto(l.OrderLineId, l.ProductId, l.Name, l.Qty, l.Amount)).ToList())).ToList());
+
+    /// <summary>Confirmed sale payments only. Reversed originals carry status Reversed and the negative reversal row is a ledger entry, so neither counts.</summary>
+    private static decimal PaidAmount(Order order) =>
+        order.Payments.Where(x => x.Status == PaymentStatus.Confirmed && x.RefundId == null && x.ReversalOfId == null).Sum(x => x.Amount);
+
+    // ---------- Sprint 1.2 ----------
+
+    public async Task<Result<OrderDto>> ConvertQuotationAsync(Guid id, CancellationToken ct)
+    {
+        var order = await LoadAsync(id, ct);
+        if (order is null) return Error.NotFound("Order");
+        if (order.Status != OrderStatus.Quotation) return Error.Conflict("Only quotations can be converted.");
+        if (order.QuoteValidUntil is not null && order.QuoteValidUntil < DateOnly.FromDateTime(_clock.UtcNow.DateTime)) return Error.Conflict("The quotation has expired; create a new one.");
+        order.Status = OrderStatus.Open;
+        order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? $"From quotation {order.Number}" : $"{order.Notes} · from quotation {order.Number}";
+        order.Number = await _numbers.NextAsync(order.BranchId, "ORD", "ORD", ct);
+        order.OpenedAt = _clock.UtcNow;
+        order.Version++;
+        await _db.SaveChangesAsync(ct);
+        return ToDto(order);
+    }
+
+    public async Task<Result<OrderDto>> RefundAsync(Guid orderId, RefundRequest req, CancellationToken ct)
+    {
+        var order = await LoadAsync(orderId, ct);
+        if (order is null) return Error.NotFound("Order");
+        if (order.Refunds.Any(r => r.Id == req.Id)) return ToDto(order); // replay
+        if (order.Status != OrderStatus.Closed) return Error.Conflict("Only paid bills can be refunded; void an open order instead.");
+        if (string.IsNullOrWhiteSpace(req.Reason)) return Error.Validation("A reason is required.");
+        if (req.Method is PaymentMethod.RoomCharge or PaymentMethod.Voucher or PaymentMethod.CustomerCredit or PaymentMethod.Complimentary) return Error.Validation("Refund by cash, mobile money, card or transfer.");
+        if (req.Method != PaymentMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation("A reference is required for non-cash refunds.");
+
+        var now = _clock.UtcNow;
+        var refund = new Refund(req.Id)
+        {
+            CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = req.Method, Reason = req.Reason.Trim(), Reference = req.Reference?.Trim(),
+            RefundedBy = _user.UserId, ApprovedBy = _user.UserId, RefundedAt = now, TerminalId = _user.TerminalId, RestockItems = req.RestockItems
+        };
+
+        decimal amount;
+        if (req.Lines is { Count: > 0 })
+        {
+            var discountRatio = order.Subtotal == 0m ? 1m : (order.Subtotal - order.DiscountAmount) / order.Subtotal;
+            amount = 0m;
+            foreach (var rl in req.Lines)
+            {
+                var line = order.Lines.FirstOrDefault(l => l.Id == rl.OrderLineId && !l.IsVoided);
+                if (line is null) return Error.Validation("Line not found on this bill.");
+                var alreadyRefunded = order.Refunds.SelectMany(r => r.Lines).Where(x => x.OrderLineId == line.Id).Sum(x => x.Qty);
+                if (rl.Qty <= 0 || rl.Qty > line.Qty - alreadyRefunded) return Error.Validation($"Cannot refund {rl.Qty} × {line.Name}; {line.Qty - alreadyRefunded} refundable.");
+                var lineAmount = OrderCalculator.R2(line.LineTotal / line.Qty * rl.Qty * discountRatio);
+                refund.Lines.Add(new RefundLine { Refund = refund, RefundId = refund.Id, OrderLineId = line.Id, ProductId = line.ProductId, Name = line.Name, Qty = rl.Qty, Amount = lineAmount });
+                amount += lineAmount;
+            }
+        }
+        else
+        {
+            if (req.Amount is null || req.Amount <= 0) return Error.Validation("Select lines or enter an amount.");
+            amount = OrderCalculator.R2(req.Amount.Value);
+        }
+        if (amount > order.AmountPaid - order.AmountRefunded + 0.005m) return Error.Validation($"Refund exceeds the refundable balance of {order.AmountPaid - order.AmountRefunded:N2}.");
+        refund.Amount = amount;
+        refund.Number = await _numbers.NextAsync(order.BranchId, "RFD", "RFD", ct);
+
+        var session = await _sessions.FindOpenAsync(tracking: false, ct);
+        if (session is null && req.Method == PaymentMethod.Cash && await _sessions.IsRequiredAsync(order.BranchId, ct)) return Error.Conflict("Open a cash drawer session before refunding cash.");
+        refund.CashSessionId = session?.Id;
+
+        order.Refunds.Add(refund);
+        order.Payments.Add(new Payment
+        {
+            CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = req.Method, Amount = -amount, Status = PaymentStatus.Refunded,
+            Reference = refund.Reference, Note = refund.Reason, ReceivedBy = _user.UserId, ReceivedAt = now, TerminalId = _user.TerminalId, CashSessionId = session?.Id, RefundId = refund.Id
+        });
+        order.AmountRefunded = OrderCalculator.R2(order.AmountRefunded + amount);
+        order.Version++;
+        order.Raise(new OrderRefunded(order.Id, refund.Id, order.CompanyId, order.BranchId, order.OutletId, order.Number, refund.Number, amount, refund.RestockItems,
+            refund.Lines.Select(l => new OrderRefundedLine(l.ProductId, order.Lines.First(x => x.Id == l.OrderLineId).Sku, l.Qty, l.Amount)).ToList()));
+        await _db.SaveChangesAsync(ct);
+        return ToDto(order);
+    }
+
+    public async Task<Result<OrderDto>> ReversePaymentAsync(Guid paymentId, string reason, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) return Error.Validation("A reason is required.");
+        var payment = await _db.Payments.FirstOrDefaultAsync(p => p.Id == paymentId && p.CompanyId == CompanyId, ct);
+        if (payment is null) return Error.NotFound("Payment");
+        var order = await LoadAsync(payment.OrderId, ct);
+        if (order is null) return Error.NotFound("Order");
+        if (payment.Status != PaymentStatus.Confirmed || payment.RefundId != null || payment.ReversalOfId != null) return Error.Conflict("This payment cannot be reversed.");
+        if (order.Payments.Any(p => p.ReversalOfId == paymentId)) return ToDto(order); // replay
+        var now = _clock.UtcNow;
+        var session = await _sessions.FindOpenAsync(tracking: false, ct);
+        order.Payments.Add(new Payment
+        {
+            CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = payment.Method, Amount = -payment.Amount, Status = PaymentStatus.Reversed,
+            Reference = payment.Reference, Provider = payment.Provider, ReversalOfId = payment.Id, ReversalReason = reason.Trim(), ReceivedBy = _user.UserId, ReceivedAt = now,
+            TerminalId = _user.TerminalId, CashSessionId = session?.Id ?? payment.CashSessionId
+        });
+        var tracked = order.Payments.First(p => p.Id == paymentId);
+        tracked.Status = PaymentStatus.Reversed;
+        tracked.ReversalReason = reason.Trim();
+        order.AmountPaid = OrderCalculator.R2(PaidAmount(order));
+        order.ChangeDue = 0m;
+        if (order.Status == OrderStatus.Closed && order.AmountPaid < order.Total) { order.Status = OrderStatus.Open; order.ClosedAt = null; }
+        order.Version++;
+        await _db.SaveChangesAsync(ct);
+        return ToDto(order);
+    }
 }

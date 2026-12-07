@@ -52,6 +52,13 @@ No Docker? Install PostgreSQL 16 locally, create a database `osampim` with user 
 
 Backups run nightly (`Backups` section in appsettings) and can be triggered from **Settings → System**. Copy the `backups` folder off-site.
 
+### Receipt printers
+Set each terminal's printer under **Settings → Terminals → Receipt printer**:
+* `TCP:192.168.1.50` (or `TCP:192.168.1.50:9100`) — network ESC/POS printer; works from the desktop app on any OS.
+* `USB:EPSON TM-T20` — the Windows printer name (install it with the vendor driver or *Generic / Text Only*); desktop app on Windows only.
+* leave empty — the browser print dialog is used (tablets/phones without a network printer).
+The desktop app kicks the cash drawer (ESC p) on cash sales when a printer target is set.
+
 ## Project layout
 
 ```

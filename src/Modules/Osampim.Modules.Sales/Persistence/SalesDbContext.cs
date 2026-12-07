@@ -13,6 +13,9 @@ public sealed class SalesDbContext : ModuleDbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<CashSession> CashSessions => Set<CashSession>();
+    public DbSet<CashMovement> CashMovements => Set<CashMovement>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -37,6 +40,7 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Ignore(x => x.Balance);
             b.HasMany(x => x.Lines).WithOne(l => l.Order).HasForeignKey(l => l.OrderId);
             b.HasMany(x => x.Payments).WithOne(p => p.Order).HasForeignKey(p => p.OrderId);
+            b.HasMany(x => x.Refunds).WithOne(r => r.Order).HasForeignKey(r => r.OrderId);
         });
         mb.Entity<OrderLine>(b =>
         {
@@ -66,6 +70,43 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Property(x => x.Note).HasMaxLength(256);
             b.HasIndex(x => x.ReceivedAt);
             b.HasIndex(x => x.CashSessionId);
+            b.Property(x => x.ReversalReason).HasMaxLength(256);
         });
+        mb.Entity<Refund>(b =>
+        {
+            b.ToTable("refunds"); b.HasKey(x => x.Id);
+            b.Property(x => x.Number).HasMaxLength(24).IsRequired();
+            b.HasIndex(x => new { x.BranchId, x.Number }).IsUnique();
+            b.Property(x => x.Method).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Reason).HasMaxLength(256).IsRequired();
+            b.Property(x => x.Reference).HasMaxLength(64);
+            b.HasIndex(x => x.RefundedAt);
+            b.HasMany(x => x.Lines).WithOne(l => l.Refund).HasForeignKey(l => l.RefundId);
+        });
+        mb.Entity<RefundLine>(b =>
+        {
+            b.ToTable("refund_lines"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(128);
+        });
+        mb.Entity<CashSession>(b =>
+        {
+            b.ToTable("cash_sessions"); b.HasKey(x => x.Id);
+            b.Property(x => x.Number).HasMaxLength(24).IsRequired();
+            b.HasIndex(x => new { x.BranchId, x.Number }).IsUnique();
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.CashierName).HasMaxLength(128);
+            b.Property(x => x.VarianceReason).HasMaxLength(256);
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.HasIndex(x => new { x.TerminalId, x.Status });
+            b.HasIndex(x => new { x.CashierId, x.Status });
+            b.HasMany(x => x.Movements).WithOne(m => m.CashSession).HasForeignKey(m => m.CashSessionId);
+        });
+        mb.Entity<CashMovement>(b =>
+        {
+            b.ToTable("cash_movements"); b.HasKey(x => x.Id);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Reason).HasMaxLength(256).IsRequired();
+        });
+
     }
 }

@@ -9,7 +9,7 @@ export interface TerminalBootstrap {
   company: { name: string; currency: string }
   branch: { id: string; code: string; name: string; currency: string }
   outlet: { id: string; code: string; name: string; type: string }
-  terminal: { id: string; code: string; name: string; allowOffline: boolean }
+  terminal: { id: string; code: string; name: string; allowOffline: boolean; receiptPrinter?: string | null }
   outlets: unknown[]
   taxes: unknown[]
   settings: Record<string, string>

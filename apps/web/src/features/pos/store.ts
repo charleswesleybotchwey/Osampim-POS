@@ -21,6 +21,7 @@ interface CartState {
   discountType: DiscountType
   discountValue: number
   discountReason: string
+  isQuotation: boolean
   lines: CartLine[]
   dirty: boolean
 
@@ -29,7 +30,7 @@ interface CartState {
   setQty: (lineId: string, qty: number) => void
   removeLine: (lineId: string) => void
   setLine: (lineId: string, patch: Partial<CartLine>) => void
-  setMeta: (patch: Partial<Pick<CartState, 'type' | 'priceLevel' | 'customerName' | 'tableName' | 'notes' | 'discountType' | 'discountValue' | 'discountReason'>>) => void
+  setMeta: (patch: Partial<Pick<CartState, 'type' | 'priceLevel' | 'customerName' | 'tableName' | 'notes' | 'discountType' | 'discountValue' | 'discountReason' | 'isQuotation'>>) => void
   loadFromOrder: (o: OrderDto) => void
   markSaved: (o: OrderDto) => void
 }
@@ -38,13 +39,13 @@ export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
       orderId: uuid(), localSeq: 1, localNumber: null, serverNumber: null, version: null, openedAt: new Date().toISOString(),
-      type: 'Retail', priceLevel: 'Regular', customerName: '', tableName: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', lines: [], dirty: false,
+      type: 'Retail', priceLevel: 'Regular', customerName: '', tableName: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, lines: [], dirty: false,
 
       newOrder: (terminalCode) => {
         const seq = get().localSeq
         set({
           orderId: uuid(), localSeq: seq + 1, localNumber: terminalCode ? `${terminalCode}-${String(seq).padStart(6, '0')}` : null, serverNumber: null, version: null,
-          openedAt: new Date().toISOString(), type: get().type, priceLevel: 'Regular', customerName: '', tableName: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', lines: [], dirty: false,
+          openedAt: new Date().toISOString(), type: get().type, priceLevel: 'Regular', customerName: '', tableName: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, lines: [], dirty: false,
         })
       },
       addProduct: (p, price, modifiers) => {
@@ -61,7 +62,7 @@ export const useCart = create<CartState>()(
       setMeta: (patch) => set({ ...patch, dirty: true }),
       loadFromOrder: (o) => set({
         orderId: o.id, localNumber: o.localNumber ?? null, serverNumber: o.number, version: o.version, openedAt: o.openedAt, type: o.type, priceLevel: o.priceLevel,
-        customerName: o.customerName ?? '', tableName: o.tableName ?? '', notes: o.notes ?? '', discountType: o.discountType, discountValue: o.discountValue, discountReason: o.discountReason ?? '',
+        customerName: o.customerName ?? '', tableName: o.tableName ?? '', notes: o.notes ?? '', discountType: o.discountType, discountValue: o.discountValue, discountReason: o.discountReason ?? '', isQuotation: o.status === 'Quotation',
         lines: o.lines.filter((l) => !l.isVoided).map((l) => ({ id: l.id, productId: l.productId, name: l.name, unitPrice: l.unitPrice, priceLevel: l.priceLevel, qty: l.qty, modifierIds: l.modifiers.map((m) => m.modifierId), modifiers: l.modifiers, notes: l.notes ?? '', discountType: l.discountType, discountValue: l.discountValue, taxExempt: l.taxExempt, station: l.station })),
         dirty: false,
       }),

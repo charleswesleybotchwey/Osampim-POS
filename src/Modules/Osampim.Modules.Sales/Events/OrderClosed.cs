@@ -8,4 +8,9 @@ public sealed record OrderClosedLine(Guid ProductId, string Sku, decimal Qty, de
 public sealed record OrderClosed(Guid OrderId, Guid CompanyId, Guid BranchId, Guid OutletId, string Number, decimal Total, decimal TaxTotal,
     DateTimeOffset ClosedAt, IReadOnlyList<OrderClosedLine> Lines) : DomainEvent;
 
-public sealed record OrderVoided(Guid OrderId, Guid CompanyId, Guid BranchId, Guid OutletId, string Number, string Reason) : DomainEvent;
+public sealed record OrderRefundedLine(Guid ProductId, string Sku, decimal Qty, decimal Amount);
+public sealed record OrderRefunded(Guid OrderId, Guid RefundId, Guid CompanyId, Guid BranchId, Guid OutletId, string OrderNumber, string RefundNumber, decimal Amount, bool RestockItems, IReadOnlyList<OrderRefundedLine> Lines) : DomainEvent;
+public sealed record CashSessionClosed(Guid SessionId, Guid CompanyId, Guid BranchId, Guid OutletId, string Number, decimal ExpectedCash, decimal CountedCash, decimal Variance) : DomainEvent;
+
+public sealed record OrderVoided(
+Guid OrderId, Guid CompanyId, Guid BranchId, Guid OutletId, string Number, string Reason) : DomainEvent;
