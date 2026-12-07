@@ -27,7 +27,7 @@
 - City ledger: company invoices (INV-) from check-out with credit-limit check, payments, void (back to folios), balances and overdue per company.
 - POS room charge: new `FrontDesk.Contracts` (`IRoomChargeDirectory`), `RoomCharge` payments carry the folio id (new column `sales.payments.folio_id`), validated at payment (in house, open folio, charges allowed, permission `sales.room_charge`), posted to the folio from `OrderClosed` by an idempotent handler; refunds of room-charged bills are refused at the POS.
 - Front-office cash report by user, method and kind (folio, deposits, invoices).
-- EF queries now split collections by default (removes the multiple-collection warning).
+- EF queries now split collections by default (removes the multiple-collection warning). Guid ids are marked as application-assigned, so a payment, line or movement added to an existing bill is inserted rather than mistaken for an update (this broke paying an open order).
 - Migrations: FrontDesk `20261207180000_FrontOffice` (stays, folios, folio_postings, room_moves, business_days, night_audits, corporate_invoices + lines + payments; reservations.deposit_applied), Sales `20261207180000_RoomCharge`.
 - Tests: `AuditMath` (statistics, due nights, overstay, overdue) — 34 passing. CI smoke runs walk-in → check-in → charge/reverse → POS room charge → night audit (and refusal of a second run) → payment → check-out, then a company stay billed to an invoice and paid, and the cashier report.
 

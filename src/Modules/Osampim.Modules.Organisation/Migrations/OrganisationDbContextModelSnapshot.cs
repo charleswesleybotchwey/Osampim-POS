@@ -141,7 +141,6 @@ namespace Osampim.Modules.Organisation.Migrations
             modelBuilder.Entity("Osampim.Modules.Organisation.Domain.Branch", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -244,7 +243,6 @@ namespace Osampim.Modules.Organisation.Migrations
             modelBuilder.Entity("Osampim.Modules.Organisation.Domain.Company", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -379,7 +377,6 @@ namespace Osampim.Modules.Organisation.Migrations
             modelBuilder.Entity("Osampim.Modules.Organisation.Domain.Outlet", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -480,7 +477,6 @@ namespace Osampim.Modules.Organisation.Migrations
             modelBuilder.Entity("Osampim.Modules.Organisation.Domain.Setting", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -551,7 +547,6 @@ namespace Osampim.Modules.Organisation.Migrations
             modelBuilder.Entity("Osampim.Modules.Organisation.Domain.TaxComponent", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -648,7 +643,6 @@ namespace Osampim.Modules.Organisation.Migrations
             modelBuilder.Entity("Osampim.Modules.Organisation.Domain.Terminal", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

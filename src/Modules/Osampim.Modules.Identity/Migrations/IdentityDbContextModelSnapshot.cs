@@ -197,7 +197,6 @@ namespace Osampim.Modules.Identity.Migrations
             modelBuilder.Entity("Osampim.Modules.Identity.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -258,7 +257,6 @@ namespace Osampim.Modules.Identity.Migrations
             modelBuilder.Entity("Osampim.Modules.Identity.Domain.Role", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -329,7 +327,6 @@ namespace Osampim.Modules.Identity.Migrations
             modelBuilder.Entity("Osampim.Modules.Identity.Domain.User", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

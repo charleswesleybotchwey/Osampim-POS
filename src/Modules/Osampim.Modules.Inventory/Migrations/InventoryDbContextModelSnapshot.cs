@@ -141,7 +141,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.Item", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -253,7 +252,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.ItemUnit", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -284,7 +282,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.Location", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -376,7 +373,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.RecipeLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -419,7 +415,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.ReorderLevel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -456,7 +451,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.SaleCost", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -524,7 +518,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.StockCount", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -633,7 +626,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.StockCountLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -669,7 +661,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.StockDocument", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -757,7 +748,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.StockLayer", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -823,7 +813,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.StockLevel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -881,7 +870,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.StockMovement", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -988,7 +976,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.Transfer", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1109,7 +1096,6 @@ namespace Osampim.Modules.Inventory.Migrations
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.TransferLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

@@ -141,7 +141,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.CashMovement", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -191,7 +190,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.CashSession", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -344,7 +342,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.Order", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -569,7 +566,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.OrderLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -685,7 +681,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.OrderLineModifier", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -719,7 +714,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.Payment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -835,7 +829,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.Refund", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -927,7 +920,6 @@ namespace Osampim.Modules.Sales.Migrations
             modelBuilder.Entity("Osampim.Modules.Sales.Domain.RefundLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

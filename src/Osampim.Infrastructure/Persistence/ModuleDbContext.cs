@@ -73,6 +73,10 @@ public abstract class ModuleDbContext : DbContext
                     property.SetColumnType("numeric(18,4)");
             }
             foreach (var key in entity.GetKeys()) key.SetName(ToSnake(key.GetName() ?? "pk"));
+            // Guid ids are always set by the application (often by the client, for offline replay). Telling EF so means a new
+            // child added to a tracked parent's collection is inserted, not mistaken for an existing row and updated.
+            if (entity.FindPrimaryKey() is { Properties.Count: 1 } pk && pk.Properties[0].ClrType == typeof(Guid))
+                pk.Properties[0].ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
             foreach (var fk in entity.GetForeignKeys()) fk.SetConstraintName(ToSnake(fk.GetConstraintName() ?? "fk"));
             foreach (var ix in entity.GetIndexes()) ix.SetDatabaseName(ToSnake(ix.GetDatabaseName() ?? "ix"));
 

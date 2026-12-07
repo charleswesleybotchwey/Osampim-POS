@@ -142,7 +142,6 @@ namespace Osampim.Modules.Catalogue.Migrations
             modelBuilder.Entity("Osampim.Modules.Catalogue.Domain.Category", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -229,7 +228,6 @@ namespace Osampim.Modules.Catalogue.Migrations
             modelBuilder.Entity("Osampim.Modules.Catalogue.Domain.Modifier", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -273,7 +271,6 @@ namespace Osampim.Modules.Catalogue.Migrations
             modelBuilder.Entity("Osampim.Modules.Catalogue.Domain.ModifierGroup", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -342,7 +339,6 @@ namespace Osampim.Modules.Catalogue.Migrations
             modelBuilder.Entity("Osampim.Modules.Catalogue.Domain.Price", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -398,7 +394,6 @@ namespace Osampim.Modules.Catalogue.Migrations
             modelBuilder.Entity("Osampim.Modules.Catalogue.Domain.Product", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

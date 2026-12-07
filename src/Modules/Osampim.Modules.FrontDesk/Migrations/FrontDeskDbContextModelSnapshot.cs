@@ -141,7 +141,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.BusinessDay", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -170,7 +169,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateAccount", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -283,7 +281,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateInvoice", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -382,7 +379,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateInvoiceLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -416,7 +412,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Folio", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -520,7 +515,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.FolioPosting", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -618,7 +612,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Guest", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -724,7 +717,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.InvoicePayment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -767,7 +759,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.NightAudit", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -850,7 +841,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RatePlan", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -976,7 +966,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RatePlanPrice", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1017,7 +1006,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RateSeason", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1063,7 +1051,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Reservation", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1244,7 +1231,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.ReservationDeposit", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1296,7 +1282,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.ReservationNight", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1329,7 +1314,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.ReservationRoom", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1396,7 +1380,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Room", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1505,7 +1488,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RoomBlock", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1587,7 +1569,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RoomMove", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1629,7 +1610,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RoomType", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1735,7 +1715,6 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Stay", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
