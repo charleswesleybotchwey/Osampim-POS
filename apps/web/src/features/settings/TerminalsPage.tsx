@@ -15,6 +15,9 @@ import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table
 import { useSession } from '@/stores/session'
 import { formatDateTime } from '@/lib/utils'
 
+/** Devices send a heartbeat every minute; three missed beats means the device is off or cut off. */
+const isOnline = (t: Terminal) => !!t.lastSeenAt && Date.now() - new Date(t.lastSeenAt).getTime() < 3 * 60_000
+
 type Form = { outletId: string; code: string; name: string; isActive: boolean; receiptPrinter: string; allowOffline: boolean }
 type Created = { terminal: Terminal; deviceKey: string }
 
@@ -22,7 +25,7 @@ export function TerminalsPage() {
   const qc = useQueryClient()
   const can = useSession((s) => s.has('org.terminals.manage'))
   const outlets = useQuery({ queryKey: ['outlets'], queryFn: () => get<Outlet[]>('/api/outlets') })
-  const terminals = useQuery({ queryKey: ['terminals'], queryFn: () => get<Terminal[]>('/api/terminals') })
+  const terminals = useQuery({ queryKey: ['terminals'], queryFn: () => get<Terminal[]>('/api/terminals'), refetchInterval: 30_000 })
   const [edit, setEdit] = useState<{ id?: string; form: Form } | null>(null)
   const [created, setCreated] = useState<Created | null>(null)
 
@@ -51,14 +54,21 @@ export function TerminalsPage() {
         actions={can && <Button onClick={() => setEdit({ form: { outletId: outlets.data?.[0]?.id ?? '', code: '', name: '', isActive: true, receiptPrinter: '', allowOffline: true } })}><Plus /> Terminal</Button>}
       />
       <Table>
-        <THead><TR><TH>Code</TH><TH>Name</TH><TH>Outlet</TH><TH>Last seen</TH><TH>Platform</TH><TH>Offline</TH><TH>Status</TH><TH /></TR></THead>
+        <THead><TR><TH>Code</TH><TH>Name</TH><TH>Outlet</TH><TH>Connection</TH><TH>Sync</TH><TH>Platform</TH><TH>Offline</TH><TH>Status</TH><TH /></TR></THead>
         <TBody>
           {terminals.data?.map((t) => (
             <TR key={t.id}>
               <TD className="font-mono text-xs">{t.code}</TD>
               <TD className="font-medium">{t.name}</TD>
               <TD>{t.outletName}</TD>
-              <TD className="text-muted-foreground">{formatDateTime(t.lastSeenAt)}{t.lastIpAddress ? ` · ${t.lastIpAddress}` : ''}</TD>
+              <TD>
+                {isOnline(t) ? <Badge variant="success">Online</Badge> : <Badge variant="secondary">Offline</Badge>}
+                <div className="mt-0.5 text-xs text-muted-foreground">{formatDateTime(t.lastSeenAt)}{t.lastIpAddress ? ` · ${t.lastIpAddress}` : ''}</div>
+              </TD>
+              <TD>
+                {t.failedOperations > 0 ? <Badge variant="destructive">{t.failedOperations} refused</Badge> : t.pendingOperations > 0 ? <Badge variant="warning">{t.pendingOperations} waiting</Badge> : <Badge variant="success">Up to date</Badge>}
+                <div className="mt-0.5 text-xs text-muted-foreground">{t.lastSyncAt ? `Last sync ${formatDateTime(t.lastSyncAt)}` : 'No sync yet'}</div>
+              </TD>
               <TD>{t.platform ?? '—'}{t.appVersion ? ` ${t.appVersion}` : ''}</TD>
               <TD>{t.allowOffline ? 'Allowed' : 'No'}</TD>
               <TD>{t.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="destructive">Inactive</Badge>}</TD>
@@ -72,7 +82,7 @@ export function TerminalsPage() {
               </TD>
             </TR>
           ))}
-          {terminals.data?.length === 0 && <EmptyRow colSpan={8}>No terminals registered.</EmptyRow>}
+          {terminals.data?.length === 0 && <EmptyRow colSpan={9}>No terminals registered.</EmptyRow>}
         </TBody>
       </Table>
 

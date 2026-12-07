@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { startSync } from '@/features/sync/engine'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -10,6 +11,7 @@ export const queryClient = new QueryClient({
 })
 
 export function Providers({ children }: { children: ReactNode }) {
+  useEffect(() => { startSync(queryClient) }, [])
   return (
     <QueryClientProvider client={queryClient}>
       {children}

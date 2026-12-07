@@ -82,6 +82,10 @@ public sealed class Terminal : AuditableEntity, IBranchScoped
     public string? ReceiptPrinter { get; set; }        // printer name / IP for this terminal
     public bool AllowOffline { get; set; } = true;
     public int NextLocalSequence { get; set; } = 1;
+    /// <summary>Reported by the device heartbeat: work waiting to reach the server, and items the server refused.</summary>
+    public int PendingOperations { get; set; }
+    public int FailedOperations { get; set; }
+    public DateTimeOffset? LastSyncAt { get; set; }
 }
 
 public enum TaxMode { Flat = 1, Cascading = 2 }

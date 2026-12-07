@@ -15,7 +15,8 @@ public sealed record OrderDto(Guid Id, string Number, string? LocalNumber, Guid 
     DiscountType DiscountType, decimal DiscountValue, string? DiscountReason, decimal Subtotal, decimal DiscountAmount, decimal ServiceChargeRate,
     decimal ServiceChargeAmount, decimal TaxTotal, bool PricesIncludeTax, decimal Total, IReadOnlyList<TaxLineDto> TaxLines, decimal AmountPaid, decimal ChangeDue,
     decimal Balance, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, string? VoidReason, int Version,
-    IReadOnlyList<OrderLineDto> Lines, IReadOnlyList<PaymentDto> Payments, decimal AmountRefunded, DateOnly? QuoteValidUntil, IReadOnlyList<RefundDto> Refunds);
+    IReadOnlyList<OrderLineDto> Lines, IReadOnlyList<PaymentDto> Payments, decimal AmountRefunded, DateOnly? QuoteValidUntil, IReadOnlyList<RefundDto> Refunds,
+    DateTimeOffset? CapturedOfflineAt);
 
 public sealed record UpsertLineRequest(Guid Id, Guid ProductId, decimal Qty, List<Guid>? ModifierIds, string? Notes,
     DiscountType DiscountType = DiscountType.None, decimal DiscountValue = 0, int SortOrder = 0, bool IsVoided = false, string? VoidReason = null);

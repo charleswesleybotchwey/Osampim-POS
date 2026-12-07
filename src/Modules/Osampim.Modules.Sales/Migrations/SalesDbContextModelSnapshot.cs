@@ -360,6 +360,10 @@ namespace Osampim.Modules.Sales.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
 
+                    b.Property<DateTimeOffset?>("CapturedOfflineAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_offline_at");
+
                     b.Property<Guid?>("CashierId")
                         .HasColumnType("uuid")
                         .HasColumnName("cashier_id");

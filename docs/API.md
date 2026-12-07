@@ -5,7 +5,8 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 ## Conventions
 * **Auth**: `Authorization: Bearer <access JWT>` (15 min) + `POST /auth/refresh` with the rotating refresh token (30 days). PIN login and terminal bootstrap use the terminal's device key as the credential.
 * **Scoping**: the JWT carries `branch`, `outlet`, `terminal` claims (from the terminal) and `perm` claims. Servers filter by the caller's tenant/branch; a request for another branch's data returns 404, not 403, unless the user is tenant-wide (HQ).
-* **Idempotency**: every POST that creates a financial/operational document accepts `clientUuid` in the body (and `Idempotency-Key` header). A replay returns the original result with `200` and `X-Idempotent-Replay: true`.
+* **Idempotency**: documents use client-generated ids (`PUT /orders/{id}`, payment/refund/session ids in the body). In addition, any POST/PUT/PATCH/DELETE under `/api` may carry `Idempotency-Key` (≤ 64 chars): the first successful (2xx) response is stored and a repeat with the same key, user, method and path gets that stored response with `Idempotent-Replayed: true` instead of running again. Failed responses are not stored, so the request can be retried after the cause is fixed. A key reused for a different request returns 422. Records are kept 14 days (`Sync:IdempotencyRetentionDays`).
+* **Offline replays**: `X-Offline-At: <ISO time>` marks a request captured offline. Within `Sync:MaxOfflineHours` (72) and no more than 5 minutes ahead of the server, that time becomes the order's open/close time, payment time and stock movement time, and the order records `capturedOfflineAt`; outside the window the server time is used.
 * **Reasons**: destructive or sensitive actions require `X-Reason` (stored in the audit log) and, above limits, `X-Override-Pin` + `X-Override-User`.
 * **Errors**: RFC 7807 problem details `{ type, title, status, detail, code }`; codes: `validation`, `not_found`, `conflict`, `forbidden`, `unauthorized`, `offline_conflict`, `approval_required`, `period_locked`.
 * **Paging**: `?page=&pageSize=` → `{ items, page, pageSize, totalCount, totalPages }`. Max page size 500.
@@ -28,7 +29,9 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 | GET/POST/PUT | /branches | org.* | |
 | GET/POST/PUT/DELETE | /outlets | org.* | |
 | GET/POST/PUT/DELETE | /terminals, /terminals/{id}/rotate-key | org.terminals.manage | key returned once |
-| GET | /terminals/bootstrap?deviceKey= | anon | offline snapshot: company, branch, outlet, outlets, taxes, settings |
+| GET | /terminals/bootstrap?deviceKey= | anon | offline snapshot: company, branch, outlet, outlets, taxes, settings; `terminal.nextLocalSequence` |
+| POST | /terminals/heartbeat | signed in on a terminal | body `{ appVersion, platform, pendingOperations, failedOperations, lastSyncAt, lastLocalSequence }` → `{ serverTime, isActive, allowOffline, nextLocalSequence }`; written without an audit row |
+| POST | /terminals/discarded-sync | sales.void | body `{ reason, items[] }`: records refused offline steps a supervisor dropped (audit log, entity `OfflineSync`) |
 | GET/POST/PUT | /taxes, /taxes/preview?amount= | org.view / org.tax.manage | |
 | GET/PUT | /settings | org.view / org.settings.manage | |
 | GET | /system/info · /health | anon | |
@@ -94,7 +97,6 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 2.3 | /orders (cont.) | split/merge bills, send tickets, table binding |
 | 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
 | 4.3 | /payments/{id}/verify | provider-side verification via gateway |
-| 1.4 | /sync | `POST /sync/outbox` (batch replay, per-item results incl. conflicts), `GET /sync/status`, device heartbeat |
 | 1.5 | /reports | sales, products, cashiers, stock; `?format=json|pdf|xlsx`; `/reports/schedules` |
 | 2.1 | /frontdesk | room-types, rooms, rate-plans, availability, reservations (create/confirm/cancel/no-show), calendar |
 | 2.2 | /frontdesk/stays | check-in, check-out, room-move; /folios (postings, transfer, split, settle), /night-audit (run, report) |

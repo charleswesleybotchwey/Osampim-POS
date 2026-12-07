@@ -4,12 +4,14 @@ import { api } from '@/lib/api'
 import { startHub } from '@/lib/signalr'
 import { kvSet } from '@/lib/db'
 import { useSession, type AuthResponse } from '@/stores/session'
+import { useCart } from '@/features/pos/store'
+import { useSync } from '@/features/sync/engine'
 
 export interface TerminalBootstrap {
   company: { name: string; currency: string }
   branch: { id: string; code: string; name: string; currency: string }
   outlet: { id: string; code: string; name: string; type: string }
-  terminal: { id: string; code: string; name: string; allowOffline: boolean; receiptPrinter?: string | null }
+  terminal: { id: string; code: string; name: string; allowOffline: boolean; receiptPrinter?: string | null; nextLocalSequence?: number }
   outlets: unknown[]
   taxes: unknown[]
   settings: Record<string, string>
@@ -54,6 +56,9 @@ export function useDeviceSetup() {
       const boot = await api<TerminalBootstrap>('/api/terminals/bootstrap', { auth: false, query: { deviceKey } })
       useSession.getState().setDeviceKey(deviceKey)
       await kvSet('terminal.bootstrap', boot)
+      // A reinstalled or reset device continues the terminal's receipt numbers instead of reusing them.
+      if (boot.terminal.nextLocalSequence) useCart.getState().ensureSequence(boot.terminal.nextLocalSequence)
+      useSync.setState({ allowOffline: boot.terminal.allowOffline })
       return boot
     },
   })

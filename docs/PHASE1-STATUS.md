@@ -43,7 +43,7 @@
 - Verified in a headless browser with mocked API at 1366×800, 1024×768 and 390×844.
 
 ## Still in Phase 1
-1.2 cash sessions, refunds/reversals, quotations, ESC/POS printing via Tauri · 1.3 inventory · 1.4 offline outbox replay · 1.5 reports.
+1.5 reports (1.2–1.4 are below).
 
 ---
 
@@ -77,3 +77,21 @@
 
 ## Frontend
 - **Inventory** area: Stock (alerts cards, location/search/reorder filters, value, movement history per row), Receive, Adjust / waste, Transfers (workflow actions by permission, partial qty), Stock counts (blind count sheet, variance view for approvers), History (GRN/ADJ documents), Items (units, reorder grid per location, create from stock-tracked products), Recipes (product/modifier list, ingredient cost per unit), Locations. Quantities display in the largest unit (“4 crate 10 bottle”). Dashboard gets a stock-alerts tile.
+
+---
+
+# Sprint 1.4 — Offline & sync (added 7 Dec 2026)
+
+## Backend
+- `Idempotency-Key` middleware (infra table `idempotency_records`): the first 2xx answer to a POST/PUT/PATCH/DELETE is stored and replayed for the same key, user, method and path; failures are not stored; 422 on key reuse; cleanup after 14 days.
+- `IOperationClock` + `X-Offline-At`: replays are dated when they were captured (72-hour window, 5-minute future tolerance, else server time). Orders record `capturedOfflineAt`; prices are taken as of the capture time; payments, close/void times and stock movements follow.
+- Terminal heartbeat `POST /api/terminals/heartbeat` (no audit row per ping): last seen, IP, version, platform, waiting/refused counts, last sync, receipt counter; answers with server time, active/offline flags and `nextLocalSequence`. Bootstrap returns `nextLocalSequence`.
+- `POST /api/terminals/discarded-sync` (sales.void) writes dropped offline steps to the audit log.
+- Migrations `OfflineSync` for infra, org and sales. Tests: offline time window (4).
+
+## Frontend
+- Sync engine (`features/sync/engine.ts`): direct send or outbox, order-preserving queue per order, collapse of repeated saves, oldest-first replay per cashier, idempotency and offline-time headers, version carry-forward, stop on network/5xx, park 4xx as refused, health probe while offline, heartbeat with clock correction, menu/config/session refresh on reconnect. Scenario-tested with a fake IndexedDB (queue, collapse, order, headers, refusal isolation, 5xx stop, per-cashier replay).
+- POS: save, hold, void and pay work offline; local order and receipt built with the server's calculator mirror and marked "recorded offline"; part-payments stay in the tender dialog; replays hand the till the server number and version; receipt numbering restored from the server.
+- Drawer session cached for offline cash sales; closing is blocked while this cashier has waiting steps. Fixed: the "no session open" banner never appeared because the empty answer was `undefined`.
+- **Sync** page (badge in every header, user menu): server state, waiting, refused, last sync, clock correction; list with Retry / Discard (reason, supervisor). Settings → Terminals shows Online/Offline (3 missed heartbeats) and Up to date / waiting / refused per device.
+- Online-only by design: quotations, refunds, reversals, drawer open/close and movements, recalling held orders, new sign-ins (offline PIN sign-in arrives with 2.3).

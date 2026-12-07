@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2 } from 'lucide-react'
+import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2, CloudOff } from 'lucide-react'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
@@ -241,34 +241,37 @@ export async function printReceipt(r: ReceiptDto, cfg: PosConfig | undefined, co
   printHtml(receiptHtml(r, cfg, copy))
 }
 
-export function ReceiptDialog({ orderId, cfg, onDone, onRefund, autoPrint = false }: { orderId: string | null; cfg: PosConfig | undefined; onDone: () => void; onRefund?: (o: OrderDto) => void; autoPrint?: boolean }) {
+/** Shows the server receipt for orderId, or a locally built receipt for a sale still in the offline outbox. */
+export function ReceiptDialog({ orderId, receipt, cfg, onDone, onRefund, autoPrint = false }: { orderId: string | null; receipt?: ReceiptDto | null; cfg: PosConfig | undefined; onDone: () => void; onRefund?: (o: OrderDto) => void; autoPrint?: boolean }) {
   const has = useSession((s) => s.has)
-  const q = useQuery({ queryKey: ['receipt', orderId], enabled: !!orderId, queryFn: () => get<ReceiptDto>(`/api/orders/${orderId}/receipt`) })
-  const html = useMemo(() => (q.data ? receiptHtml(q.data, cfg) : ''), [q.data, cfg])
+  const q = useQuery({ queryKey: ['receipt', orderId], enabled: !!orderId && !receipt, queryFn: () => get<ReceiptDto>(`/api/orders/${orderId}/receipt`) })
+  const data = receipt ?? q.data
+  const html = useMemo(() => (data ? receiptHtml(data, cfg) : ''), [data, cfg])
   const [printed, setPrinted] = useState<string | null>(null)
   useEffect(() => {
-    if (autoPrint && q.data && printed !== q.data.order.id && isDesktopApp() && parseTarget(cfg?.receiptPrinter).kind !== 'browser') {
-      setPrinted(q.data.order.id)
-      void printReceipt(q.data, cfg, false, q.data.order.payments.some((p) => p.method === 'Cash' && p.status === 'Confirmed'))
+    if (autoPrint && data && printed !== data.order.id && isDesktopApp() && parseTarget(cfg?.receiptPrinter).kind !== 'browser') {
+      setPrinted(data.order.id)
+      void printReceipt(data, cfg, false, data.order.payments.some((p) => p.method === 'Cash' && p.status === 'Confirmed'))
     }
-  }, [autoPrint, q.data, cfg, printed])
-  if (!orderId) return null
-  const o = q.data?.order
+  }, [autoPrint, data, cfg, printed])
+  if (!orderId && !receipt) return null
+  const o = data?.order
   return (
     <Dialog open onOpenChange={(open) => !open && onDone()}>
       <DialogContent title={o ? `${o.status === 'Closed' ? 'Paid' : o.status} · ${o.number}` : 'Receipt'}>
-        {q.isLoading && <Loading />}
-        {q.error && <ErrorBox error={q.error} />}
+        {!receipt && q.isLoading && <Loading />}
+        {!receipt && q.error && <ErrorBox error={q.error} />}
         {o && (
           <div className="space-y-3">
+            {receipt && <div className="flex items-center gap-2 rounded-lg border border-warning bg-warning/10 p-2 text-sm"><CloudOff className="h-4 w-4 shrink-0" /> Saved on this till. It goes to the server automatically when the connection is back.</div>}
             {o.changeDue > 0 && <div className="rounded-xl bg-accent/20 p-4 text-center"><div className="text-xs">Change due</div><div className="text-3xl font-semibold">{formatMoney(o.changeDue)}</div></div>}
             {o.amountRefunded > 0 && <div className="text-sm text-destructive">Refunded {formatMoney(o.amountRefunded)} ({o.refunds.map((r) => r.number).join(', ')})</div>}
             <iframe title="receipt" srcDoc={html} className="h-72 w-full rounded-lg border bg-white" />
           </div>
         )}
         <DialogFooter>
-          {o?.status === 'Closed' && onRefund && has('sales.refund') && o.amountPaid - o.amountRefunded > 0.004 && <Button variant="destructive" onClick={() => onRefund(o)}>Refund</Button>}
-          <Button variant="outline" onClick={() => q.data && printReceipt(q.data, cfg, printed === q.data.order.id)} disabled={!html}><Printer /> {printed === o?.id ? 'Print copy' : 'Print'}</Button>
+          {!receipt && o?.status === 'Closed' && onRefund && has('sales.refund') && o.amountPaid - o.amountRefunded > 0.004 && <Button variant="destructive" onClick={() => onRefund(o)}>Refund</Button>}
+          <Button variant="outline" onClick={() => data && printReceipt(data, cfg, printed === data.order.id)} disabled={!html}><Printer /> {printed === o?.id ? 'Print copy' : 'Print'}</Button>
           <Button onClick={onDone} autoFocus>{o?.status === 'Closed' || o?.status === 'Quotation' ? 'New sale' : 'Close'}</Button>
         </DialogFooter>
       </DialogContent>

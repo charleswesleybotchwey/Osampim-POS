@@ -44,6 +44,8 @@ export interface RequestOptions {
   reason?: string
   auth?: boolean
   signal?: AbortSignal
+  /** Extra headers, e.g. Idempotency-Key and X-Offline-At on outbox replays. */
+  headers?: Record<string, string>
 }
 
 export async function api<T = unknown>(path: string, opts: RequestOptions = {}, retry = true): Promise<T> {
@@ -55,6 +57,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}, 
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
   if (opts.auth !== false && accessToken) headers.Authorization = `Bearer ${accessToken}`
   if (opts.reason) headers['X-Reason'] = opts.reason
+  if (opts.headers) Object.assign(headers, opts.headers)
 
   let res: Response
   try {

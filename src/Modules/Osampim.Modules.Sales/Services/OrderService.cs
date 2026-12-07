@@ -23,11 +23,12 @@ public sealed class OrderService
     private readonly ICurrentUser _user;
     private readonly IClock _clock;
     private readonly CashSessionService _sessions;
+    private readonly IOperationClock _op;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
-        ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions)
+        ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op)
     {
-        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions;
+        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op;
     }
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
@@ -63,7 +64,8 @@ public sealed class OrderService
         }
         if (branchId is null) return Error.Validation("No branch in session.");
 
-        var now = _clock.UtcNow;
+        // Prices are taken as of the capture time, so an offline sale keeps the price the customer saw.
+        var now = _op.UtcNow;
         var pricing = await _catalogue.GetPricingAsync(req.Lines.Select(l => l.ProductId), CompanyId, outletId.Value, req.PriceLevel, now, ct);
 
         if (order is null)
@@ -77,6 +79,7 @@ public sealed class OrderService
             _db.Orders.Add(order); // client-generated id keeps offline replays idempotent
         }
 
+        if (_op.CapturedOfflineAt is { } capturedAt) order.CapturedOfflineAt ??= capturedAt;
         order.LocalNumber = req.LocalNumber ?? order.LocalNumber;
         order.Type = req.Type; order.PriceLevel = req.PriceLevel; order.CustomerName = req.CustomerName; order.CustomerId = req.CustomerId;
         order.TableId = req.TableId; order.TableName = req.TableName; order.Covers = req.Covers; order.Notes = req.Notes;
@@ -154,7 +157,7 @@ public sealed class OrderService
         if (order is null) return Error.NotFound("Order");
         if (order.Status is OrderStatus.Closed or OrderStatus.Void) return Error.Conflict("Closed orders are refunded, not voided.");
         if (order.Payments.Any(p => p.Status == PaymentStatus.Confirmed)) return Error.Conflict("Reverse the payments before voiding.");
-        order.Status = OrderStatus.Void; order.VoidReason = reason.Trim(); order.VoidedBy = _user.UserId; order.ClosedAt = _clock.UtcNow; order.Version++;
+        order.Status = OrderStatus.Void; order.VoidReason = reason.Trim(); order.VoidedBy = _user.UserId; order.ClosedAt = _op.UtcNow; order.Version++;
         order.Raise(new OrderVoided(order.Id, order.CompanyId, order.BranchId, order.OutletId, order.Number, order.VoidReason));
         await _db.SaveChangesAsync(ct);
         return ToDto(order);
@@ -165,6 +168,7 @@ public sealed class OrderService
         var order = await LoadAsync(id, ct);
         if (order is null) return Error.NotFound("Order");
         if (order.Status == OrderStatus.Void) return Error.Conflict("The order is void.");
+        if (_op.CapturedOfflineAt is { } capturedAt) order.CapturedOfflineAt ??= capturedAt;
         if (order.Status == OrderStatus.Closed)
         {
             // Idempotent replay: all payments already known → return current state.
@@ -174,7 +178,7 @@ public sealed class OrderService
         if (order.Status == OrderStatus.Quotation) return Error.Conflict("Convert the quotation to a sale before taking payment.");
         if (order.Lines.All(l => l.IsVoided)) return Error.Validation("The order has no lines.");
 
-        var now = _clock.UtcNow;
+        var now = _op.UtcNow;
         var session = await _sessions.FindOpenAsync(tracking: false, ct);
         if (session is null && req.Payments.Any(p => p.Method == PaymentMethod.Cash && !order.Payments.Any(x => x.Id == p.Id)) && await _sessions.IsRequiredAsync(order.BranchId, ct))
             return Error.Conflict("Open a cash drawer session before taking cash.");
@@ -295,7 +299,8 @@ public sealed class OrderService
         o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId)).ToList(),
         o.AmountRefunded, o.QuoteValidUntil,
         o.Refunds.OrderBy(r => r.RefundedAt).Select(r => new RefundDto(r.Id, r.OrderId, r.Number, r.Amount, r.Method, r.Reason, r.Reference, r.RefundedBy, r.RefundedAt, r.RestockItems,
-            r.Lines.Select(l => new RefundLineDto(l.OrderLineId, l.ProductId, l.Name, l.Qty, l.Amount)).ToList())).ToList());
+            r.Lines.Select(l => new RefundLineDto(l.OrderLineId, l.ProductId, l.Name, l.Qty, l.Amount)).ToList())).ToList(),
+        o.CapturedOfflineAt);
 
     /// <summary>Confirmed sale payments only. Reversed originals carry status Reversed and the negative reversal row is a ledger entry, so neither counts.</summary>
     private static decimal PaidAmount(Order order) =>

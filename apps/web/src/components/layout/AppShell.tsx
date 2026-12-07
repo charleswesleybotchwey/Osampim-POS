@@ -1,5 +1,6 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LogOut, Moon, Sun, Monitor, Wifi, WifiOff, KeyRound, ChevronsUpDown } from 'lucide-react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { LogOut, Moon, Sun, Monitor, Wifi, WifiOff, KeyRound, ChevronsUpDown, RefreshCw, AlertTriangle } from 'lucide-react'
+import { useSync } from '@/features/sync/engine'
 import { NAV } from '@/app/nav'
 import { useSession } from '@/stores/session'
 import { cn } from '@/lib/utils'
@@ -62,6 +63,7 @@ function UserMenu() {
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>{user.username}{user.terminalCode ? ` · ${user.terminalCode}` : ''}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate('/sync')}><RefreshCw /> Sync status</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/change-password')}><KeyRound /> Change password</DropdownMenuItem>
         <DropdownMenuItem onSelect={logout} destructive><LogOut /> Sign out</DropdownMenuItem>
       </DropdownMenuContent>
@@ -69,13 +71,21 @@ function UserMenu() {
   )
 }
 
+/** Connection and sync state; opens the Sync page. Shows how many sale steps are waiting and whether any were refused. */
 export function OnlineBadge({ className }: { className?: string }) {
   const online = useSession((s) => s.online)
+  const pending = useSync((s) => s.pending)
+  const conflicts = useSync((s) => s.conflicts)
+  const syncing = useSync((s) => s.syncing)
+  const tone = conflicts > 0 ? 'bg-destructive/15 text-destructive' : online && pending === 0 ? 'bg-success/15 text-success' : 'bg-warning/25 text-foreground'
+  const Icon = conflicts > 0 ? AlertTriangle : syncing ? RefreshCw : online ? Wifi : WifiOff
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium', online ? 'bg-success/15 text-success' : 'bg-warning/25 text-foreground', className)}>
-      {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-      {online ? 'Online' : 'Offline'}
-    </span>
+    <Link to="/sync" title="Sync status" className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium hover:opacity-80', tone, className)}>
+      <Icon className={cn('h-3.5 w-3.5', syncing && 'animate-spin')} />
+      {online ? (syncing ? 'Syncing' : 'Online') : 'Offline'}
+      {pending > 0 && <span className="tabular-nums">· {pending} waiting</span>}
+      {conflicts > 0 && <span className="tabular-nums">· {conflicts} refused</span>}
+    </Link>
   )
 }
 

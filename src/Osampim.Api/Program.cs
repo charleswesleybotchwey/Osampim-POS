@@ -125,6 +125,8 @@ app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// Terminals replay offline work with an Idempotency-Key; a repeated request gets the stored answer.
+app.UseMiddleware<Osampim.Infrastructure.Sync.IdempotencyMiddleware>();
 
 // The web app build is copied to wwwroot so tablets/phones open http://<server>:5000 directly.
 app.UseDefaultFiles();

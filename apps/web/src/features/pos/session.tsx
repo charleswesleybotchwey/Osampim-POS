@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Wallet, ArrowDownToLine, ArrowUpFromLine, Lock, Printer, DoorOpen } from 'lucide-react'
-import { get, post } from '@/lib/api'
+import { ApiError, get, post } from '@/lib/api'
+import { kvGet, kvSet } from '@/lib/db'
+import { Link } from 'react-router-dom'
+import { useSync } from '@/features/sync/engine'
 import { uuid, formatDateTime } from '@/lib/utils'
 import { formatMoney, round2 } from '@/lib/money'
 import { useSession } from '@/stores/session'
@@ -19,8 +22,27 @@ import { printHtml } from './receipt'
 import type { CashMovementKind, CashSessionDto, CashSessionReport } from './types'
 import type { PosConfig } from './usePos'
 
+/** The open drawer session for this till (null when none). The last answer is kept so offline sales know the drawer is open. */
 export function useCashSession() {
-  return useQuery({ queryKey: ['cash-session'], queryFn: () => get<CashSessionDto | undefined>('/api/cash-sessions/current'), staleTime: 30_000 })
+  const userId = useSession((s) => s.user?.id)
+  return useQuery({
+    queryKey: ['cash-session', userId],
+    staleTime: 30_000,
+    queryFn: async (): Promise<CashSessionDto | null> => {
+      const key = `cash-session.${userId ?? 'anon'}`
+      try {
+        const s = (await get<CashSessionDto | undefined>('/api/cash-sessions/current')) ?? null
+        await kvSet(key, s)
+        return s
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 0) {
+          const cached = await kvGet<CashSessionDto | null>(key)
+          if (cached !== undefined) return cached
+        }
+        throw e
+      }
+    },
+  })
 }
 
 export function OpenSessionDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -119,6 +141,9 @@ function CloseSessionDialog({ session, cfg, onClose, onClosed }: { session: Cash
   const [notes, setNotes] = useState('')
   const [report, setReport] = useState<CashSessionReport | null>(null)
   const preview = useQuery({ queryKey: ['cash-session-report', session.id], queryFn: () => get<CashSessionReport>(`/api/cash-sessions/${session.id}/report`) })
+  // Sales still in the offline queue would be missing from the expected cash, so the count waits for them.
+  const waiting = useSync((s) => s.pending)
+  const conflicts = useSync((s) => s.conflicts)
   const m = useMutation({
     mutationFn: () => post<CashSessionReport>(`/api/cash-sessions/${session.id}/close`, { countedCash: Number(counted), varianceReason: reason || null, notes: notes || null }),
     onSuccess: (r) => { setReport(r); qc.invalidateQueries({ queryKey: ['cash-session'] }); qc.invalidateQueries({ queryKey: ['cash-sessions'] }) },
@@ -143,7 +168,14 @@ function CloseSessionDialog({ session, cfg, onClose, onClosed }: { session: Cash
             <Field label="Variance reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Required when the variance is over the limit" /></Field>
             <Field label="Notes"><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
             {m.error && <ErrorBox error={m.error} />}
-            <DialogFooter><Button type="submit" variant="destructive" loading={m.isPending}><Lock /> Close session</Button></DialogFooter>
+            {(waiting > 0 || conflicts > 0) && (
+              <div className="rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+                {waiting > 0 ? `${waiting} offline sale step${waiting === 1 ? ' is' : 's are'} still waiting to reach the server. ` : ''}
+                {conflicts > 0 ? `${conflicts} step${conflicts === 1 ? ' was' : 's were'} refused by the server. ` : ''}
+                Sync before closing so the expected cash includes them. <Link to="/sync" className="font-medium underline">Open Sync</Link>
+              </div>
+            )}
+            <DialogFooter><Button type="submit" variant="destructive" loading={m.isPending} disabled={waiting > 0}><Lock /> Close session</Button></DialogFooter>
           </form>
         ) : (
           <div className="space-y-3">

@@ -20,6 +20,8 @@ export interface OrderDto {
   taxLines: { code: string; name: string; rate: number; amount: number }[]; amountPaid: number; changeDue: number; balance: number
   openedAt: string; closedAt?: string | null; voidReason?: string | null; version: number; lines: OrderLineDto[]; payments: PaymentDto[]
   amountRefunded: number; quoteValidUntil?: string | null; refunds: RefundDto[]
+  /** Set when the server received this order by an offline replay. */
+  capturedOfflineAt?: string | null
 }
 export interface OrderSummary { id: string; number: string; localNumber?: string | null; type: OrderType; status: OrderStatus; customerName?: string | null; tableName?: string | null; lineCount: number; total: number; amountPaid: number; openedAt: string; closedAt?: string | null }
 export interface ReceiptDto { order: OrderDto; header: string; footer: string; paperWidthMm: number; currency: string }

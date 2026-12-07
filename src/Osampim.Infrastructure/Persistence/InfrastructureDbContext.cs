@@ -1,21 +1,33 @@
 using Microsoft.EntityFrameworkCore;
 using Osampim.Infrastructure.Auditing;
 using Osampim.Infrastructure.Outbox;
+using Osampim.Infrastructure.Sync;
 
 namespace Osampim.Infrastructure.Persistence;
 
-/// <summary>Owns the migrations for the shared audit and outbox tables.</summary>
+/// <summary>Owns the migrations for the shared audit, outbox and idempotency tables.</summary>
 public sealed class InfrastructureDbContext : DbContext
 {
     public InfrastructureDbContext(DbContextOptions<InfrastructureDbContext> options) : base(options) { }
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("infra");
         ModuleDbContextShared.Configure(modelBuilder);
+        modelBuilder.Entity<IdempotencyRecord>(b =>
+        {
+            b.ToTable("idempotency_records", "infra");
+            b.HasKey(x => x.Key);
+            b.Property(x => x.Key).HasMaxLength(64);
+            b.Property(x => x.Method).HasMaxLength(8);
+            b.Property(x => x.Path).HasMaxLength(256);
+            b.Property(x => x.ContentType).HasMaxLength(128);
+            b.HasIndex(x => x.CreatedAt);
+        });
     }
 }
 

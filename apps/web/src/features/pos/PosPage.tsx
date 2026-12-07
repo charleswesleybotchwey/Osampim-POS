@@ -9,13 +9,15 @@ import { ErrorBox, Loading } from '@/components/ui/page'
 import { OnlineBadge } from '@/components/layout/AppShell'
 import { formatMoney } from '@/lib/money'
 import { put, post } from '@/lib/api'
+import { hasQueued, onSynced, registerSequence, submit } from '@/features/sync/engine'
+import { applyLocalPayments, localOrder, localReceipt } from './offline'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
 import { PRICE_LEVELS, resolvePrice, type PriceLevel, type Product } from '@/features/catalogue/types'
 import { useCart, type CartLine } from './store'
 import { computeOrder } from './calc'
 import { useCatalogueSnapshot, usePosConfig } from './usePos'
-import { ORDER_TYPES, type OrderDto, type OrderType, type PaymentRequest, type UpsertOrder } from './types'
+import { ORDER_TYPES, type OrderDto, type OrderType, type PaymentRequest, type ReceiptDto, type UpsertOrder } from './types'
 import { DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog, RefundDialog, TenderDialog } from './dialogs'
 import { DrawerMenu, OpenSessionDialog, useCashSession } from './session'
 
@@ -36,6 +38,8 @@ export function PosPage() {
   const [ordersOpen, setOrdersOpen] = useState(false)
   const [tender, setTender] = useState<OrderDto | null>(null)
   const [receiptId, setReceiptId] = useState<string | null>(null)
+  const [localReceiptDto, setLocalReceipt] = useState<ReceiptDto | null>(null)
+  const online = useSession((s) => s.online)
   const [refundOrder, setRefundOrder] = useState<OrderDto | null>(null)
   const [openSession, setOpenSession] = useState(false)
   const cashSession = useCashSession()
@@ -83,14 +87,31 @@ export function PosPage() {
     lines: cart.lines.map((l, i) => ({ id: l.id, productId: l.productId, qty: l.qty, modifierIds: l.modifierIds, notes: l.notes || null, discountType: l.discountType, discountValue: l.discountValue, sortOrder: i })),
   })
 
-  const save = useMutation({ mutationFn: () => put<OrderDto>(`/api/orders/${cart.orderId}`, buildUpsert()), onSuccess: (o) => cart.markSaved(o), onError: (e) => toast.error(e.message) })
+  // ---- Sale steps go through the sync engine: straight to the server, or into the offline outbox when it can't be reached ----
+  const snap = () => { const c = useCart.getState(); return { ...c, lines: c.lines } }
+  const offlineOrder = () => localOrder(snap(), totals, config.data, { branchId: user?.branchId, outletId })
+  const saveLabel = () => `Sale ${cart.serverNumber ?? cart.localNumber ?? ''}`.trim()
+  const saveStep = () => submit<OrderDto>({ kind: 'order.save', method: 'PUT', url: `/api/orders/${cart.orderId}`, body: buildUpsert(), orderId: cart.orderId, label: saveLabel(), amount: totals.total }, offlineOrder)
+  const afterSave = (r: { result: OrderDto; queued: boolean }) => { if (r.queued) cart.markQueued(); else cart.markSaved(r.result); return r.result }
+
+  const save = useMutation({ mutationFn: async () => afterSave(await saveStep()), onError: (e) => toast.error(e.message) })
   const hold = useMutation({
-    mutationFn: async () => { const o = await put<OrderDto>(`/api/orders/${cart.orderId}`, buildUpsert()); return post<OrderDto>(`/api/orders/${o.id}/hold`) },
-    onSuccess: () => { toast.success('Order held'); qc.invalidateQueries({ queryKey: ['orders'] }); cart.newOrder(config.data?.terminalCode) },
+    mutationFn: async () => {
+      afterSave(await saveStep())
+      const r = await submit<OrderDto>({ kind: 'order.hold', method: 'POST', url: `/api/orders/${cart.orderId}/hold`, orderId: cart.orderId, label: `Hold ${saveLabel().replace('Sale ', '')}` }, offlineOrder)
+      return r.queued
+    },
+    onSuccess: (queued) => {
+      toast.success(queued ? 'Order held on this till — it reaches the server when the connection is back' : 'Order held')
+      qc.invalidateQueries({ queryKey: ['orders'] }); cart.newOrder(config.data?.terminalCode)
+    },
     onError: (e) => toast.error(e.message),
   })
   const voidOrder = useMutation({
-    mutationFn: async (reason: string) => { if (cart.serverNumber) await post(`/api/orders/${cart.orderId}/void`, { reason }) },
+    mutationFn: async (reason: string) => {
+      if (cart.serverNumber || cart.queued || (await hasQueued(cart.orderId)))
+        await submit({ kind: 'order.void', method: 'POST', url: `/api/orders/${cart.orderId}/void`, body: { reason }, orderId: cart.orderId, label: `Void ${saveLabel().replace('Sale ', '')}` }, () => undefined)
+    },
     onSuccess: () => { toast.success('Order cleared'); qc.invalidateQueries({ queryKey: ['orders'] }); cart.newOrder(config.data?.terminalCode) },
     onError: (e) => toast.error(e.message),
   })
@@ -105,19 +126,44 @@ export function PosPage() {
     onError: (e) => toast.error(e.message),
   })
   const pay = useMutation({
-    mutationFn: (payments: PaymentRequest[]) => post<OrderDto>(`/api/orders/${cart.orderId}/pay`, { payments }),
-    onSuccess: (o) => { cart.markSaved(o); setTender(null); qc.invalidateQueries({ queryKey: ['orders'] }); if (o.status === 'Closed') setReceiptId(o.id); else { toast.info(`Part-paid · balance ${formatMoney(o.balance)}`) } },
+    mutationFn: async (payments: PaymentRequest[]) => {
+      const before = tender!
+      const r = await submit<OrderDto>(
+        { kind: 'order.pay', method: 'POST', url: `/api/orders/${cart.orderId}/pay`, body: { payments }, orderId: cart.orderId, label: `Payment ${saveLabel().replace('Sale ', '')}`, amount: payments.reduce((s, p) => s + p.amount, 0) },
+        () => applyLocalPayments(before, payments),
+      )
+      return r
+    },
+    onSuccess: ({ result: o, queued }) => {
+      qc.invalidateQueries({ queryKey: ['orders'] })
+      if (queued) {
+        cart.markQueued()
+        if (o.status === 'Closed') { setTender(null); setLocalReceipt(localReceipt(o, config.data)) }
+        else { setTender(o); toast.info(`Part-paid offline · balance ${formatMoney(o.balance)}`) }
+        return
+      }
+      cart.markSaved(o); setTender(null)
+      if (o.status === 'Closed') setReceiptId(o.id); else toast.info(`Part-paid · balance ${formatMoney(o.balance)}`)
+    },
   })
   const startPay = async () => {
     if (cart.lines.length === 0) return
-    if (cart.isQuotation) { saveQuote.mutate(); return }
+    if (cart.isQuotation) { if (!online) return toast.error('Quotations need the server. Try again when the connection is back.'); saveQuote.mutate(); return }
     try { const o = await save.mutateAsync(); setTender(o) } catch { /* toast shown */ }
   }
   const clear = () => {
-    if (cart.lines.length === 0) return cart.newOrder(config.data?.terminalCode)
-    if (cart.serverNumber) { const reason = prompt('Reason for voiding this order?'); if (reason?.trim()) voidOrder.mutate(reason.trim()) }
+    if (cart.lines.length === 0 && !cart.serverNumber && !cart.queued) return cart.newOrder(config.data?.terminalCode)
+    if (cart.serverNumber || cart.queued) { const reason = prompt('Reason for voiding this order?'); if (reason?.trim()) voidOrder.mutate(reason.trim()) }
     else if (confirm('Clear this order?')) cart.newOrder(config.data?.terminalCode)
   }
+
+  // Replays finishing in the background hand the till the server's number and version for the order on screen.
+  useEffect(() => onSynced((item, result) => {
+    const o = result as OrderDto | undefined
+    if (o && typeof o === 'object' && 'version' in o && item.orderId) useCart.getState().markSynced(o)
+  }), [])
+  // Receipt numbering continues from what the server last saw from this terminal.
+  useEffect(() => { registerSequence({ last: () => useCart.getState().localSeq - 1, apply: (n) => useCart.getState().ensureSequence(n) }) }, [])
 
   if (snapshot.isLoading || config.isLoading) return <Loading label="Loading menu…" />
   if (snapshot.error) return <div className="p-6"><ErrorBox error={snapshot.error} /></div>
@@ -223,7 +269,7 @@ export function PosPage() {
             <Button variant="outline" onClick={() => setDiscountOpen(true)} disabled={!canDiscount || cart.lines.length === 0} title="Discount"><Percent /></Button>
             <Button variant="outline" onClick={() => hold.mutate()} disabled={cart.lines.length === 0 || cart.isQuotation} loading={hold.isPending} title="Hold"><PauseCircle /></Button>
             {has('sales.quotations') && <Button variant={cart.isQuotation ? 'secondary' : 'outline'} onClick={() => cart.setMeta({ isQuotation: !cart.isQuotation })} disabled={!!cart.serverNumber && !cart.isQuotation} title="Quotation"><FileText /></Button>}
-            <Button variant="outline" onClick={clear} disabled={cart.lines.length === 0 && !cart.serverNumber} title={cart.serverNumber ? 'Void' : 'Clear'}>{cart.serverNumber ? <Ban /> : <Trash2 />}</Button>
+            <Button variant="outline" onClick={clear} disabled={cart.lines.length === 0 && !cart.serverNumber && !cart.queued} title={cart.serverNumber || cart.queued ? 'Void' : 'Clear'}>{cart.serverNumber || cart.queued ? <Ban /> : <Trash2 />}</Button>
             <Button variant="accent" onClick={startPay} disabled={cart.lines.length === 0} loading={save.isPending || saveQuote.isPending}>{cart.isQuotation ? 'Save quote' : 'Pay'}</Button>
           </div>
         </aside>
@@ -248,6 +294,7 @@ export function PosPage() {
       }} />
       <TenderDialog order={tender} paying={pay.isPending} error={pay.error} onClose={() => setTender(null)} onPay={(payments) => pay.mutate(payments)} />
       <ReceiptDialog orderId={receiptId} cfg={config.data} autoPrint={receiptId === cart.orderId} onRefund={(o) => { setReceiptId(null); setRefundOrder(o) }} onDone={() => { const wasCurrent = receiptId === cart.orderId; setReceiptId(null); if (wasCurrent) cart.newOrder(config.data?.terminalCode); searchRef.current?.focus() }} />
+      <ReceiptDialog orderId={null} receipt={localReceiptDto} cfg={config.data} autoPrint onDone={() => { setLocalReceipt(null); cart.newOrder(config.data?.terminalCode); searchRef.current?.focus() }} />
       <RefundDialog order={refundOrder} onClose={() => setRefundOrder(null)} onDone={(o) => { setRefundOrder(null); qc.invalidateQueries({ queryKey: ['orders'] }); qc.invalidateQueries({ queryKey: ['cash-session'] }); setReceiptId(o.id) }} />
       <OpenSessionDialog open={openSession} onClose={() => setOpenSession(false)} />
     </div>

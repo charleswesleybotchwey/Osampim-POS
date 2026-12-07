@@ -53,5 +53,12 @@ Any action beyond a role's limit (`discount`, `refund`, `void after send`, `adju
 ## 11. Period locking
 Accounting periods `open → closed → locked`. Closed: only adjustments by accountant; locked: no postings at all (returns `period_locked`). Night audit closes business dates the same way.
 
-## 12. Offline replay
-Client outbox items carry `uuid`, sequence, timestamps and the terminal's local document number. Server processes a batch in order inside one transaction per item; results: `applied`, `duplicate` (already seen), `conflict` (with server state), `rejected` (validation). The client marks items and surfaces conflicts to the cashier; nothing is silently dropped.
+## 12. Offline replay (Sprint 1.4)
+1. A sale step (save order, hold, void, pay) is sent directly. If the server cannot be reached and the terminal allows offline sales, the step goes into the IndexedDB outbox with a new `uuid`, the cashier, a label and the capture time (device clock corrected by the heartbeat). The till continues with locally computed totals and prints a receipt marked "recorded offline" with the terminal number (T01-000123).
+2. Later steps of an order that already has queued steps are queued behind them, even when the server is back, so the order of events is kept. Successive saves of the same order collapse into one.
+3. Every 15 s (and on reconnect) the outbox replays the signed-in cashier's items oldest first, each as the normal API request with `Idempotency-Key: <uuid>` and `X-Offline-At`. A step whose answer was lost is answered from the stored response, never applied twice. The order's server version is carried forward between replayed steps.
+4. Network error, 401, 429 or 5xx → stop and retry later (item stays waiting). Any other 4xx → the item becomes **Refused** with the server's message; later steps of the same order wait; other orders continue.
+5. Refused items are resolved on the Sync page: **Retry** after fixing the cause (e.g. open a drawer session), or **Discard** (needs `sales.void`, a reason, and the server: the dropped steps are written to the audit log). Nothing is dropped silently.
+6. Items queued by another cashier wait until that cashier signs in again on the device, so every sale stays attributed to the person who made it.
+7. A drawer session cannot be closed while this cashier has waiting steps, so the expected cash includes offline sales.
+8. Online-only: quotations and conversion, refunds and reversals, opening/closing drawer sessions, pay-in/pay-out, recalling held orders, and signing in.

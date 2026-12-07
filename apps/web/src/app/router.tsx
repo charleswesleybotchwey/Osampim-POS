@@ -25,6 +25,7 @@ import { ReceivePage, AdjustPage, DocumentsPage } from '@/features/inventory/Pos
 import { TransfersPage } from '@/features/inventory/TransfersPage'
 import { CountsPage } from '@/features/inventory/CountsPage'
 import { ItemsPage, RecipesPage, LocationsPage } from '@/features/inventory/SetupPages'
+import { SyncPage } from '@/features/sync/SyncPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <DashboardPage /> },
+          { path: '/sync', element: <SyncPage /> },
           {
             element: <RequirePermission permission="inventory.view" />,
             children: [

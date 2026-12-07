@@ -89,10 +89,11 @@ Shared building blocks live in `src/Osampim.Shared` (entity base classes, `Money
 ## 6. Offline-first design
 
 ### 6.1 Terminal (PWA / Tauri) offline
-* On login the terminal downloads a **snapshot** for its outlet: menu, prices, modifiers, tables, tax config, users allowed on this terminal (with hashed PINs), open orders. Stored in IndexedDB (Dexie).
-* Orders are created **locally first** with a client-generated `uuid` and a per-terminal sequence number. Every mutation is written to a local `outbox` table, then pushed to the server. UI never waits on the network.
-* When offline: sales, payments (cash/MoMo-manual), KOT printing (if the printer is reachable directly or via the Tauri shell) all continue. Room charges and stock-dependent operations are allowed but flagged "pending verification".
-* Reconnect: outbox replays in order; the server is idempotent on `uuid`. Conflicts (e.g. a table already closed by another terminal) are returned as explicit conflict responses and shown to the cashier.
+* At device setup and sign-in the terminal caches a **snapshot** in IndexedDB (Dexie): company, branch, outlet, taxes, settings, the menu with prices and modifiers (ETag-checked), the PIN user list and the open drawer session. The snapshot refreshes on reconnect and on demand.
+* Orders carry a client-generated `uuid` and a per-terminal number (`T01-000123`). Sale steps go to the server directly; when it cannot be reached the step is written to the local **outbox** and the till continues with locally computed totals (the same calculator as the server).
+* Reconnect: the outbox replays oldest first with `Idempotency-Key` (server stores the first successful answer) and `X-Offline-At` (server dates the sale when it happened). Refusals (e.g. the order was voided on another till) are parked as conflicts for a person to retry or discard — see WORKFLOWS §12.
+* A heartbeat every minute reports app version, waiting and refused items and the receipt counter; the server answers with its time (clock correction) and the terminal's `nextLocalSequence` (so a reset device never reuses receipt numbers). Settings → Terminals shows each device's connection and sync state.
+* Offline sign-in (PIN verified on the device) and offline kitchen tickets come with Sprints 2.3–2.4; until then a terminal stays signed in through an outage but a new sign-in needs the server.
 * Receipt numbers: terminal-prefixed (`T03-000123`) so they are unique without a server round-trip; the server also assigns a global sequential fiscal number when the order lands.
 
 ### 6.2 Branch → cloud sync

@@ -6,6 +6,7 @@ using Osampim.Infrastructure.Backups;
 using Osampim.Infrastructure.Outbox;
 using Osampim.Infrastructure.Persistence;
 using Osampim.Infrastructure.Security;
+using Osampim.Infrastructure.Sync;
 using Osampim.Shared.Abstractions;
 
 namespace Osampim.Infrastructure;
@@ -17,12 +18,14 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddSingleton<IClock>(_ => new SystemClock(configuration["Deployment:TimeZone"] ?? "Africa/Accra"));
+        services.AddScoped<IOperationClock, HttpOperationClock>();
         services.AddScoped<AuditInterceptor>();
         services.AddScoped<IEventBus, ServiceProviderEventBus>();
         services.AddSingleton<BackupStatus>();
         services.AddSingleton<BackupService>();
         services.AddHostedService(sp => sp.GetRequiredService<BackupService>());
         services.AddHostedService<OutboxProcessor>();
+        services.AddHostedService<IdempotencyCleanupService>();
         services.AddPermissionAuthorization();
 
         services.AddModuleDbContext<InfrastructureDbContext>(configuration, "infra");

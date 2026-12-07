@@ -58,6 +58,8 @@ public sealed class Order : AuditableEntity, IBranchScoped
 
     public DateTimeOffset OpenedAt { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
+    /// <summary>Set when the order reached the server by an offline replay: when the terminal captured it.</summary>
+    public DateTimeOffset? CapturedOfflineAt { get; set; }
     public string? VoidReason { get; set; }
     public Guid? VoidedBy { get; set; }
     public int Version { get; set; }

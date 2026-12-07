@@ -18,7 +18,18 @@ public sealed record SaveOutletRequest(Guid BranchId, string Code, string Name, 
     bool SendToKitchen = false, Guid? VendorId = null, string? ReceiptHeader = null, string? ReceiptFooter = null, int SortOrder = 0);
 
 public sealed record TerminalDto(Guid Id, Guid BranchId, Guid OutletId, string OutletName, string Code, string Name, bool IsActive, string? Platform,
-    string? AppVersion, DateTimeOffset? LastSeenAt, string? LastIpAddress, string? ReceiptPrinter, bool AllowOffline);
+    string? AppVersion, DateTimeOffset? LastSeenAt, string? LastIpAddress, string? ReceiptPrinter, bool AllowOffline,
+    int NextLocalSequence, int PendingOperations, int FailedOperations, DateTimeOffset? LastSyncAt);
+
+/// <summary>Sent by a registered device about once a minute so managers can see which tills are online and what is waiting to sync.</summary>
+public sealed record TerminalHeartbeatRequest(string? AppVersion, string? Platform, int PendingOperations, int FailedOperations,
+    DateTimeOffset? LastSyncAt, int? LastLocalSequence);
+/// <summary>ServerTime lets the device correct its clock for offline timestamps; NextLocalSequence restores receipt numbering after a reinstall.</summary>
+/// <summary>A cashier's offline step the server refused and a supervisor chose to drop. Kept in the audit log.</summary>
+public sealed record DiscardedSyncItem(string Kind, string Url, string Label, decimal? Amount, DateTimeOffset CapturedAt, string? Cashier, string? Error,
+    System.Text.Json.JsonElement? Body);
+public sealed record DiscardedSyncRequest(string Reason, List<DiscardedSyncItem> Items);
+public sealed record TerminalHeartbeatResponse(DateTimeOffset ServerTime, bool IsActive, bool AllowOffline, int NextLocalSequence);
 public sealed record SaveTerminalRequest(Guid OutletId, string Code, string Name, bool IsActive = true, string? ReceiptPrinter = null, bool AllowOffline = true);
 /// <summary>Returned once, on creation or key rotation. The key is not stored in clear text.</summary>
 public sealed record TerminalCreatedDto(TerminalDto Terminal, string DeviceKey);

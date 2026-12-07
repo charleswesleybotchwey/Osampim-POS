@@ -192,6 +192,50 @@ public static class OrganisationEndpoints
             return Results.NoContent();
         }).RequireAuthorization(Permissions.TerminalsManage);
 
+        // Device heartbeat. Written with ExecuteUpdate so a minute-by-minute ping does not fill the audit log.
+        g.MapPost("/heartbeat", async (TerminalHeartbeatRequest req, OrganisationDbContext db, ICurrentUser user, IClock clock, HttpContext http, CancellationToken ct) =>
+        {
+            if (user.TerminalId is not { } terminalId) return Results.Problem("This device is not signed in as a registered terminal.", statusCode: 400);
+            var now = clock.UtcNow;
+            var ip = http.Connection.RemoteIpAddress?.ToString();
+            var version = Clip(req.AppVersion, 32);
+            var platform = Clip(req.Platform, 16);
+            var pending = Math.Max(0, req.PendingOperations);
+            var failed = Math.Max(0, req.FailedOperations);
+            var nextSeq = Math.Max(1, (req.LastLocalSequence ?? 0) + 1);
+            var syncAt = req.LastSyncAt is { } s && s <= now.AddMinutes(5) ? s : (DateTimeOffset?)null;
+            var updated = await db.Terminals.Where(t => t.Id == terminalId).ExecuteUpdateAsync(u => u
+                .SetProperty(t => t.LastSeenAt, now)
+                .SetProperty(t => t.LastIpAddress, ip)
+                .SetProperty(t => t.AppVersion, t => version ?? t.AppVersion)
+                .SetProperty(t => t.Platform, t => platform ?? t.Platform)
+                .SetProperty(t => t.PendingOperations, pending)
+                .SetProperty(t => t.FailedOperations, failed)
+                .SetProperty(t => t.LastSyncAt, t => syncAt ?? t.LastSyncAt)
+                .SetProperty(t => t.NextLocalSequence, t => t.NextLocalSequence < nextSeq ? nextSeq : t.NextLocalSequence), ct);
+            if (updated == 0) return Results.NotFound();
+            var state = await db.Terminals.AsNoTracking().Where(t => t.Id == terminalId)
+                .Select(t => new { t.IsActive, t.AllowOffline, t.NextLocalSequence }).FirstAsync(ct);
+            return Results.Ok(new TerminalHeartbeatResponse(now, state.IsActive, state.AllowOffline, state.NextLocalSequence));
+        }).RequireAuthorization();
+
+        // A supervisor dropped offline steps the server refused. Nothing changes in sales; the decision is audited.
+        g.MapPost("/discarded-sync", async (DiscardedSyncRequest req, OrganisationDbContext db, ICurrentUser user, IClock clock, HttpContext http, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Reason)) return Results.Problem("A reason is required.", statusCode: 400);
+            if (req.Items is null || req.Items.Count == 0) return Results.Problem("Nothing to discard.", statusCode: 400);
+            db.AuditLogs.Add(new Osampim.Infrastructure.Auditing.AuditLog
+            {
+                OccurredAt = clock.UtcNow, UserId = user.UserId, Username = user.Username, BranchId = user.BranchId, TerminalId = user.TerminalId,
+                Module = "org", EntityType = "OfflineSync", EntityId = (user.TerminalId ?? user.UserId ?? Guid.Empty).ToString(), Operation = "Discard",
+                After = System.Text.Json.JsonSerializer.Serialize(req.Items, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+                Reason = req.Reason.Trim().Length > 500 ? req.Reason.Trim()[..500] : req.Reason.Trim(),
+                IpAddress = http.Connection.RemoteIpAddress?.ToString()
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        }).RequireAuthorization(Permissions.PosVoid);
+
         // Called by a device on start-up (anonymous: the device key is the credential). Returns the offline cache payload.
         g.MapGet("/bootstrap", async (string deviceKey, OrganisationDbContext db, CancellationToken ct) =>
         {
@@ -280,6 +324,10 @@ public static class OrganisationEndpoints
     internal static CompanyDto ToDto(Company c) => new(c.Id, c.Name, c.TradingName, c.TinNumber, c.VatRegistrationNumber, c.Address, c.Phone, c.Email, c.Website, c.LogoUrl, c.Currency, c.TimeZone);
     internal static BranchDto ToDto(Branch b, int outlets) => new(b.Id, b.CompanyId, b.Code, b.Name, b.Address, b.Phone, b.Email, b.IsActive, b.IsDefault, b.Currency, b.TimeZone, b.BusinessDayStart, outlets);
     internal static OutletDto ToDto(Outlet o, int terminals) => new(o.Id, o.BranchId, o.Code, o.Name, o.Type, o.IsActive, o.TrackTables, o.SendToKitchen, o.VendorId, o.ReceiptHeader, o.ReceiptFooter, o.SortOrder, terminals);
-    internal static TerminalDto ToDto(Terminal t) => new(t.Id, t.BranchId, t.OutletId, t.Outlet.Name, t.Code, t.Name, t.IsActive, t.Platform, t.AppVersion, t.LastSeenAt, t.LastIpAddress, t.ReceiptPrinter, t.AllowOffline);
+    private static string? Clip(string? value, int max) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim().Length > max ? value.Trim()[..max] : value.Trim();
+
+    internal static TerminalDto ToDto(Terminal t) => new(t.Id, t.BranchId, t.OutletId, t.Outlet.Name, t.Code, t.Name, t.IsActive, t.Platform, t.AppVersion, t.LastSeenAt, t.LastIpAddress, t.ReceiptPrinter, t.AllowOffline,
+        t.NextLocalSequence, t.PendingOperations, t.FailedOperations, t.LastSyncAt);
     internal static TaxComponentDto ToDto(TaxComponent t) => new(t.Id, t.Code, t.Name, t.Rate, t.Mode, t.ApplyOrder, t.IsActive, t.IncludedInPrice, t.EffectiveFrom, t.EffectiveTo);
 }

@@ -693,6 +693,10 @@ namespace Osampim.Modules.Organisation.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("device_key_hash");
 
+                    b.Property<int>("FailedOperations")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_operations");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -710,6 +714,10 @@ namespace Osampim.Modules.Organisation.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sync_at");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -723,6 +731,10 @@ namespace Osampim.Modules.Organisation.Migrations
                     b.Property<Guid>("OutletId")
                         .HasColumnType("uuid")
                         .HasColumnName("outlet_id");
+
+                    b.Property<int>("PendingOperations")
+                        .HasColumnType("integer")
+                        .HasColumnName("pending_operations");
 
                     b.Property<string>("Platform")
                         .HasMaxLength(16)
