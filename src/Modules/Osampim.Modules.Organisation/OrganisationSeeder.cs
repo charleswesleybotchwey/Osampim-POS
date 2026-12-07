@@ -1,0 +1,84 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Osampim.Modules.Organisation.Domain;
+using Osampim.Modules.Organisation.Persistence;
+using Osampim.Modules.Organisation.Services;
+using Osampim.Shared.Modules;
+
+namespace Osampim.Modules.Organisation;
+
+/// <summary>First-run data: company, default branch, standard outlets, one terminal, Ghana tax components, default settings.</summary>
+public sealed class OrganisationSeeder : IModuleSeeder
+{
+    public int Order => 20;
+
+    public async Task SeedAsync(IServiceProvider services, CancellationToken ct)
+    {
+        var db = services.GetRequiredService<OrganisationDbContext>();
+        var config = services.GetRequiredService<IConfiguration>();
+        var log = services.GetRequiredService<ILogger<OrganisationSeeder>>();
+
+        var company = await db.Companies.FirstOrDefaultAsync(ct);
+        if (company is null)
+        {
+            company = new Company { Name = config["Seed:CompanyName"] ?? "Osampim Hotel" };
+            db.Companies.Add(company);
+        }
+
+        Branch branch;
+        if (!await db.Branches.AnyAsync(ct))
+        {
+            branch = new Branch { Company = company, CompanyId = company.Id, Code = config["Seed:BranchCode"] ?? "MAIN", Name = config["Seed:BranchName"] ?? "Main Property", IsDefault = true };
+            db.Branches.Add(branch);
+            var outlets = new[]
+            {
+                new Outlet { Branch = branch, Code = "FD", Name = "Front Desk", Type = OutletType.FrontDesk, SortOrder = 1 },
+                new Outlet { Branch = branch, Code = "REST", Name = "Restaurant", Type = OutletType.Restaurant, TrackTables = true, SendToKitchen = true, SortOrder = 2 },
+                new Outlet { Branch = branch, Code = "BAR", Name = "Main Bar", Type = OutletType.Bar, TrackTables = true, SendToKitchen = true, SortOrder = 3 },
+                new Outlet { Branch = branch, Code = "KIT", Name = "Kitchen", Type = OutletType.Kitchen, SortOrder = 4 },
+                new Outlet { Branch = branch, Code = "STORE", Name = "Main Store", Type = OutletType.Store, SortOrder = 5 },
+            };
+            db.Outlets.AddRange(outlets);
+
+            var key = config["Seed:FirstTerminalKey"] ?? TerminalDirectory.NewDeviceKey();
+            db.Terminals.Add(new Terminal
+            {
+                BranchId = branch.Id, OutletId = outlets[0].Id, Outlet = outlets[0], Code = "T01", Name = "Front Desk PC",
+                DeviceKeyHash = TerminalDirectory.HashKey(key), Platform = "windows"
+            });
+            log.LogWarning("Seeded first terminal T01 (Front Desk). DEVICE KEY: {Key} — enter this on the device; it is not shown again.", key);
+        }
+
+        if (!await db.TaxComponents.AnyAsync(ct))
+        {
+            // Ghana, 2026 VAT reform: single 20% VAT (NHIL + GETFund merged), COVID-19 levy abolished. Tourism Levy 1% on hospitality.
+            // Legacy components kept inactive for reference / historic comparisons. Verify with GRA before go-live.
+            db.TaxComponents.AddRange(
+                new TaxComponent { CompanyId = company.Id, Code = "TL", Name = "Tourism Levy", Rate = 0.01m, Mode = TaxMode.Cascading, ApplyOrder = 1, IsActive = true },
+                new TaxComponent { CompanyId = company.Id, Code = "VAT", Name = "VAT", Rate = 0.20m, Mode = TaxMode.Flat, ApplyOrder = 10, IsActive = true },
+                new TaxComponent { CompanyId = company.Id, Code = "NHIL", Name = "NHIL (legacy)", Rate = 0.025m, Mode = TaxMode.Cascading, ApplyOrder = 2, IsActive = false },
+                new TaxComponent { CompanyId = company.Id, Code = "GETF", Name = "GETFund Levy (legacy)", Rate = 0.025m, Mode = TaxMode.Cascading, ApplyOrder = 3, IsActive = false },
+                new TaxComponent { CompanyId = company.Id, Code = "COVID", Name = "COVID-19 HRL (legacy)", Rate = 0.01m, Mode = TaxMode.Cascading, ApplyOrder = 4, IsActive = false });
+        }
+
+        if (!await db.Settings.AnyAsync(ct))
+        {
+            db.Settings.AddRange(
+                new Setting { Key = "receipt.header", Value = "Thank you for your visit", Description = "Printed under the company name on receipts" },
+                new Setting { Key = "receipt.footer", Value = "Powered by Osampim POS", Description = "Printed at the bottom of receipts" },
+                new Setting { Key = "receipt.paper_width_mm", Value = "80", Description = "58 or 80" },
+                new Setting { Key = "pos.require_supervisor_for_void", Value = "true" },
+                new Setting { Key = "pos.max_discount_percent_without_approval", Value = "10" },
+                new Setting { Key = "pos.service_charge_percent", Value = "0", Description = "Optional service charge added to restaurant bills" },
+                new Setting { Key = "pos.prices_include_tax", Value = "true" },
+                new Setting { Key = "frontdesk.checkin_time", Value = "14:00" },
+                new Setting { Key = "frontdesk.checkout_time", Value = "11:00" },
+                new Setting { Key = "inventory.allow_negative_stock", Value = "false" });
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+}

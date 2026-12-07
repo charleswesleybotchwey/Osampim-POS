@@ -1,0 +1,136 @@
+using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using Osampim.Api.Endpoints;
+using Osampim.Api.Hubs;
+using Osampim.Infrastructure;
+using Osampim.Infrastructure.Persistence;
+using Osampim.Modules.Catalogue;
+using Osampim.Modules.Catalogue.Persistence;
+using Osampim.Modules.Identity;
+using Osampim.Modules.Identity.Persistence;
+using Osampim.Modules.Organisation;
+using Osampim.Modules.Organisation.Persistence;
+using Osampim.Modules.Sales;
+using Osampim.Modules.Sales.Persistence;
+using Osampim.Shared.Modules;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---- Host: runs as a console app, a Windows Service, or in Docker ----
+builder.Host.UseWindowsService(o => o.ServiceName = "Osampim POS Server");
+builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
+
+// ---- Modules (order matters only for seeding, handled by IModuleSeeder.Order) ----
+var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule() };
+
+builder.Services.AddOsampimInfrastructure(builder.Configuration);
+foreach (var module in modules) module.ConfigureServices(builder.Services, builder.Configuration);
+
+// ---- Auth ----
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+    throw new InvalidOperationException("Jwt:Key must be set to at least 32 characters (appsettings.Local.json, user-secrets or environment variable Jwt__Key).");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true, ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "osampim",
+        ValidateAudience = true, ValidAudience = builder.Configuration["Jwt:Audience"] ?? "osampim",
+        ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30),
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+    };
+    // SignalR sends the token as a query string on the WebSocket handshake.
+    o.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = ctx =>
+        {
+            var token = ctx.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs")) ctx.Token = token;
+            return Task.CompletedTask;
+        }
+    };
+});
+
+// ---- Web plumbing ----
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>();
+    if (origins.Length == 0) p.SetIsOriginAllowed(_ => true); // LAN deployments: devices come from many addresses
+    else p.WithOrigins(origins);
+    p.AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+}));
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<INotifier, SignalRNotifier>();
+builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<InfrastructureDbContext>("database");
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(o =>
+{
+    o.SwaggerDoc("v1", new OpenApiInfo { Title = "Osampim POS API", Version = "v1" });
+    o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
+    o.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }] = Array.Empty<string>()
+    });
+});
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+});
+
+var app = builder.Build();
+
+// ---- Database: migrate + seed on start-up (branch servers have no DBA) ----
+if (app.Configuration.GetValue("Database:AutoMigrate", true))
+{
+    using var scope = app.Services.CreateScope();
+    var sp = scope.ServiceProvider;
+    await sp.GetRequiredService<InfrastructureDbContext>().Database.MigrateAsync();
+    await sp.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
+    await sp.GetRequiredService<OrganisationDbContext>().Database.MigrateAsync();
+    await sp.GetRequiredService<CatalogueDbContext>().Database.MigrateAsync();
+    await sp.GetRequiredService<SalesDbContext>().Database.MigrateAsync();
+    foreach (var seeder in sp.GetServices<IModuleSeeder>().OrderBy(s => s.Order))
+        await seeder.SeedAsync(sp, CancellationToken.None);
+}
+
+app.UseSerilogRequestLogging();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Swagger:Enabled", false))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(o => o.SwaggerEndpoint("/swagger/v1/swagger.json", "Osampim POS API v1"));
+}
+
+app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+// The web app build is copied to wwwroot so tablets/phones open http://<server>:5000 directly.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.MapHealthChecks("/health").AllowAnonymous();
+SystemEndpoints.Map(app, modules);
+foreach (var module in modules) module.MapEndpoints(app);
+app.MapHub<NotificationsHub>("/hubs/notifications");
+app.MapFallbackToFile("index.html");
+
+app.Run();

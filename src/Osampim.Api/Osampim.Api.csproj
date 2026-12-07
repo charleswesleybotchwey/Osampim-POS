@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>osampim-api</UserSecretsId>
+    <RootNamespace>Osampim.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Osampim.Shared\Osampim.Shared.csproj" />
+    <ProjectReference Include="..\Osampim.Infrastructure\Osampim.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Osampim.Modules.Identity\Osampim.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Osampim.Modules.Organisation\Osampim.Modules.Organisation.csproj" />
+    <ProjectReference Include="..\Modules\Osampim.Modules.Catalogue\Osampim.Modules.Catalogue.csproj" />
+    <ProjectReference Include="..\Modules\Osampim.Modules.Sales\Osampim.Modules.Sales.csproj" />
+  </ItemGroup>
+</Project>

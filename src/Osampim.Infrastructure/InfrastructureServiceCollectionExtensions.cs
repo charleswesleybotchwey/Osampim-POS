@@ -1,0 +1,50 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Osampim.Infrastructure.Auditing;
+using Osampim.Infrastructure.Backups;
+using Osampim.Infrastructure.Outbox;
+using Osampim.Infrastructure.Persistence;
+using Osampim.Infrastructure.Security;
+using Osampim.Shared.Abstractions;
+
+namespace Osampim.Infrastructure;
+
+public static class InfrastructureServiceCollectionExtensions
+{
+    public static IServiceCollection AddOsampimInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddSingleton<IClock>(_ => new SystemClock(configuration["Deployment:TimeZone"] ?? "Africa/Accra"));
+        services.AddScoped<AuditInterceptor>();
+        services.AddScoped<IEventBus, ServiceProviderEventBus>();
+        services.AddSingleton<BackupStatus>();
+        services.AddSingleton<BackupService>();
+        services.AddHostedService(sp => sp.GetRequiredService<BackupService>());
+        services.AddHostedService<OutboxProcessor>();
+        services.AddPermissionAuthorization();
+
+        services.AddModuleDbContext<InfrastructureDbContext>(configuration, "infra");
+        return services;
+    }
+
+    /// <summary>Registers a module DbContext against the single PostgreSQL database with the shared interceptor and per-schema migration history.</summary>
+    public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, IConfiguration configuration, string schema)
+        where TContext : DbContext
+    {
+        var connectionString = configuration.GetConnectionString("Default")
+            ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
+
+        services.AddDbContext<TContext>((sp, options) =>
+        {
+            options.UseNpgsql(connectionString, npgsql =>
+            {
+                npgsql.MigrationsHistoryTable("__ef_migrations_history", schema);
+                npgsql.EnableRetryOnFailure(3);
+            });
+            options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
+        });
+        return services;
+    }
+}

@@ -1,0 +1,22 @@
+import { LayoutDashboard, Settings, ShoppingCart, BookOpen, type LucideIcon } from 'lucide-react'
+
+export interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  permission?: string
+  /** show in the phone bottom bar */
+  mobile?: boolean
+}
+
+/**
+ * Only modules that are implemented and tested appear here (blueprint rule: no placeholder features).
+ * Each sprint adds its entry: POS (1.1), Kitchen/Tables (2.3–2.4), Front desk (2.1), Inventory (1.3), Procurement (3.2),
+ * HR (3.3), Accounting (3.1), Vendors (3.4), Housekeeping (2.5), Maintenance/Events (3.5), Guests (4.1), Reports (1.5).
+ */
+export const NAV: NavItem[] = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
+  { to: '/pos', label: 'Sell', icon: ShoppingCart, permission: 'sales.sell', mobile: true },
+  { to: '/catalogue', label: 'Catalogue', icon: BookOpen, permission: 'catalogue.view', mobile: true },
+  { to: '/settings', label: 'Settings', icon: Settings, permission: 'org.view', mobile: true },
+]

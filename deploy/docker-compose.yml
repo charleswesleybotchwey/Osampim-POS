@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: osampim-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: osampim
+      POSTGRES_USER: osampim
+      POSTGRES_PASSWORD: osampim
+    ports:
+      - "5432:5432"
+    volumes:
+      - osampim-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U osampim -d osampim"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional: run the API in Docker too (Linux branch servers / cloud).
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: osampim-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=osampim;Username=osampim;Password=osampim"
+      Jwt__Key: "${JWT_KEY:-replace-this-with-a-long-random-secret-at-least-32-chars}"
+      Swagger__Enabled: "true"
+    ports:
+      - "5000:5000"
+    volumes:
+      - osampim-backups:/app/backups
+      - osampim-logs:/app/logs
+    profiles: ["full"]
+
+volumes:
+  osampim-pgdata:
+  osampim-backups:
+  osampim-logs:

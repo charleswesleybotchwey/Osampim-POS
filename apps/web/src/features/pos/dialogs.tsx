@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2 } from 'lucide-react'
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input, Select, Textarea } from '@/components/ui/input'
+import { Field } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { ErrorBox, Loading } from '@/components/ui/page'
+import { formatMoney, round2 } from '@/lib/money'
+import { get } from '@/lib/api'
+import { uuid, formatDateTime, cn } from '@/lib/utils'
+import { useSession } from '@/stores/session'
+import type { ModifierGroup, Product } from '@/features/catalogue/types'
+import type { CartLine } from './store'
+import { MOMO_PROVIDERS, type DiscountType, type OrderDto, type OrderSummary, type PaymentMethod, type PaymentRequest, type ReceiptDto } from './types'
+import { printHtml, receiptHtml } from './receipt'
+import type { PosConfig } from './usePos'
+
+// ---------- Modifiers ----------
+export function ModifierDialog({ product, groups, onConfirm, onClose }: { product: Product | null; groups: ModifierGroup[]; onConfirm: (mods: CartLine['modifiers']) => void; onClose: () => void }) {
+  const [selected, setSelected] = useState<Record<string, string[]>>({})
+  useEffect(() => { setSelected({}) }, [product])
+  if (!product) return null
+  const relevant = product.modifierGroupIds.map((id) => groups.find((g) => g.id === id)).filter((g): g is ModifierGroup => !!g && g.isActive)
+  const toggle = (g: ModifierGroup, modId: string) => {
+    const cur = selected[g.id] ?? []
+    let next: string[]
+    if (cur.includes(modId)) next = cur.filter((x) => x !== modId)
+    else if (g.maxSelect === 1) next = [modId]
+    else if (cur.length < g.maxSelect) next = [...cur, modId]
+    else return
+    setSelected({ ...selected, [g.id]: next })
+  }
+  const valid = relevant.every((g) => (selected[g.id]?.length ?? 0) >= g.minSelect)
+  const confirm = () => onConfirm(relevant.flatMap((g) => (selected[g.id] ?? []).map((id) => { const m = g.modifiers.find((x) => x.id === id)!; return { modifierId: id, name: m.name, priceDelta: m.priceDelta } })))
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={product.name} description="Choose options">
+        <div className="pos-mode space-y-4">
+          {relevant.map((g) => (
+            <div key={g.id}>
+              <div className="mb-2 flex items-center justify-between text-sm font-medium">{g.name}<span className="text-xs font-normal text-muted-foreground">{g.minSelect > 0 ? `required · ` : ''}up to {g.maxSelect}</span></div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {g.modifiers.filter((m) => m.isActive).map((m) => (
+                  <Button key={m.id} type="button" variant={selected[g.id]?.includes(m.id!) ? 'accent' : 'outline'} onClick={() => toggle(g, m.id!)} className="h-auto flex-col py-2">
+                    <span>{m.name}</span>{m.priceDelta ? <span className="text-xs opacity-80">+{formatMoney(m.priceDelta)}</span> : null}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <DialogFooter><Button size="lg" disabled={!valid} onClick={confirm}>Add to order</Button></DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------- Discount ----------
+export function DiscountDialog({ open, title, maxAmount, initial, onApply, onClose }: { open: boolean; title: string; maxAmount: number; initial: { type: DiscountType; value: number; reason: string }; onApply: (type: DiscountType, value: number, reason: string) => void; onClose: () => void }) {
+  const [type, setType] = useState<DiscountType>(initial.type === 'None' ? 'Percent' : initial.type)
+  const [value, setValue] = useState(initial.value)
+  const [reason, setReason] = useState(initial.reason)
+  useEffect(() => { setType(initial.type === 'None' ? 'Percent' : initial.type); setValue(initial.value); setReason(initial.reason) }, [initial, open])
+  const preview = type === 'Percent' ? round2(maxAmount * Math.min(value, 100) / 100) : Math.min(value, maxAmount)
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={title}>
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onApply(type, value, reason) }}>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant={type === 'Percent' ? 'accent' : 'outline'} onClick={() => setType('Percent')}>Percent %</Button>
+            <Button type="button" variant={type === 'Amount' ? 'accent' : 'outline'} onClick={() => setType('Amount')}>Amount GH₵</Button>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {(type === 'Percent' ? [5, 10, 15, 20] : [5, 10, 20, 50]).map((v) => <Button key={v} type="button" variant="outline" onClick={() => setValue(v)}>{v}{type === 'Percent' ? '%' : ''}</Button>)}
+          </div>
+          <Field label={type === 'Percent' ? 'Percent' : 'Amount'}><Input type="number" step="0.01" min={0} value={value} onChange={(e) => setValue(Number(e.target.value))} autoFocus /></Field>
+          <Field label="Reason (required)"><Input value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="e.g. Staff meal, complaint, manager approval" /></Field>
+          <div className="text-sm text-muted-foreground">Discount: <b>{formatMoney(preview)}</b></div>
+          <DialogFooter>
+            {initial.type !== 'None' && <Button type="button" variant="ghost" onClick={() => onApply('None', 0, '')}>Remove discount</Button>}
+            <Button type="submit" disabled={value <= 0 || !reason.trim()}>Apply</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------- Line editor ----------
+export function LineDialog({ line, canDiscount, onSave, onRemove, onClose }: { line: CartLine | null; canDiscount: boolean; onSave: (patch: Partial<CartLine>) => void; onRemove: () => void; onClose: () => void }) {
+  const [qty, setQty] = useState(1); const [notes, setNotes] = useState(''); const [dType, setDType] = useState<DiscountType>('None'); const [dValue, setDValue] = useState(0)
+  useEffect(() => { if (line) { setQty(line.qty); setNotes(line.notes); setDType(line.discountType); setDValue(line.discountValue) } }, [line])
+  if (!line) return null
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={line.name}>
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave({ qty, notes, discountType: dValue > 0 ? dType : 'None', discountValue: dValue > 0 ? dValue : 0 }) }}>
+          <Field label="Quantity">
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="lg" onClick={() => setQty(Math.max(1, qty - 1))}>−</Button>
+              <Input type="number" step="any" min={0.001} className="text-center text-lg" value={qty} onChange={(e) => setQty(Number(e.target.value))} />
+              <Button type="button" variant="outline" size="lg" onClick={() => setQty(qty + 1)}>+</Button>
+            </div>
+          </Field>
+          <Field label="Note for kitchen / receipt"><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="No pepper, well done…" /></Field>
+          {canDiscount && (
+            <Field label="Line discount">
+              <div className="flex gap-2">
+                <Select className="w-32" value={dType === 'None' ? 'Percent' : dType} onChange={(e) => setDType(e.target.value as DiscountType)}><option value="Percent">%</option><option value="Amount">GH₵</option></Select>
+                <Input type="number" step="0.01" min={0} value={dValue} onChange={(e) => setDValue(Number(e.target.value))} />
+              </div>
+            </Field>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="destructive" onClick={onRemove}><Trash2 /> Remove</Button>
+            <Button type="submit">Save</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------- Tender ----------
+const METHODS: { method: PaymentMethod; label: string; icon: typeof Banknote; permission?: string }[] = [
+  { method: 'Cash', label: 'Cash', icon: Banknote },
+  { method: 'MobileMoney', label: 'Mobile Money', icon: Smartphone },
+  { method: 'Card', label: 'Card', icon: CreditCard },
+  { method: 'BankTransfer', label: 'Transfer', icon: Landmark },
+  { method: 'Complimentary', label: 'Complimentary', icon: Gift, permission: 'sales.complimentary' },
+]
+
+function Keypad({ onKey }: { onKey: (k: string) => void }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'].map((k) => (
+        <Button key={k} type="button" variant="outline" size="xl" onClick={() => onKey(k)} aria-label={k === '⌫' ? 'Delete' : k}>{k === '⌫' ? <Delete /> : k}</Button>
+      ))}
+    </div>
+  )
+}
+
+export function TenderDialog({ order, onPay, paying, error, onClose }: { order: OrderDto | null; onPay: (payments: PaymentRequest[]) => void; paying: boolean; error: unknown; onClose: () => void }) {
+  const has = useSession((s) => s.has)
+  const [method, setMethod] = useState<PaymentMethod>('Cash')
+  const [amount, setAmount] = useState('')
+  const [reference, setReference] = useState('')
+  const [provider, setProvider] = useState(MOMO_PROVIDERS[0])
+  const [note, setNote] = useState('')
+  const [queued, setQueued] = useState<PaymentRequest[]>([])
+  const due = order ? round2(order.total - order.amountPaid) : 0
+  const queuedTotal = round2(queued.reduce((s, p) => s + p.amount, 0))
+  const remaining = round2(due - queuedTotal)
+  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setMethod('Cash') }, [order?.id])
+  if (!order) return null
+
+  const entered = Number(amount) || 0
+  const key = (k: string) => setAmount((a) => (k === '⌫' ? a.slice(0, -1) : k === '.' && a.includes('.') ? a : a + k))
+  const quick = [remaining, Math.ceil(remaining / 10) * 10, Math.ceil(remaining / 50) * 50, Math.ceil(remaining / 100) * 100].filter((v, i, arr) => v > 0 && arr.indexOf(v) === i)
+
+  const add = () => {
+    const amt = method === 'Complimentary' ? remaining : entered > 0 ? entered : remaining
+    if (amt <= 0) return
+    const p: PaymentRequest = { id: uuid(), method, amount: method === 'Cash' ? Math.min(amt, remaining) : amt, tendered: method === 'Cash' ? amt : null, reference: reference || null, provider: method === 'MobileMoney' ? provider : null, note: note || null }
+    setQueued([...queued, p]); setAmount(''); setReference(''); setNote('')
+  }
+  const change = queued.filter((p) => p.method === 'Cash').reduce((s, p) => s + ((p.tendered ?? p.amount) - p.amount), 0)
+  const canAdd = method === 'Complimentary' ? note.trim().length > 0 : (method === 'Cash' ? true : reference.trim().length > 0) && (entered > 0 || remaining > 0)
+  const settle = () => {
+    // The cash payment carries the tendered amount; the server computes change.
+    onPay(queued.map((p) => (p.method === 'Cash' && p.tendered ? { ...p, amount: p.tendered } : p)))
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !paying && onClose()}>
+      <DialogContent title={`Pay ${order.number}`} className="max-w-3xl">
+        <div className="pos-mode grid gap-4 md:grid-cols-[1fr_280px]">
+          <div className="space-y-3">
+            <div className="flex items-end justify-between rounded-xl bg-muted p-4">
+              <div><div className="text-xs text-muted-foreground">Amount due</div><div className="text-3xl font-semibold tabular-nums">{formatMoney(remaining)}</div></div>
+              <div className="text-right text-sm text-muted-foreground">Bill {formatMoney(order.total)}{order.amountPaid > 0 && <div>Paid {formatMoney(order.amountPaid)}</div>}</div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+              {METHODS.filter((m) => !m.permission || has(m.permission)).map((m) => (
+                <Button key={m.method} type="button" variant={method === m.method ? 'accent' : 'outline'} className="h-auto flex-col gap-1 py-2 text-xs" onClick={() => setMethod(m.method)}><m.icon className="!size-5" />{m.label}</Button>
+              ))}
+            </div>
+            {method !== 'Complimentary' && (
+              <>
+                <Input className="h-14 text-right text-2xl tabular-nums" inputMode="decimal" placeholder={formatMoney(remaining)} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
+                <div className="grid grid-cols-4 gap-2">{quick.map((v) => <Button key={v} type="button" variant="secondary" onClick={() => setAmount(String(v))}>{formatMoney(v)}</Button>)}</div>
+              </>
+            )}
+            {method === 'MobileMoney' && (
+              <div className="grid grid-cols-[150px_1fr] gap-2">
+                <Select value={provider} onChange={(e) => setProvider(e.target.value)}>{MOMO_PROVIDERS.map((p) => <option key={p}>{p}</option>)}</Select>
+                <Input placeholder="Transaction ID (verified on phone)" value={reference} onChange={(e) => setReference(e.target.value)} />
+              </div>
+            )}
+            {(method === 'Card' || method === 'BankTransfer') && <Input placeholder={method === 'Card' ? 'Approval / RRN' : 'Transfer reference'} value={reference} onChange={(e) => setReference(e.target.value)} />}
+            {method === 'Complimentary' && <Input placeholder="Reason (required, e.g. manager's guest)" value={note} onChange={(e) => setNote(e.target.value)} />}
+            {method === 'Cash' && entered > remaining && <div className="text-sm">Change: <b>{formatMoney(round2(entered - remaining))}</b></div>}
+            <Button type="button" className="w-full" size="lg" variant="secondary" onClick={add} disabled={!canAdd || remaining <= 0}>Add payment{entered > 0 ? ` · ${formatMoney(method === 'Cash' ? Math.min(entered, remaining) : entered)}` : remaining > 0 ? ` · ${formatMoney(remaining)}` : ''}</Button>
+            {queued.length > 0 && (
+              <div className="divide-y rounded-lg border text-sm">
+                {queued.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between px-3 py-2">
+                    <span>{p.method}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}</span>
+                    <span className="flex items-center gap-2 tabular-nums">{formatMoney(p.amount)}<button type="button" onClick={() => setQueued(queued.filter((x) => x.id !== p.id))} className="text-muted-foreground"><Trash2 className="h-4 w-4" /></button></span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {error ? <ErrorBox error={error} /> : null}
+          </div>
+          <div className="space-y-2">
+            {method !== 'Complimentary' && <Keypad onKey={key} />}
+            <Button size="xl" className="w-full" disabled={queued.length === 0 || remaining > 0.004} loading={paying} onClick={settle}>
+              {remaining > 0.004 ? `${formatMoney(remaining)} left` : change > 0 ? `Settle · change ${formatMoney(round2(change))}` : 'Settle'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------- Receipt ----------
+export function ReceiptDialog({ orderId, cfg, onDone }: { orderId: string | null; cfg: PosConfig | undefined; onDone: () => void }) {
+  const q = useQuery({ queryKey: ['receipt', orderId], enabled: !!orderId, queryFn: () => get<ReceiptDto>(`/api/orders/${orderId}/receipt`) })
+  const html = useMemo(() => (q.data ? receiptHtml(q.data, cfg) : ''), [q.data, cfg])
+  if (!orderId) return null
+  const o = q.data?.order
+  return (
+    <Dialog open onOpenChange={(open) => !open && onDone()}>
+      <DialogContent title={o ? `${o.status === 'Closed' ? 'Paid' : o.status} · ${o.number}` : 'Receipt'}>
+        {q.isLoading && <Loading />}
+        {q.error && <ErrorBox error={q.error} />}
+        {o && (
+          <div className="space-y-3">
+            {o.changeDue > 0 && <div className="rounded-xl bg-accent/20 p-4 text-center"><div className="text-xs">Change due</div><div className="text-3xl font-semibold">{formatMoney(o.changeDue)}</div></div>}
+            <iframe title="receipt" srcDoc={html} className="h-72 w-full rounded-lg border bg-white" />
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => printHtml(html)} disabled={!html}><Printer /> Print</Button>
+          <Button onClick={onDone} autoFocus>New sale</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------- Held / recent orders ----------
+export function OrdersDialog({ open, onPick, onClose }: { open: boolean; onPick: (o: OrderDto) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<'Held' | 'Open' | 'Closed'>('Held')
+  const q = useQuery({ queryKey: ['orders', tab], enabled: open, queryFn: () => get<{ items: OrderSummary[] }>('/api/orders', { status: tab, pageSize: 50 }) })
+  const [picking, setPicking] = useState<string | null>(null)
+  const pick = async (id: string) => { setPicking(id); try { onPick(await get<OrderDto>(`/api/orders/${id}`)) } finally { setPicking(null) } }
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title="Orders" className="max-w-2xl">
+        <div className="flex gap-1">{(['Held', 'Open', 'Closed'] as const).map((t) => <Button key={t} size="sm" variant={tab === t ? 'default' : 'secondary'} onClick={() => setTab(t)}>{t === 'Closed' ? 'Recent paid' : t}</Button>)}</div>
+        {q.isLoading && <Loading />}
+        {q.error && <ErrorBox error={q.error} />}
+        <div className="max-h-[50dvh] divide-y overflow-y-auto rounded-lg border">
+          {q.data?.items.map((o) => (
+            <button key={o.id} className={cn('flex w-full items-center justify-between px-3 py-3 text-left text-sm hover:bg-secondary', picking === o.id && 'opacity-50')} onClick={() => pick(o.id)} disabled={!!picking}>
+              <span><span className="font-mono text-xs">{o.number}</span> {o.tableName ? `· ${o.tableName} ` : ''}{o.customerName ? `· ${o.customerName} ` : ''}<span className="text-muted-foreground">· {o.lineCount} item{o.lineCount === 1 ? '' : 's'} · {formatDateTime(o.openedAt)}</span></span>
+              <span className="flex items-center gap-2 tabular-nums"><Badge variant={o.status === 'Closed' ? 'success' : o.status === 'Held' ? 'warning' : 'secondary'}>{o.status}</Badge>{formatMoney(o.total)}</span>
+            </button>
+          ))}
+          {q.data?.items.length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">Nothing here.</div>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

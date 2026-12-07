@@ -1,0 +1,76 @@
+# API specification
+
+Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI at `/swagger` documents every endpoint with schemas.
+
+## Conventions
+* **Auth**: `Authorization: Bearer <access JWT>` (15 min) + `POST /auth/refresh` with the rotating refresh token (30 days). PIN login and terminal bootstrap use the terminal's device key as the credential.
+* **Scoping**: the JWT carries `branch`, `outlet`, `terminal` claims (from the terminal) and `perm` claims. Servers filter by the caller's tenant/branch; a request for another branch's data returns 404, not 403, unless the user is tenant-wide (HQ).
+* **Idempotency**: every POST that creates a financial/operational document accepts `clientUuid` in the body (and `Idempotency-Key` header). A replay returns the original result with `200` and `X-Idempotent-Replay: true`.
+* **Reasons**: destructive or sensitive actions require `X-Reason` (stored in the audit log) and, above limits, `X-Override-Pin` + `X-Override-User`.
+* **Errors**: RFC 7807 problem details `{ type, title, status, detail, code }`; codes: `validation`, `not_found`, `conflict`, `forbidden`, `unauthorized`, `offline_conflict`, `approval_required`, `period_locked`.
+* **Paging**: `?page=&pageSize=` → `{ items, page, pageSize, totalCount, totalPages }`. Max page size 500.
+* **Dates**: ISO-8601 with offset; `businessDate` as `YYYY-MM-DD` in the branch time zone.
+* **Enums**: strings (`"RoomService"`), never numbers.
+* **Real-time**: SignalR hub `/hubs/notifications`; groups `branch:{id}`, `outlet:{id}`, `terminal:{id}`, `user:{id}`. Events are named `<module>.<entity>.<verb>` (`sales.ticket.created`, `frontdesk.folio.posted`, `inventory.stock.low`).
+
+## Implemented (Sprint 1.0)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /auth/login | anon (rate-limited) | username/password [+deviceKey] |
+| POST | /auth/pin | anon (rate-limited) | username/pin + deviceKey |
+| POST | /auth/refresh · /auth/logout | anon | rotate / revoke |
+| GET | /auth/terminal-users?deviceKey= | anon | users allowed to PIN-login on that terminal |
+| GET | /auth/me · POST /auth/change-password | authenticated | |
+| GET/POST/PUT/DELETE | /users, /users/{id}, /users/{id}/password, /users/{id}/pin | identity.users.* | |
+| GET/POST/PUT/DELETE | /roles, /roles/permissions | identity.users.view / roles.manage | |
+| GET/PUT | /company | org.view / org.manage | |
+| GET/POST/PUT | /branches | org.* | |
+| GET/POST/PUT/DELETE | /outlets | org.* | |
+| GET/POST/PUT/DELETE | /terminals, /terminals/{id}/rotate-key | org.terminals.manage | key returned once |
+| GET | /terminals/bootstrap?deviceKey= | anon | offline snapshot: company, branch, outlet, outlets, taxes, settings |
+| GET/POST/PUT | /taxes, /taxes/preview?amount= | org.view / org.tax.manage | |
+| GET/PUT | /settings | org.view / org.settings.manage | |
+| GET | /system/info · /health | anon | |
+| GET/POST | /system/backups, /system/backups/run | system.backups.manage | |
+| GET | /system/audit | system.audit.view | filters: entityType, entityId, userId, from, to |
+
+### Sprint 1.1 — Catalogue & POS
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET/POST/PUT/DELETE | /catalogue/categories | catalogue.view / catalogue.manage | delete refused while products exist |
+| GET/POST/PUT/DELETE | /catalogue/products, /{id} | catalogue.view / catalogue.manage | `?search=` matches name, SKU or barcode; prices (levels × outlet × time window) and modifier groups saved with the product; delete = soft |
+| GET/POST/PUT/DELETE | /catalogue/modifier-groups | catalogue.view / catalogue.manage | |
+| GET | /catalogue/snapshot?outletId= | sales.sell | ETag/304; cached in IndexedDB by terminals |
+| GET | /orders?status=&outletId=&from=&to=&search= | sales.sell | paged summaries |
+| GET | /orders/{id} · /orders/{id}/receipt | sales.sell | receipt = order + header/footer/paper width |
+| PUT | /orders/{id} | sales.sell (+ sales.discount, sales.price_level, sales.void for line voids) | idempotent upsert; client generates the id and line ids; server re-prices every line and recomputes totals; `version` guards concurrent edits (409) |
+| POST | /orders/{id}/hold · /resume | sales.sell | |
+| POST | /orders/{id}/void | sales.void | reason required; refused once a payment is confirmed |
+| POST | /orders/{id}/pay | sales.sell (+ sales.complimentary) | list of payments with client ids (replay-safe); MoMo/card/transfer need a reference; cash over-tender → change; closes when paid ≥ total, else stays open part-paid |
+
+## Planned endpoint groups (added per sprint; each ships with Swagger schemas and tests)
+
+| Sprint | Group | Key endpoints |
+|---|---|---|
+| 2.x | /catalogue (cont.) | recipes/BOM (1.3), promotions, combos |
+| 2.3 | /orders (cont.) | split/merge bills, send tickets, table binding |
+| 1.2 | /payments | `POST /orders/{id}/payments` (mixed), `POST /payments/{id}/reverse`, `POST /orders/{id}/refunds`; methods catalogue; `POST /payments/{id}/verify` |
+| 1.2 | /cash-sessions | open, pay-in/out, close with count, `GET /cash-sessions/{id}/report` |
+| 1.2 | /receipts | `GET /orders/{id}/receipt` (ESC/POS bytes or PDF), `/print-jobs` for server-side printing |
+| 1.3 | /inventory | items, units, locations, movements (receipt/issue/adjust/wastage), transfers workflow, batches, counts workflow, `GET /inventory/stock?locationId=`, valuation |
+| 1.4 | /sync | `POST /sync/outbox` (batch replay, per-item results incl. conflicts), `GET /sync/status`, device heartbeat |
+| 1.5 | /reports | sales, products, cashiers, stock; `?format=json|pdf|xlsx`; `/reports/schedules` |
+| 2.1 | /frontdesk | room-types, rooms, rate-plans, availability, reservations (create/confirm/cancel/no-show), calendar |
+| 2.2 | /frontdesk/stays | check-in, check-out, room-move; /folios (postings, transfer, split, settle), /night-audit (run, report) |
+| 2.3 | /floors, /tables | layout CRUD, status, transfer, merge; waiter assignment |
+| 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
+| 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
+| 3.1 | /accounting | accounts, journals, periods, bank-accounts, statements import & reconcile, petty-cash, expenses, budgets, reports (trial-balance, income-statement, balance-sheet, cash-flow) |
+| 3.2 | /procurement | suppliers, requisitions (+approve), quotations, purchase-orders, grns, supplier-invoices (+match, approve), supplier-payments |
+| 3.3 | /hr | departments, employees, attendance (clock, device import), shifts, rosters, leave; /payroll runs, payslips, loans, statutory-rates |
+| 3.4 | /vendors | vendors, contracts, utility-readings, statements, settlements; vendor-portal endpoints scoped to the vendor |
+| 3.5 | /maintenance, /assets, /events | tickets, worklogs, meters, PM schedules; venues, bookings, packages, event-payments |
+| 4.x | /crm, /public | guests, loyalty, vouchers, campaigns; public booking & QR ordering (separate anonymous surface with its own rate limits) |
+| 5.x | /intelligence, /branches/consolidated | assistant queries, forecasts; consolidated reports; public API keys |

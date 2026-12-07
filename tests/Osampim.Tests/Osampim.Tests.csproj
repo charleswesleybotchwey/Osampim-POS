@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="FluentAssertions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Osampim.Shared\Osampim.Shared.csproj" />
+    <ProjectReference Include="..\..\src\Osampim.Infrastructure\Osampim.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Organisation\Osampim.Modules.Organisation.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Organisation.Contracts\Osampim.Modules.Organisation.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Catalogue\Osampim.Modules.Catalogue.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Sales\Osampim.Modules.Sales.csproj" />
+  </ItemGroup>
+</Project>

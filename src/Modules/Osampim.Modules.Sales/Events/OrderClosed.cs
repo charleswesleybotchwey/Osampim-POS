@@ -1,0 +1,11 @@
+using Osampim.Shared.Domain;
+
+namespace Osampim.Modules.Sales.Events;
+
+public sealed record OrderClosedLine(Guid ProductId, string Sku, decimal Qty, decimal LineTotal, bool TrackStock, IReadOnlyList<Guid> ModifierIds);
+
+/// <summary>Raised when a bill is fully paid. Inventory (recipe deduction), Accounting (sales journal), FrontDesk (room charge) and Vendors (commission) subscribe.</summary>
+public sealed record OrderClosed(Guid OrderId, Guid CompanyId, Guid BranchId, Guid OutletId, string Number, decimal Total, decimal TaxTotal,
+    DateTimeOffset ClosedAt, IReadOnlyList<OrderClosedLine> Lines) : DomainEvent;
+
+public sealed record OrderVoided(Guid OrderId, Guid CompanyId, Guid BranchId, Guid OutletId, string Number, string Reason) : DomainEvent;

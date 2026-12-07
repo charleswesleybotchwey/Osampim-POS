@@ -1,0 +1,23 @@
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Osampim.Infrastructure;
+using Osampim.Modules.Sales.Endpoints;
+using Osampim.Modules.Sales.Persistence;
+using Osampim.Modules.Sales.Services;
+using Osampim.Shared.Modules;
+
+namespace Osampim.Modules.Sales;
+
+public sealed class SalesModule : IModule
+{
+    public string Name => "Sales";
+
+    public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<SalesDbContext>(configuration, SalesDbContext.SchemaName);
+        services.AddScoped<OrderService>();
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder endpoints) => OrderEndpoints.Map(endpoints);
+}

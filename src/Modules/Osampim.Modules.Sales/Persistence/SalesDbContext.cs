@@ -1,0 +1,71 @@
+using Microsoft.EntityFrameworkCore;
+using Osampim.Infrastructure.Persistence;
+using Osampim.Modules.Sales.Domain;
+
+namespace Osampim.Modules.Sales.Persistence;
+
+public sealed class SalesDbContext : ModuleDbContext
+{
+    public const string SchemaName = "sales";
+    public SalesDbContext(DbContextOptions<SalesDbContext> options) : base(options) { }
+    public override string Schema => SchemaName;
+
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    protected override void ConfigureModel(ModelBuilder mb)
+    {
+        mb.Entity<Order>(b =>
+        {
+            b.ToTable("orders"); b.HasKey(x => x.Id);
+            b.Property(x => x.Number).HasMaxLength(24).IsRequired();
+            b.HasIndex(x => new { x.BranchId, x.Number }).IsUnique();
+            b.Property(x => x.LocalNumber).HasMaxLength(24);
+            b.HasIndex(x => new { x.OutletId, x.Status });
+            b.HasIndex(x => x.OpenedAt);
+            b.Property(x => x.Type).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.PriceLevel).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.DiscountType).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.CustomerName).HasMaxLength(128);
+            b.Property(x => x.TableName).HasMaxLength(32);
+            b.Property(x => x.DiscountReason).HasMaxLength(256);
+            b.Property(x => x.VoidReason).HasMaxLength(256);
+            b.Property(x => x.TaxLinesJson).HasColumnType("jsonb");
+            b.Property(x => x.ServiceChargeRate).HasColumnType("numeric(9,6)");
+            b.Ignore(x => x.Balance);
+            b.HasMany(x => x.Lines).WithOne(l => l.Order).HasForeignKey(l => l.OrderId);
+            b.HasMany(x => x.Payments).WithOne(p => p.Order).HasForeignKey(p => p.OrderId);
+        });
+        mb.Entity<OrderLine>(b =>
+        {
+            b.ToTable("order_lines"); b.HasKey(x => x.Id);
+            b.Property(x => x.Sku).HasMaxLength(32);
+            b.Property(x => x.Name).HasMaxLength(128);
+            b.Property(x => x.Station).HasMaxLength(32);
+            b.Property(x => x.PriceLevel).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.DiscountType).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Notes).HasMaxLength(256);
+            b.Property(x => x.VoidReason).HasMaxLength(256);
+            b.HasIndex(x => x.ProductId);
+            b.HasMany(x => x.Modifiers).WithOne(m => m.OrderLine).HasForeignKey(m => m.OrderLineId);
+        });
+        mb.Entity<OrderLineModifier>(b =>
+        {
+            b.ToTable("order_line_modifiers"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64);
+        });
+        mb.Entity<Payment>(b =>
+        {
+            b.ToTable("payments"); b.HasKey(x => x.Id);
+            b.Property(x => x.Method).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Reference).HasMaxLength(64);
+            b.Property(x => x.Provider).HasMaxLength(32);
+            b.Property(x => x.Note).HasMaxLength(256);
+            b.HasIndex(x => x.ReceivedAt);
+            b.HasIndex(x => x.CashSessionId);
+        });
+    }
+}

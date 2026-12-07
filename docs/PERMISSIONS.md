@@ -1,0 +1,37 @@
+# Permission matrix
+
+Permissions are strings (`module.action`) declared in `src/Osampim.Shared/Security/Permissions.cs` and enforced per endpoint
+with `.RequireAuthorization("<permission>")`. Roles are sets of permissions; `*` grants everything. Scoping is separate from
+permission: every user has a tenant, optionally a home branch and a list of allowed outlets; a terminal binds a session to one outlet.
+
+Legend: ● full, ○ view only, – none. Blank areas are delivered in later phases but the permissions already exist.
+
+| Area / permission group | Super Admin | Owner | GM | Accountant | Receptionist | Rest. Mgr | Waiter | Cashier | Chef | Bartender | Storekeeper | Procurement | HR Mgr | Housekeeper | Maintenance | Security | Vendor | Auditor |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| identity.users / roles | ● | ● | ●/○ | – | – | ○ | – | – | – | – | – | – | ● | – | – | – | – | ○ |
+| org (company, branches, outlets, terminals, taxes, settings) | ● | ● | ● | ○ | ○ | ○ | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| catalogue (products, prices) | ● | ● | ● | ○ | – | ● | ○ | ○ | ○ | ○ | ○ | ○ | – | – | – | – | own | ○ |
+| sales.sell | ● | ● | ● | – | ● | ● | ● | ● | – | ● | – | – | – | – | – | – | own | – |
+| sales.void / refund / discount / price_override | ● | ● | ● | – | – | ● | – | discount≤limit | – | – | – | – | – | – | – | – | own | – |
+| sales.cash_session.* / open_drawer / reprint | ● | ● | ● | ○ | ● | ● | – | ● | – | ● | – | – | – | – | – | – | own | ○ |
+| sales.kitchen.view / bump | ● | ● | ● | – | – | ● | ○ | – | ● | ● | – | – | – | – | – | – | – | – |
+| sales.tables.manage | ● | ● | ● | – | – | ● | ● | – | – | ● | – | – | – | – | – | – | – | – |
+| inventory.view / manage / adjust / transfer / count | ● | ● | ● | ○ | – | ○/transfer | – | – | ○/transfer | ○/transfer | ● | ○ | – | ○ | ○ | – | own | ○ |
+| procurement.* (requisition, approve, po, grn, invoice) | ● | ● | approve | invoice/pay | – | requisition | – | – | requisition | requisition | requisition/grn | ● | – | requisition | requisition | – | – | ○ |
+| frontdesk.* (reservations, checkin/out, folio, rates, night_audit) | ● | ● | ● | folio.adjust, night_audit | ● (not rates) | – | – | – | – | – | – | – | – | ○ | – | – | – | ○ |
+| housekeeping.* / laundry.* | ● | ● | ● | – | ○ | – | – | – | – | – | – | – | – | ● | – | – | – | ○ |
+| maintenance.* / assets.* | ● | ● | ● | assets ○ | ticket.create | ticket.create | – | – | ticket.create | ticket.create | – | – | – | ticket.create | ● | ticket.create | – | ○ |
+| events.* | ● | ● | ● | ○ | ● | ○ | – | – | ○ | – | – | – | – | – | – | – | – | ○ |
+| vendors.* (manage, settle, utilities) | ● | ● | ● | settle | – | – | – | – | – | – | – | – | – | – | – | – | own ○ | ○ |
+| hr.* (employees, attendance, rosters, leave) | ● | ● | ● | ○ | – | rosters own dept | self | self | self | self | self | self | ● | self | self | self | – | ○ |
+| payroll.* (run, approve, pay) | ● | ● | approve | ● | – | – | – | – | – | – | – | – | run | – | – | – | – | ○ |
+| accounting.* (journals, periods, bank, petty cash, budgets, statements) | ● | ● | ○ + approve | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| crm.* (guests, loyalty, campaigns) | ● | ● | ● | ○ | ● | ● | ○ | ○ | – | – | – | – | – | – | – | – | – | ○ |
+| reports.view / financial / export | ● | ● | ● | ● | own | own outlet | – | own | – | – | stock | purchasing | hr | – | – | – | own | ● |
+| system.audit.view / backups / sync / modules | ● | ● | audit ○ | audit ○ | – | – | – | – | – | – | – | – | – | – | – | audit ○ | – | audit ○ |
+| security.incidents / visitors | ● | ● | ● | – | ○ | – | – | – | – | – | – | – | – | – | – | ● | – | ○ |
+
+Approval limits (configurable per role in Settings → Approvals): discount %, refund amount, void after send, stock adjustment value, petty-cash expense, PO value.
+Anything above a role's limit requires a supervisor/manager PIN override, which is recorded in the audit log with both users.
+
+The **Guest** role exists for the Phase 4 guest portal only (own reservations, folio, requests) and never grants back-office access.

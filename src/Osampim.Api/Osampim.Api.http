@@ -1,0 +1,14 @@
+@host = http://localhost:5000
+
+### Health
+GET {{host}}/health
+
+### Login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin@12345" }
+
+### Me (paste the access token)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}

@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+/* shadcn/ui-style design tokens. Light by default, dark via the .dark class on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.002 250);
+  --foreground: oklch(0.2 0.02 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.02 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.02 260);
+  --primary: oklch(0.28 0.05 262);
+  --primary-foreground: oklch(0.98 0.005 250);
+  --secondary: oklch(0.95 0.01 250);
+  --secondary-foreground: oklch(0.25 0.02 260);
+  --muted: oklch(0.95 0.01 250);
+  --muted-foreground: oklch(0.5 0.02 260);
+  --accent: oklch(0.82 0.16 75);   /* amber — Osampim brand accent */
+  --accent-foreground: oklch(0.22 0.04 60);
+  --destructive: oklch(0.58 0.22 27);
+  --destructive-foreground: oklch(0.98 0 0);
+  --success: oklch(0.6 0.15 150);
+  --warning: oklch(0.75 0.16 70);
+  --border: oklch(0.9 0.01 250);
+  --input: oklch(0.9 0.01 250);
+  --ring: oklch(0.6 0.12 262);
+  --sidebar: oklch(0.21 0.03 262);
+  --sidebar-foreground: oklch(0.93 0.01 250);
+  --sidebar-muted: oklch(0.7 0.02 250);
+  --sidebar-active: oklch(0.3 0.05 262);
+}
+
+.dark {
+  --background: oklch(0.16 0.02 262);
+  --foreground: oklch(0.95 0.01 250);
+  --card: oklch(0.21 0.025 262);
+  --card-foreground: oklch(0.95 0.01 250);
+  --popover: oklch(0.21 0.025 262);
+  --popover-foreground: oklch(0.95 0.01 250);
+  --primary: oklch(0.82 0.16 75);
+  --primary-foreground: oklch(0.2 0.04 60);
+  --secondary: oklch(0.27 0.03 262);
+  --secondary-foreground: oklch(0.93 0.01 250);
+  --muted: oklch(0.27 0.03 262);
+  --muted-foreground: oklch(0.68 0.02 250);
+  --accent: oklch(0.82 0.16 75);
+  --accent-foreground: oklch(0.2 0.04 60);
+  --destructive: oklch(0.65 0.2 27);
+  --destructive-foreground: oklch(0.98 0 0);
+  --success: oklch(0.7 0.15 150);
+  --warning: oklch(0.8 0.16 70);
+  --border: oklch(0.3 0.03 262);
+  --input: oklch(0.32 0.03 262);
+  --ring: oklch(0.75 0.12 75);
+  --sidebar: oklch(0.13 0.02 262);
+  --sidebar-foreground: oklch(0.93 0.01 250);
+  --sidebar-muted: oklch(0.6 0.02 250);
+  --sidebar-active: oklch(0.24 0.03 262);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, monospace;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-background text-foreground font-sans antialiased; min-height: 100dvh; }
+  /* Touch terminals: no text selection on controls, comfortable targets */
+  button, [role="button"] { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  input, textarea, select { font-size: 16px; } /* prevents iOS zoom */
+}
+
+/* POS mode: larger scale for touchscreens */
+.pos-mode { --radius: 1rem; }
+.pos-mode button { min-height: 48px; }
+
+/* Safe areas for notched phones/tablets */
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Minimal scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--muted-foreground) 35%, transparent); border-radius: 999px; }
