@@ -166,7 +166,7 @@ public sealed class AuthService
     {
         _db.LoginAudits.Add(new LoginAudit
         {
-            At = _clock.UtcNow, Username = username, UserId = userId, Success = false, Method = method, Reason = reason,
+            At = _clock.UtcNow, Username = username.Length > 64 ? username[..64] : username, UserId = userId, Success = false, Method = method, Reason = reason,
             IpAddress = _http.HttpContext?.Connection.RemoteIpAddress?.ToString(), TerminalId = terminalId
         });
         await _db.SaveChangesAsync(ct);

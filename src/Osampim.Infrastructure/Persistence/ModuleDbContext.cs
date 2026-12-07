@@ -39,7 +39,7 @@ public abstract class ModuleDbContext : DbContext
             b.HasKey(x => x.Id);
             b.Property(x => x.Module).HasMaxLength(64);
             b.Property(x => x.EntityType).HasMaxLength(128);
-            b.Property(x => x.EntityId).HasMaxLength(64);
+            b.Property(x => x.EntityId).HasMaxLength(256);
             b.Property(x => x.Operation).HasMaxLength(16);
             b.Property(x => x.Before).HasColumnType("jsonb");
             b.Property(x => x.After).HasColumnType("jsonb");
@@ -50,7 +50,7 @@ public abstract class ModuleDbContext : DbContext
         {
             b.ToTable("outbox_messages", "infra", t => { if (excludeFromMigrations) t.ExcludeFromMigrations(); });
             b.HasKey(x => x.Id);
-            b.Property(x => x.Type).HasMaxLength(256);
+            b.Property(x => x.Type).HasMaxLength(512);
             b.Property(x => x.Payload).HasColumnType("jsonb");
             b.HasIndex(x => x.ProcessedAt);
             b.HasIndex(x => x.EventId).IsUnique();

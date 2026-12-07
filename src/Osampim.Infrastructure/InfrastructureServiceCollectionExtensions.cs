@@ -44,6 +44,9 @@ public static class InfrastructureServiceCollectionExtensions
                 npgsql.EnableRetryOnFailure(3);
             });
             options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
+            // Children of soft-deletable parents (order lines, prices, units…) are only reached through their parent,
+            // so the "required end has a query filter" warning does not apply to this model.
+            options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
         });
         return services;
     }
