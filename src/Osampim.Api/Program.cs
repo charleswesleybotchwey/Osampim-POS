@@ -13,6 +13,8 @@ using Osampim.Modules.Catalogue;
 using Osampim.Modules.Catalogue.Persistence;
 using Osampim.Modules.Identity;
 using Osampim.Modules.Inventory;
+using Osampim.Modules.FrontDesk;
+using Osampim.Modules.FrontDesk.Persistence;
 using Osampim.Modules.Inventory.Persistence;
 using Osampim.Modules.Identity.Persistence;
 using Osampim.Modules.Organisation;
@@ -29,7 +31,7 @@ builder.Host.UseWindowsService(o => o.ServiceName = "Osampim POS Server");
 builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
 
 // ---- Modules (order matters only for seeding, handled by IModuleSeeder.Order) ----
-var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule() };
+var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule() };
 
 builder.Services.AddOsampimInfrastructure(builder.Configuration);
 foreach (var module in modules) module.ConfigureServices(builder.Services, builder.Configuration);
@@ -108,6 +110,7 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
     await sp.GetRequiredService<CatalogueDbContext>().Database.MigrateAsync();
     await sp.GetRequiredService<SalesDbContext>().Database.MigrateAsync();
     await sp.GetRequiredService<InventoryDbContext>().Database.MigrateAsync();
+    await sp.GetRequiredService<FrontDeskDbContext>().Database.MigrateAsync();
     foreach (var seeder in sp.GetServices<IModuleSeeder>().OrderBy(s => s.Order))
         await seeder.SeedAsync(sp, CancellationToken.None);
 }

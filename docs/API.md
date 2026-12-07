@@ -43,6 +43,17 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 | GET | /reports/stock/cost-of-sales?from=&to=&outletId= | reports.financial | cost per product from `inventory.sale_costs`, total, and value issued by sale movements |
 | GET | /reports/stock/movements?from=&to=&locationId= | inventory.valuation | per item: opening, received, transfer in/out, sold, returned, adjusted, wasted, closing (qty and value) |
 | GET | /inventory/valuation?locationId= | inventory.valuation | stock value now (used by the Stock value report) |
+| GET/POST/PUT | /frontdesk/room-types | frontdesk.view / frontdesk.rooms.manage | occupancy limits, amenities |
+| GET/POST/PUT | /frontdesk/rooms, /rooms/bulk, /rooms/{id}/housekeeping | frontdesk.view / frontdesk.rooms.manage | bulk adds a numbered range |
+| GET/POST, DELETE | /frontdesk/rooms/{id}/blocks, /frontdesk/blocks/{id} | frontdesk.view / frontdesk.rooms.manage | out of order / out of service (to = first night back); refused over assigned bookings |
+| GET/POST/PUT | /frontdesk/rate-plans | frontdesk.view / frontdesk.rates.manage | prices per room type (night, weekend, extra adult/child), seasons (% or fixed), deposit %, cancellation and no-show rules, corporate-only plans |
+| GET/POST/PUT | /frontdesk/corporates, /frontdesk/guests?search= | frontdesk.view / frontdesk.reservations.manage | guest ID numbers masked without frontdesk.checkin |
+| GET | /frontdesk/availability?from=&to= · /frontdesk/calendar?from=&days= | frontdesk.view | free rooms per type per night; tape chart: rooms, bookings, blocks |
+| POST | /frontdesk/quote?corporateAccountId= | frontdesk.view | `{ rooms[], excludeReservationId }` → nightly prices, taxes, deposit, shortages |
+| GET, PUT | /frontdesk/reservations?view=arrivals\|departures\|inhouse&from=&to=&status=&search= · /frontdesk/reservations/{id} | frontdesk.view / frontdesk.reservations.manage | PUT is an idempotent upsert with client ids (reservation and room lines), `version` guard, `confirm` flag, optional deposit override and per-night price overrides |
+| POST | /frontdesk/reservations/{id}/confirm · /cancel · /no-show · /deposits | frontdesk.reservations.manage | GET /cancellation previews the fee; waiving needs frontdesk.folio.adjust |
+| POST | /frontdesk/reservations/{id}/refunds | frontdesk.folio.adjust | refund of deposit beyond any retained fee |
+| PUT | /frontdesk/reservations/{id}/rooms/{lineId}/room | frontdesk.reservations.manage | assign / unassign a room |
 
 ### Sprint 1.1 — Catalogue & POS
 
@@ -104,7 +115,6 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
 | 4.3 | /payments/{id}/verify | provider-side verification via gateway |
 | 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
-| 2.1 | /frontdesk | room-types, rooms, rate-plans, availability, reservations (create/confirm/cancel/no-show), calendar |
 | 2.2 | /frontdesk/stays | check-in, check-out, room-move; /folios (postings, transfer, split, settle), /night-audit (run, report) |
 | 2.3 | /floors, /tables | layout CRUD, status, transfer, merge; waiter assignment |
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |

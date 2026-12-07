@@ -1,0 +1,26 @@
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Osampim.Infrastructure;
+using Osampim.Modules.FrontDesk.Endpoints;
+using Osampim.Modules.FrontDesk.Persistence;
+using Osampim.Modules.FrontDesk.Services;
+using Osampim.Shared.Modules;
+
+namespace Osampim.Modules.FrontDesk;
+
+public sealed class FrontDeskModule : IModule
+{
+    public string Name => "FrontDesk";
+
+    public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<FrontDeskDbContext>(configuration, FrontDeskDbContext.SchemaName);
+        services.AddScoped<FrontDeskScope>();
+        services.AddScoped<SetupService>();
+        services.AddScoped<ReservationService>();
+        services.AddScoped<IModuleSeeder, FrontDeskSeeder>();
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder endpoints) => FrontDeskEndpoints.Map(endpoints);
+}

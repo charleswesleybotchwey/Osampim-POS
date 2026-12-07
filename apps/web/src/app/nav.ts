@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -17,6 +17,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
   { to: '/pos', label: 'Sell', icon: ShoppingCart, permission: 'sales.sell', mobile: true },
+  { to: '/frontdesk', label: 'Front desk', icon: BedDouble, permission: 'frontdesk.view' },
   { to: '/catalogue', label: 'Catalogue', icon: BookOpen, permission: 'catalogue.view' },
   { to: '/inventory', label: 'Inventory', icon: Boxes, permission: 'inventory.view', mobile: true },
   { to: '/reports', label: 'Reports', icon: BarChart3, permission: 'reports.view', mobile: true },

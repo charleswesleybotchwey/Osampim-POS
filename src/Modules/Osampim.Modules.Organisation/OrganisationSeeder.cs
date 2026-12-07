@@ -80,6 +80,15 @@ public sealed class OrganisationSeeder : IModuleSeeder
                 new Setting { Key = "inventory.allow_negative_stock", Value = "false" });
         }
 
+        // Settings added by later sprints: created when missing so upgraded databases get them too.
+        var later = new[]
+        {
+            new Setting { Key = "frontdesk.weekend_days", Value = "Fri,Sat", Description = "Nights priced at the weekend rate" },
+            new Setting { Key = "frontdesk.allow_overbooking", Value = "false", Description = "Allow bookings beyond the rooms available" },
+        };
+        foreach (var setting in later)
+            if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);
+
         await db.SaveChangesAsync(ct);
     }
 

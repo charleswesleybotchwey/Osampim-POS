@@ -1,0 +1,19 @@
+# Phase 2 — Hotel operations: status
+
+## Sprint 2.1 — Rooms & reservations (added 7 Dec 2026)
+
+### Backend
+- New `FrontDesk` module (schema `frontdesk`, own migrations): room types (occupancy limits, amenities), rooms (floor, building, features, housekeeping state), room blocks (out of order / out of service), rate plans with prices per room type (night, weekend, extra adult, extra child), seasons (% change or fixed rate for one type), deposit %, free-cancellation window, late-cancellation %, no-show nights, minimum nights, bookable window, corporate-only plans; corporate accounts (TIN, credit limit, terms, default plan); guests (ID documents visible and editable only with frontdesk.checkin).
+- Reservations: individual, group and corporate; several rooms each with their own type, plan, guests and optional room; nightly prices stored per night (staff overrides kept and permission-checked); deposits and refunds as rows; tentative → confirmed (also automatically when the required deposit is paid) → cancelled / no-show with fees from the plan; RES- numbering per branch.
+- `StayMath` (pure, 4 tests): night price (weekend, seasons, supplements), cancellation and no-show fees, availability per room type and night.
+- Overbooking prevention: availability is checked inside a transaction holding a per-branch PostgreSQL advisory lock (runs under the retrying execution strategy), so two clerks cannot both sell the last room. `frontdesk.allow_overbooking` (default false) lets a property oversell deliberately.
+- Quote endpoint (prices, Tourism Levy + VAT per plan's inclusive/exclusive setting, deposit, shortages), availability, tape-chart calendar, reservation list with arrivals / departures / in-house views.
+- Sample rooms and rack + B&B plans in Development (`Seed:SampleRooms`). New settings `frontdesk.weekend_days` and `frontdesk.allow_overbooking` are added to existing databases.
+- CI: a module without migrations gets its Initial migration generated in CI and returned in the `ef-migrations` artifact; `scripts/smoke-frontdesk.py` books, takes a deposit, reads the calendar and cancels against the running API.
+
+### Frontend
+- **Front desk** area: room calendar (tape chart: rooms by type, free rooms per night, bookings from arrival afternoon to departure morning, lanes for unassigned bookings, out-of-order hatching, housekeeping dot, deposit-due marker, click a night to book), reservations list (upcoming, arrivals, departures, in house, all; search), booking editor (returning-guest search or new guest, rooms with type/plan/guests/room, live server quote with per-night prices editable by rate managers, taxes, deposit, shortage warnings), booking detail (assign rooms, confirm, deposit, refund, cancel with fee preview, no-show, printable A4 confirmation), setup pages for rooms (range creation, blocks, housekeeping), room types, rate plans (price grid, seasons, policies), corporate accounts and guests.
+
+### Not yet (by plan)
+- Check-in/out, walk-ins, room moves, folios, POS room charges, night audit, corporate invoices and front-office cash: Sprint 2.2.
+- Guest ID numbers are access-controlled and masked, not encrypted at rest; encryption with managed keys is scheduled with the security hardening in Phase 5.

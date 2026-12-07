@@ -20,6 +20,7 @@ $contexts = [ordered]@{
     "CatalogueDbContext"      = "src/Modules/Osampim.Modules.Catalogue"
     "SalesDbContext"          = "src/Modules/Osampim.Modules.Sales"
     "InventoryDbContext"      = "src/Modules/Osampim.Modules.Inventory"
+    "FrontDeskDbContext"      = "src/Modules/Osampim.Modules.FrontDesk"
 }
 
 if (-not (Get-Command dotnet-ef -ErrorAction SilentlyContinue)) {

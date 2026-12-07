@@ -41,11 +41,20 @@ jobs:
           dotnet tool install --global dotnet-ef --version 8.0.11
           export PATH="$PATH:$HOME/.dotnet/tools"
           drift=0
-          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory; do
+          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory FrontDeskDbContext:src/Modules/Osampim.Modules.FrontDesk; do
             name=${ctx%%:*}; proj=${ctx#*:}
+            if ! ls $proj/Migrations/*.cs >/dev/null 2>&1; then
+              # A new module: create its first migration here and hand it back in the ef-migrations artifact.
+              echo "::warning::$name has no migrations yet; generated Initial (download the ef-migrations artifact and add it to the repo)."
+              dotnet ef migrations add Initial --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
+              mkdir -p ef-new/$proj/Migrations && cp $proj/Migrations/*.cs ef-new/$proj/Migrations/
+              dotnet ef database update --context $name --project $proj --startup-project src/Osampim.Api --configuration Release
+              continue
+            fi
             if ! dotnet ef migrations has-pending-model-changes --context $name --project $proj --startup-project src/Osampim.Api --no-build --configuration Release; then
               echo "::error::$name has model changes with no migration. A draft migration is in the ef-migrations artifact."
               dotnet ef migrations add PendingChanges --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
+              mkdir -p ef-new/$proj/Migrations && cp $proj/Migrations/*PendingChanges*.cs $proj/Migrations/*ModelSnapshot.cs ef-new/$proj/Migrations/
               drift=1
             fi
             dotnet ef database update --context $name --project $proj --startup-project src/Osampim.Api --no-build --configuration Release
@@ -66,14 +75,14 @@ jobs:
           curl -sf http://localhost:5000/api/catalogue/products -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           curl -sf http://localhost:5000/api/outlets -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           curl -sf http://localhost:5000/api/inventory/locations -H "Authorization: Bearer $TOKEN" | head -c 400; echo
+          python3 scripts/smoke-frontdesk.py "$TOKEN"
           cat api.log | tail -40
-      - name: Upload draft migrations (only when the model drifted)
-        if: failure()
+      - name: Upload generated migrations (add these to the repo)
+        if: always()
         uses: actions/upload-artifact@v5
         with:
           name: ef-migrations
-          path: |
-            src/**/Migrations/*.cs
+          path: ef-new/
           if-no-files-found: ignore
       - name: Upload API log
         if: always()

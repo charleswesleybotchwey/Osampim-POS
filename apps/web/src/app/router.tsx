@@ -26,6 +26,10 @@ import { TransfersPage } from '@/features/inventory/TransfersPage'
 import { CountsPage } from '@/features/inventory/CountsPage'
 import { ItemsPage, RecipesPage, LocationsPage } from '@/features/inventory/SetupPages'
 import { SyncPage } from '@/features/sync/SyncPage'
+import { FrontDeskLayout } from '@/features/frontdesk/FrontDeskLayout'
+import { CalendarPage } from '@/features/frontdesk/CalendarPage'
+import { ReservationsPage } from '@/features/frontdesk/ReservationsPage'
+import { CorporatesPage, GuestsPage, RatePlansPage, RoomTypesPage, RoomsPage } from '@/features/frontdesk/SetupPages'
 import { ReportsLayout } from '@/features/reports/shared'
 import { SalesReportPage } from '@/features/reports/SalesPage'
 import { ProductsReportPage } from '@/features/reports/ProductsPage'
@@ -63,6 +67,25 @@ export const router = createBrowserRouter([
                   { path: 'items', element: <ItemsPage /> },
                   { path: 'recipes', element: <RecipesPage /> },
                   { path: 'locations', element: <LocationsPage /> },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="frontdesk.view" />,
+            children: [
+              {
+                path: '/frontdesk',
+                element: <FrontDeskLayout />,
+                children: [
+                  { index: true, element: <Navigate to="calendar" replace /> },
+                  { path: 'calendar', element: <CalendarPage /> },
+                  { path: 'reservations', element: <ReservationsPage /> },
+                  { path: 'rooms', element: <RoomsPage /> },
+                  { path: 'room-types', element: <RoomTypesPage /> },
+                  { path: 'rates', element: <RatePlansPage /> },
+                  { path: 'corporates', element: <CorporatesPage /> },
+                  { path: 'guests', element: <GuestsPage /> },
                 ],
               },
             ],
