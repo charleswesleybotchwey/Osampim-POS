@@ -15,5 +15,6 @@
     <ProjectReference Include="..\..\Osampim.Infrastructure\Osampim.Infrastructure.csproj" />
     <ProjectReference Include="..\Osampim.Modules.Organisation.Contracts\Osampim.Modules.Organisation.Contracts.csproj" />
     <ProjectReference Include="..\Osampim.Modules.Sales.Contracts\Osampim.Modules.Sales.Contracts.csproj" />
+    <ProjectReference Include="..\Osampim.Modules.Inventory.Contracts\Osampim.Modules.Inventory.Contracts.csproj" />
   </ItemGroup>
 </Project>

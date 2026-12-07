@@ -33,6 +33,8 @@ import { CorporatesPage, GuestsPage, RatePlansPage, RoomTypesPage, RoomsPage } f
 import { FrontOfficePage } from '@/features/frontdesk/FrontOfficePage'
 import { CashierPage, NightAuditPage } from '@/features/frontdesk/NightAuditPage'
 import { InvoicesPage } from '@/features/frontdesk/InvoicesPage'
+import { FloorPlanPage } from '@/features/settings/FloorPlanPage'
+import { TipsReportPage } from '@/features/reports/TipsPage'
 import { ReportsLayout } from '@/features/reports/shared'
 import { SalesReportPage } from '@/features/reports/SalesPage'
 import { ProductsReportPage } from '@/features/reports/ProductsPage'
@@ -108,6 +110,7 @@ export const router = createBrowserRouter([
                   { path: 'sales', element: <SalesReportPage /> },
                   { path: 'products', element: <ProductsReportPage /> },
                   { path: 'cashiers', element: <CashiersReportPage /> },
+                  { path: 'tips', element: <TipsReportPage /> },
                   { element: <RequirePermission permission="inventory.valuation" />, children: [
                     { path: 'stock-value', element: <StockValueReportPage /> },
                     { path: 'stock-movement', element: <StockMovementReportPage /> },
@@ -142,6 +145,7 @@ export const router = createBrowserRouter([
                   { path: 'company', element: <CompanyPage /> },
                   { path: 'outlets', element: <OutletsPage /> },
                   { path: 'terminals', element: <TerminalsPage /> },
+                  { path: 'floor-plans', element: <FloorPlanPage /> },
                   { path: 'taxes', element: <TaxesPage /> },
                   { path: 'users', element: <UsersPage /> },
                   { path: 'roles', element: <RolesPage /> },

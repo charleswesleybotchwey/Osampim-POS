@@ -6,6 +6,7 @@ const TABS = [
   { to: 'company', label: 'Company', permission: 'org.view' },
   { to: 'outlets', label: 'Branches & outlets', permission: 'org.view' },
   { to: 'terminals', label: 'Terminals', permission: 'org.view' },
+  { to: 'floor-plans', label: 'Floor plans', permission: 'sales.sell' },
   { to: 'taxes', label: 'Taxes', permission: 'org.view' },
   { to: 'users', label: 'Users', permission: 'identity.users.view' },
   { to: 'roles', label: 'Roles', permission: 'identity.users.view' },

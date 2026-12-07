@@ -153,7 +153,8 @@ public sealed class CashSessionService
     {
         var cash = await _db.Payments.AsNoTracking().Where(p => p.CashSessionId == session.Id && p.Method == PaymentMethod.Cash).ToListAsync(ct);
         // Reversed originals have status Reversed (excluded); the negative reversal rows are ledger entries and are not summed again.
-        var sales = cash.Where(p => p.Status == PaymentStatus.Confirmed && p.RefundId == null && p.ReversalOfId == null).Sum(p => p.Amount);
+        // Cash tips go into the drawer with the bill; paying them out to staff is a pay-out.
+        var sales = cash.Where(p => p.Status == PaymentStatus.Confirmed && p.RefundId == null && p.ReversalOfId == null).Sum(p => p.Amount + p.Tip);
         var refunds = -cash.Where(p => p.RefundId != null).Sum(p => p.Amount);
         return (OrderCalculator.R2(sales), OrderCalculator.R2(refunds));
     }

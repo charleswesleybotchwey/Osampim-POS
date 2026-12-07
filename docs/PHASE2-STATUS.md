@@ -41,3 +41,23 @@
 ### Notes
 - Existing databases keep their roles' permissions: add `sales.room_charge` to Cashier, Bartender, Receptionist and Restaurant Manager in Settings → Roles (new installations get it).
 - Not yet: split folios by charge type (one folio per room for now), the accounting journal from the audit (Phase 3), housekeeping tasks on check-out (2.5).
+
+## Sprint 2.3 — Restaurant & tables (added 7 Dec 2026)
+
+### Backend
+- Floor plans per outlet: dining areas and tables (name, seats, shape, position, size), saved as a whole with checks (names unique, tables with open bills cannot be removed, renamed tables carry their bills). Sample plans for the restaurant and bar in Development (`Seed:SampleTables`).
+- Live table board: Free / Occupied / Bill / Dirty from the bills on each table, covers, total, seated time, waiter; tables marked for clearing when their last bill closes (`pos.tables_need_clearing`).
+- Waiter sections (sales.tables.manage); bills keep their waiter; hand-over, move to another table, split (items or part quantities to a new bill or another bill, idempotent by the new bill id), merge (sources become Merged), pre-bill printed flag.
+- Order types: dine-in on a table, takeaway, delivery (phone, address, rider, Pending → Dispatched → Delivered), room service (room number).
+- Tips on payments (`payments.tip`, `orders.tip_total`): change on cash takes the tip into account, cash tips count in the drawer, room-charge tips go to the folio, reversals take the tip back; tips report by waiter and method.
+- Stock-based availability: new `Inventory.Contracts` (`IStockAvailability`) — portions per product from recipes and stock at the outlet's location after other open bills; optional blocking (`pos.block_unavailable`, default off; offline replays never blocked).
+- Migration `20261207190000_Restaurant` (sales: dining_areas, dining_tables, order service columns, payment tip).
+- Tests: `TableMath` (state, delivery steps, split checks) and `StockAvailability.Portions` — 38 passing. CI smoke: floor plan, bill on a table, split, move, merge, pre-bill, MoMo payment with tip, table clearing, delivery flow, availability, waiters, tips report.
+
+### Frontend
+- POS: tables button opens the floor (drawn plan on tablets and desktops, table cards on phones) with live colours; tap a table to seat guests or open its bill; several bills per table; bill menu with print bill, split, merge, move table, change waiter; delivery phone/address and room-service room fields; deliveries list with dispatch and delivered; "N left" / "No stock" on menu tiles; tip entry at payment and on receipts.
+- Settings → Floor plans: drag-and-drop editor (areas, square/round/long tables, duplicate, seats, size), waiter sections per table or whole area.
+- Reports → Tips.
+
+### Notes
+- Kitchen tickets, stations and the kitchen display come with Sprint 2.4.

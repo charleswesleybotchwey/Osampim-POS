@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet } from 'lucide-react'
+import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet, LayoutGrid, Bike, MoreVertical, Printer, Split, Combine, MoveRight, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
 import { ErrorBox, Loading } from '@/components/ui/page'
 import { OnlineBadge } from '@/components/layout/AppShell'
 import { formatMoney } from '@/lib/money'
-import { put, post } from '@/lib/api'
+import { get, put, post } from '@/lib/api'
 import { hasQueued, onSynced, registerSequence, submit } from '@/features/sync/engine'
 import { applyLocalPayments, localOrder, localReceipt } from './offline'
 import { cn } from '@/lib/utils'
@@ -17,8 +17,10 @@ import { PRICE_LEVELS, resolvePrice, type PriceLevel, type Product } from '@/fea
 import { useCart, type CartLine } from './store'
 import { computeOrder } from './calc'
 import { useCatalogueSnapshot, usePosConfig } from './usePos'
-import { ORDER_TYPES, type OrderDto, type OrderType, type PaymentRequest, type ReceiptDto, type UpsertOrder } from './types'
-import { DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog, RefundDialog, TenderDialog } from './dialogs'
+import { ORDER_TYPES, type OrderDto, type OrderSummary, type OrderType, type PaymentRequest, type ReceiptDto, type UpsertOrder } from './types'
+import { DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog, RefundDialog, TenderDialog, printReceipt } from './dialogs'
+import { DeliveriesDialog, MergeDialog, MoveTableDialog, SplitDialog, TablesView, WaiterDialog, useFloorPlan } from './tables'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DrawerMenu, OpenSessionDialog, useCashSession } from './session'
 
 export function PosPage() {
@@ -44,6 +46,10 @@ export function PosPage() {
   const [openSession, setOpenSession] = useState(false)
   const cashSession = useCashSession()
   const searchRef = useRef<HTMLInputElement>(null)
+  const [tablesOpen, setTablesOpen] = useState(false)
+  const [deliveriesOpen, setDeliveriesOpen] = useState(false)
+  const [billOp, setBillOp] = useState<null | 'split' | 'merge' | 'move' | 'waiter'>(null)
+  const [opOrder, setOpOrder] = useState<OrderDto | null>(null)
 
   useEffect(() => { if (!cart.localNumber && config.data?.terminalCode) cart.newOrder(config.data.terminalCode) }, [config.data?.terminalCode]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -51,6 +57,17 @@ export function PosPage() {
   const groups = snapshot.data?.modifierGroups ?? []
   const categories = snapshot.data?.categories ?? []
   const outletId = user?.outletId ?? null
+  const floor = useFloorPlan(outletId)
+  const hasTables = (floor.data?.tables.length ?? 0) > 0
+  // Portions left per stock-tracked product (recipes vs stock at this outlet, after other open bills).
+  const availability = useQuery({
+    queryKey: ['availability', outletId], enabled: !!outletId && online, refetchInterval: 60_000, staleTime: 30_000,
+    queryFn: async () => new Map((await get<{ productId: string; portions: number }[]>('/api/pos/availability', { outletId: outletId! })).map((a) => [a.productId, a.portions])),
+  })
+  const openBills = useQuery({
+    queryKey: ['orders', 'open', outletId], enabled: !!billOp && (billOp === 'split' || billOp === 'merge'),
+    queryFn: () => get<{ items: OrderSummary[] }>('/api/orders', { outletId: outletId ?? undefined, status: 'Open', pageSize: 200 }),
+  })
 
   const visible = useMemo(() => {
     const s = search.trim().toLowerCase()
@@ -67,6 +84,9 @@ export function PosPage() {
 
   const addProduct = (p: Product) => {
     if (p.isSoldOut) return toast.warning(`${p.name} is sold out`)
+    const left = availability.data?.get(p.id)
+    const inCart = cart.lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0)
+    if (left !== undefined && inCart >= left) toast.warning(left <= 0 ? `${p.name}: no stock left at this outlet` : `${p.name}: only ${left} left in stock`)
     const price = priceOf(p)
     if (!price) return toast.error(`${p.name} has no price for this outlet`)
     if (p.modifierGroupIds.some((id) => groups.some((g) => g.id === id && g.isActive))) setModifierFor(p)
@@ -82,7 +102,8 @@ export function PosPage() {
   }
 
   const buildUpsert = (): UpsertOrder => ({
-    outletId, localNumber: cart.localNumber, type: cart.type, priceLevel: cart.priceLevel, customerName: cart.customerName || null, tableName: cart.tableName || null, covers: 0,
+    outletId, localNumber: cart.localNumber, type: cart.type, priceLevel: cart.priceLevel, customerName: cart.customerName || null, tableName: cart.tableName || null, covers: cart.covers,
+    tableId: cart.type === 'DineIn' ? cart.tableId : null, waiterId: cart.waiterId, customerPhone: cart.customerPhone || null, deliveryAddress: cart.deliveryAddress || null, roomNumber: cart.roomNumber || null,
     notes: cart.notes || null, discountType: cart.discountType, discountValue: cart.discountValue, discountReason: cart.discountReason || null, openedAt: cart.openedAt, version: cart.version, isQuotation: cart.isQuotation,
     lines: cart.lines.map((l, i) => ({ id: l.id, productId: l.productId, qty: l.qty, modifierIds: l.modifierIds, notes: l.notes || null, discountType: l.discountType, discountValue: l.discountValue, sortOrder: i })),
   })
@@ -165,6 +186,40 @@ export function PosPage() {
   // Receipt numbering continues from what the server last saw from this terminal.
   useEffect(() => { registerSequence({ last: () => useCart.getState().localSeq - 1, apply: (n) => useCart.getState().ensureSequence(n) }) }, [])
 
+  const loadBill = async (orderId: string) => {
+    if (cart.dirty && cart.lines.length > 0 && !confirm('Leave the current order? Unsaved changes on it are lost unless you hold it first.')) return
+    try {
+      let o = await get<OrderDto>(`/api/orders/${orderId}`)
+      if (o.status === 'Held') o = await post<OrderDto>(`/api/orders/${o.id}/resume`)
+      if (o.status !== 'Open') { setReceiptId(o.id); return }
+      cart.loadFromOrder(o); setTablesOpen(false); setDeliveriesOpen(false); setPane('cart')
+    } catch (e) { toast.error((e as Error).message) }
+  }
+  const seat = (t: { id: string; name: string }, covers: number) => {
+    if (cart.dirty && cart.lines.length > 0 && !confirm('Start a new bill? The current unsaved order is cleared.')) return
+    cart.newOrder(config.data?.terminalCode)
+    cart.setMeta({ type: 'DineIn', tableId: t.id, tableName: t.name, covers })
+    setTablesOpen(false); setPane('menu'); searchRef.current?.focus()
+  }
+  /** Bill operations work on the saved bill: save first, then act. */
+  const withSaved = async (op: 'split' | 'merge' | 'move' | 'waiter') => {
+    try { const o = cart.dirty || !cart.serverNumber ? await save.mutateAsync() : await get<OrderDto>(`/api/orders/${cart.orderId}`); setOpOrder(o); setBillOp(op) } catch { /* toast shown */ }
+  }
+  const afterOp = (o: OrderDto) => {
+    setBillOp(null); setOpOrder(null); qc.invalidateQueries({ queryKey: ['table-board'] }); qc.invalidateQueries({ queryKey: ['orders'] })
+    if (o.status === 'Open') cart.loadFromOrder(o); else cart.newOrder(config.data?.terminalCode)
+  }
+  const printBill = useMutation({
+    mutationFn: async () => {
+      if (cart.dirty || !cart.serverNumber) await save.mutateAsync()
+      const r = await get<ReceiptDto>(`/api/orders/${cart.orderId}/receipt`)
+      await printReceipt(r, config.data)
+      return post<OrderDto>(`/api/orders/${cart.orderId}/bill-printed`)
+    },
+    onSuccess: (o) => { cart.markSaved(o); qc.invalidateQueries({ queryKey: ['table-board'] }); toast.success('Bill printed') },
+    onError: (e) => toast.error(e.message),
+  })
+
   if (snapshot.isLoading || config.isLoading) return <Loading label="Loading menu…" />
   if (snapshot.error) return <div className="p-6"><ErrorBox error={snapshot.error} /></div>
   if (config.error) return <div className="p-6"><ErrorBox error={config.error} /></div>
@@ -186,6 +241,8 @@ export function PosPage() {
           <Select className="hidden h-9 w-36 md:block" value={cart.type} onChange={(e) => cart.setMeta({ type: e.target.value as OrderType })}>{ORDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select>
           {canLevel && <Select className="hidden h-9 w-28 md:block" value={cart.priceLevel} onChange={(e) => cart.setMeta({ priceLevel: e.target.value as PriceLevel })}>{PRICE_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</Select>}
           <DrawerMenu cfg={config.data} onSessionEnded={() => qc.invalidateQueries({ queryKey: ['cash-session'] })} />
+          {hasTables && online && <Button variant="ghost" size="icon" title="Tables" onClick={() => setTablesOpen(true)}><LayoutGrid /></Button>}
+          {online && <Button variant="ghost" size="icon" title="Deliveries" onClick={() => setDeliveriesOpen(true)}><Bike /></Button>}
           <Button variant="ghost" size="icon" title="Orders" onClick={() => setOrdersOpen(true)}><ListOrdered /></Button>
           <Button variant="ghost" size="icon" title="Refresh menu" onClick={() => { qc.invalidateQueries({ queryKey: ['catalogue-snapshot'] }); qc.invalidateQueries({ queryKey: ['pos-config'] }) }}><RefreshCw /></Button>
           <OnlineBadge className="hidden sm:inline-flex" />
@@ -218,11 +275,11 @@ export function PosPage() {
           </div>
           <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto p-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {visible.map((p) => {
-              const price = priceOf(p); const cat = categories.find((c) => c.id === p.categoryId)
+              const price = priceOf(p); const cat = categories.find((c) => c.id === p.categoryId); const left = availability.data?.get(p.id)
               return (
                 <button key={p.id} onClick={() => addProduct(p)} disabled={!price} className={cn('flex min-h-24 flex-col justify-between rounded-xl border bg-card p-3 text-left shadow-sm transition active:scale-[0.98] hover:border-accent disabled:opacity-40', p.isSoldOut && 'opacity-50')}>
                   <div className="flex items-start justify-between gap-2"><span className="line-clamp-2 text-sm font-medium leading-tight">{p.shortName || p.name}</span><span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: cat?.color ?? '#999' }} /></div>
-                  <div className="mt-2 flex items-end justify-between"><span className="text-base font-semibold tabular-nums">{price ? formatMoney(price.amount) : '—'}</span>{p.isSoldOut ? <span className="text-[10px] uppercase text-destructive">Sold out</span> : p.modifierGroupIds.length > 0 ? <span className="text-[10px] uppercase text-muted-foreground">Options</span> : null}</div>
+                  <div className="mt-2 flex items-end justify-between"><span className="text-base font-semibold tabular-nums">{price ? formatMoney(price.amount) : '—'}</span>{p.isSoldOut || left === 0 ? <span className="text-[10px] uppercase text-destructive">{p.isSoldOut ? 'Sold out' : 'No stock'}</span> : left !== undefined && left <= 10 ? <span className="text-[10px] font-medium uppercase text-warning">{left} left</span> : p.modifierGroupIds.length > 0 ? <span className="text-[10px] uppercase text-muted-foreground">Options</span> : null}</div>
                 </button>
               )
             })}
@@ -232,9 +289,37 @@ export function PosPage() {
 
         {/* Cart */}
         <aside className={cn('flex w-full flex-col border-l bg-card md:w-[380px] lg:w-[420px]', pane !== 'cart' && 'hidden md:flex')}>
-          <div className="flex items-center gap-2 border-b p-2">
-            <Input className="h-9" placeholder={cart.type === 'DineIn' ? 'Table' : 'Customer (optional)'} value={cart.type === 'DineIn' ? cart.tableName : cart.customerName} onChange={(e) => cart.setMeta(cart.type === 'DineIn' ? { tableName: e.target.value } : { customerName: e.target.value })} />
-            <Select className="h-9 w-32 md:hidden" value={cart.type} onChange={(e) => cart.setMeta({ type: e.target.value as OrderType })}>{ORDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select>
+          <div className="space-y-2 border-b p-2">
+            <div className="flex items-center gap-2">
+              {cart.type === 'DineIn' && cart.tableId ? (
+                <button className="flex h-9 flex-1 items-center justify-between rounded-md border bg-secondary px-3 text-sm" onClick={() => (cart.serverNumber ? withSaved('move') : setTablesOpen(true))}>
+                  <span><b>Table {cart.tableName}</b>{cart.covers ? ` · ${cart.covers} pax` : ''}</span><span className="text-xs text-muted-foreground">change</span>
+                </button>
+              ) : (
+                <Input className="h-9" placeholder={cart.type === 'DineIn' ? (hasTables ? 'Tap the tables button to seat' : 'Table') : 'Customer (optional)'} value={cart.type === 'DineIn' ? cart.tableName : cart.customerName}
+                  onChange={(e) => cart.setMeta(cart.type === 'DineIn' ? { tableName: e.target.value } : { customerName: e.target.value })} />
+              )}
+              <Select className="h-9 w-32 md:hidden" value={cart.type} onChange={(e) => cart.setMeta({ type: e.target.value as OrderType })}>{ORDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select>
+              {cart.serverNumber && online && !cart.isQuotation && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9 shrink-0" title="Bill"><MoreVertical /></Button></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem onSelect={() => printBill.mutate()}><Printer /> Print bill</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => withSaved('split')}><Split /> Split bill</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => withSaved('merge')}><Combine /> Merge bills</DropdownMenuItem>
+                    {hasTables && <DropdownMenuItem onSelect={() => withSaved('move')}><MoveRight /> Move table</DropdownMenuItem>}
+                    <DropdownMenuItem onSelect={() => withSaved('waiter')}><UserRound /> Change waiter</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+            {cart.type === 'Delivery' && (
+              <div className="grid grid-cols-[8rem_1fr] gap-2">
+                <Input className="h-9" inputMode="tel" placeholder="Phone" value={cart.customerPhone} onChange={(e) => cart.setMeta({ customerPhone: e.target.value })} />
+                <Input className="h-9" placeholder="Delivery address / landmark" value={cart.deliveryAddress} onChange={(e) => cart.setMeta({ deliveryAddress: e.target.value })} />
+              </div>
+            )}
+            {cart.type === 'RoomService' && <Input className="h-9" placeholder="Room number" value={cart.roomNumber} onChange={(e) => cart.setMeta({ roomNumber: e.target.value })} />}
           </div>
           <div className="flex-1 overflow-y-auto">
             {cart.lines.length === 0 && <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground"><ShoppingCart className="h-8 w-8 opacity-40" />Tap products to add them to the order.</div>}
@@ -297,6 +382,14 @@ export function PosPage() {
       <ReceiptDialog orderId={null} receipt={localReceiptDto} cfg={config.data} autoPrint onDone={() => { setLocalReceipt(null); cart.newOrder(config.data?.terminalCode); searchRef.current?.focus() }} />
       <RefundDialog order={refundOrder} onClose={() => setRefundOrder(null)} onDone={(o) => { setRefundOrder(null); qc.invalidateQueries({ queryKey: ['orders'] }); qc.invalidateQueries({ queryKey: ['cash-session'] }); setReceiptId(o.id) }} />
       <OpenSessionDialog open={openSession} onClose={() => setOpenSession(false)} />
+      {tablesOpen && outletId && <TablesView outletId={outletId} onClose={() => setTablesOpen(false)} onOpenBill={loadBill} onNewBill={seat} />}
+      <DeliveriesDialog open={deliveriesOpen} onClose={() => setDeliveriesOpen(false)} onOpen={loadBill} />
+      {billOp === 'split' && <SplitDialog order={opOrder} others={openBills.data?.items ?? []} onClose={() => setBillOp(null)} onDone={(r) => afterOp(r.source)} />}
+      {billOp === 'merge' && <MergeDialog order={opOrder} others={openBills.data?.items ?? []} onClose={() => setBillOp(null)} onDone={afterOp} />}
+      {outletId && <MoveTableDialog open={billOp === 'move'} outletId={outletId} current={cart.tableId} onClose={() => setBillOp(null)}
+        onPick={async (t) => { try { afterOp(await post<OrderDto>(`/api/orders/${cart.orderId}/table`, { tableId: t.id })); toast.success(`Moved to table ${t.name}`) } catch (e) { toast.error((e as Error).message) } }} />}
+      <WaiterDialog open={billOp === 'waiter'} outletId={outletId} current={opOrder?.waiterId} onClose={() => setBillOp(null)}
+        onPick={async (w) => { try { afterOp(await post<OrderDto>(`/api/orders/${cart.orderId}/waiter`, { waiterId: w.id })); toast.success(`Bill handed to ${w.name}`) } catch (e) { toast.error((e as Error).message) } }} />
     </div>
   )
 }

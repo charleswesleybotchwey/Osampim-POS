@@ -147,3 +147,8 @@ cash = call("GET", f"/reports/cashier?from={today.isoformat()}&to={(today + date
 print("cashier", cash["total"], [(l["user"], l["method"], l["kind"], l["amount"]) for l in cash["lines"]])
 assert cash["total"] > 0
 print("front desk smoke test passed")
+
+# Sprint 2.3 restaurant checks run from here so the CI workflow does not change.
+import os, runpy
+sys.argv = [sys.argv[0], TOKEN]
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-restaurant.py"), run_name="__main__")

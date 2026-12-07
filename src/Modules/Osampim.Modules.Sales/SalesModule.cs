@@ -18,6 +18,8 @@ public sealed class SalesModule : IModule
         services.AddModuleDbContext<SalesDbContext>(configuration, SalesDbContext.SchemaName);
         services.AddScoped<CashSessionService>();
         services.AddScoped<OrderService>();
+        services.AddScoped<TableService>();
+        services.AddScoped<IModuleSeeder, SalesSeeder>();
         services.AddScoped<SalesReportService>();
     }
 

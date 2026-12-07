@@ -41,7 +41,7 @@ export function receiptHtml(r: ReceiptDto, cfg: PosConfig | undefined, copy = fa
   ${o.serviceChargeAmount ? row(`Service charge ${(o.serviceChargeRate * 100).toFixed(0)}%`, formatMoney(o.serviceChargeAmount)) : ''}
   ${taxes}
   ${row('TOTAL', formatMoney(o.total), true)}
-  <hr>${pays}${roomCharge ? `<br><div>Guest: ${esc(roomCharge.note ?? "")}</div><br><div>Signature: ____________________</div>` : ""}
+  <hr>${pays}${o.tipTotal ? row('Tip (thank you)', formatMoney(o.tipTotal)) : ''}${roomCharge ? `<br><div>Guest: ${esc(roomCharge.note ?? "")}</div><br><div>Signature: ____________________</div>` : ""}
   ${o.status !== 'Closed' ? `<div class="c b">${o.status === 'Void' ? 'VOID' : 'UNPAID — balance ' + formatMoney(o.balance)}</div>` : ''}
   <hr>
   ${r.footer ? `<div class="c">${esc(r.footer)}</div>` : ''}

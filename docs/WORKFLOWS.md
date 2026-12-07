@@ -13,6 +13,11 @@ draft ──send──▶ sent ──(all tickets ready)──▶ ready ──se
 2. **Send** creates one `TICKET` per station (kitchen/bar) → event `sales.ticket.created` → KDS screens and kitchen printers; table → *seated*.
 3. Kitchen bumps new → preparing → ready; waiter marks served; adding lines after send creates a new ticket (course 2…).
 4. Cashier **closes** with one or more payments (mixed). `sales.order.closed` → Inventory deducts recipes (`STOCK_MOVEMENT kind=sale`), Accounting posts the sales journal (revenue, tax liabilities, service charge, tips payable, COGS), FrontDesk posts to the folio if a room-charge payment was used, Vendors accrues commission if the outlet belongs to a vendor, CRM adds spend/points.
+* Tables (Sprint 2.3): a floor plan per outlet (areas, tables with position, shape and seats). Table state comes from its bills: **Free** → seat guests (covers) → **Occupied** (bill open) → pre-bill printed → **Bill** → last bill paid → **Dirty** (setting `pos.tables_need_clearing`, default on) → cleared → Free. A table may hold several bills. Waiter sections: a table's waiter gets new bills on it; only the bill's waiter or sales.tables.manage may hand it over, move, split or merge it.
+* Split/merge: items (or part of a line's quantity) move to a new bill or onto another open bill; merging folds whole bills into one (sources become **Merged**, excluded from sales and voids). Both are refused once a bill has payments — take payment after splitting.
+* Delivery: customer phone and address on the bill; Pending → Dispatched (rider) → Delivered. Room service carries the room number and is usually charged to the room.
+* Tips: entered at payment on top of the bill (for cash, kept from what the guest handed over); stored per payment, shown on the receipt, reported per waiter; cash tips are in the drawer's expected cash.
+* Stock-based availability: portions left = stock at the outlet's location less what open bills will use, divided by the recipe; the POS shows "N left"/"No stock"; `pos.block_unavailable` (default off) refuses over-selling online.
 5. Offline: steps 1–4 run against the local store; the outbox replays in order. Server conflicts (table closed elsewhere, product deactivated) are returned per item and resolved by the cashier.
 
 ## 2. Cash session

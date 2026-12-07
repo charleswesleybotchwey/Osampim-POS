@@ -16,6 +16,8 @@ public sealed class SalesDbContext : ModuleDbContext
     public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<CashSession> CashSessions => Set<CashSession>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
+    public DbSet<DiningArea> DiningAreas => Set<DiningArea>();
+    public DbSet<DiningTable> DiningTables => Set<DiningTable>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -37,6 +39,12 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Property(x => x.VoidReason).HasMaxLength(256);
             b.Property(x => x.TaxLinesJson).HasColumnType("jsonb");
             b.Property(x => x.ServiceChargeRate).HasColumnType("numeric(9,6)");
+            b.Property(x => x.CustomerPhone).HasMaxLength(32);
+            b.Property(x => x.DeliveryAddress).HasMaxLength(256);
+            b.Property(x => x.DeliveryStatus).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.RiderName).HasMaxLength(64);
+            b.Property(x => x.RoomNumber).HasMaxLength(16);
+            b.HasIndex(x => x.TableId);
             b.Ignore(x => x.Balance);
             b.HasMany(x => x.Lines).WithOne(l => l.Order).HasForeignKey(l => l.OrderId);
             b.HasMany(x => x.Payments).WithOne(p => p.Order).HasForeignKey(p => p.OrderId);
@@ -107,6 +115,19 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
             b.Property(x => x.Reason).HasMaxLength(256).IsRequired();
         });
-
+        mb.Entity<DiningArea>(b =>
+        {
+            b.ToTable("dining_areas"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => x.OutletId);
+        });
+        mb.Entity<DiningTable>(b =>
+        {
+            b.ToTable("dining_tables"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(32).IsRequired();
+            b.Property(x => x.Shape).HasConversion<string>().HasMaxLength(16);
+            b.HasIndex(x => x.OutletId);
+            b.HasIndex(x => x.AreaId);
+        });
     }
 }

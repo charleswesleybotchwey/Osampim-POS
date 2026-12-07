@@ -73,6 +73,24 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 | GET | /frontdesk/corporate-balances | frontdesk.view | outstanding and overdue per company against its credit limit |
 | GET | /pos/rooms | sales.room_charge | in-house rooms that accept charges (POS picker) |
 
+#### Sprint 2.3 — Restaurant & tables
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET, PUT | /tables/plan?outletId= | sales.sell / sales.tables.layout | areas and tables (position, size, shape, seats) saved as a whole; removing a table with an open bill is refused; renamed tables carry their open bills |
+| GET | /tables/board?outletId= | sales.sell | each table's state (Free, Occupied, Bill, Dirty), bills on it, covers, total, waiter, seated time |
+| POST | /tables/{id}/clear | sales.sell | table cleared after guests leave |
+| PUT | /tables/waiters | sales.tables.manage | `{tableIds, waiterId}` waiter sections; new bills on those tables go to the section waiter |
+| GET | /pos/waiters?outletId= | sales.sell | users who can sell |
+| POST | /orders/{id}/table · /waiter | sales.sell | move a bill to another table; hand it to another waiter (bill's waiter or sales.tables.manage) |
+| POST | /orders/{id}/transfer-lines | sales.sell | `{newOrderId \| targetOrderId, tableId?, lines[{lineId, qty, newLineId}]}` split part of a bill to a new bill or move items to another bill; refused once payments exist; idempotent by newOrderId |
+| POST | /orders/{id}/merge | sales.sell | `{sourceOrderIds}`; sources end as status Merged (not sales, not voids) |
+| POST | /orders/{id}/bill-printed · /delivery | sales.sell | pre-bill printed (table shows Bill); delivery `{status: Dispatched \| Delivered, riderName}` forward only |
+| GET | /orders?type=Delivery&activeDelivery=true | sales.sell | deliveries not yet delivered |
+| GET | /pos/availability?outletId= | sales.sell | portions left per stock-tracked product (recipe ÷ stock at the outlet's location, after other open bills) |
+| GET | /reports/sales/tips?from=&to=&outletId= | reports.view | tips by the bill's waiter and method |
+
+`PUT /orders/{id}` also takes `tableId`, `waiterId`, `customerPhone`, `deliveryAddress`, `roomNumber`; payments take `tip` (not part of the bill; cash tips count in the drawer). With `pos.block_unavailable=true` a bill asking for more than the stock left is refused (offline replays never are).
+
 `POST /orders/{id}/pay` accepts `{method: "RoomCharge", folioId}`; the folio posting is made by the FrontDesk handler of `OrderClosed` (idempotent per payment). Refunds of room-charged bills and reversal of a room charge on a closed bill are refused (corrected on the folio).
 
 ### Sprint 1.1 — Catalogue & POS
@@ -131,11 +149,9 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | Sprint | Group | Key endpoints |
 |---|---|---|
 | 2.x | /catalogue (cont.) | recipes/BOM (1.3), promotions, combos |
-| 2.3 | /orders (cont.) | split/merge bills, send tickets, table binding |
 | 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
 | 4.3 | /payments/{id}/verify | provider-side verification via gateway |
 | 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
-| 2.3 | /floors, /tables | layout CRUD, status, transfer, merge; waiter assignment |
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
 | 3.1 | /accounting | accounts, journals, periods, bank-accounts, statements import & reconcile, petty-cash, expenses, budgets, reports (trial-balance, income-statement, balance-sheet, cash-flow) |

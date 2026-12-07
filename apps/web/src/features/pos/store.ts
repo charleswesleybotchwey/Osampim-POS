@@ -18,6 +18,12 @@ interface CartState {
   priceLevel: PriceLevel
   customerName: string
   tableName: string
+  tableId: string | null
+  covers: number
+  waiterId: string | null
+  customerPhone: string
+  deliveryAddress: string
+  roomNumber: string
   notes: string
   discountType: DiscountType
   discountValue: number
@@ -35,7 +41,7 @@ interface CartState {
   setQty: (lineId: string, qty: number) => void
   removeLine: (lineId: string) => void
   setLine: (lineId: string, patch: Partial<CartLine>) => void
-  setMeta: (patch: Partial<Pick<CartState, 'type' | 'priceLevel' | 'customerName' | 'tableName' | 'notes' | 'discountType' | 'discountValue' | 'discountReason' | 'isQuotation'>>) => void
+  setMeta: (patch: Partial<Pick<CartState, 'type' | 'priceLevel' | 'customerName' | 'tableName' | 'tableId' | 'covers' | 'waiterId' | 'customerPhone' | 'deliveryAddress' | 'roomNumber' | 'notes' | 'discountType' | 'discountValue' | 'discountReason' | 'isQuotation'>>) => void
   loadFromOrder: (o: OrderDto) => void
   markSaved: (o: OrderDto) => void
   /** The save went to the outbox: nothing to re-send, but the server number/version are not known yet. */
@@ -50,13 +56,13 @@ export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
       orderId: uuid(), localSeq: 1, localNumber: null, serverNumber: null, version: null, openedAt: new Date(deviceNow()).toISOString(),
-      type: 'Retail', priceLevel: 'Regular', customerName: '', tableName: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, lines: [], dirty: false, queued: false, amountPaid: 0,
+      type: 'Retail', priceLevel: 'Regular', customerName: '', tableName: '', tableId: null, covers: 0, waiterId: null, customerPhone: '', deliveryAddress: '', roomNumber: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, lines: [], dirty: false, queued: false, amountPaid: 0,
 
       newOrder: (terminalCode) => {
         const seq = get().localSeq
         set({
           orderId: uuid(), localSeq: seq + 1, localNumber: terminalCode ? `${terminalCode}-${String(seq).padStart(6, '0')}` : null, serverNumber: null, version: null,
-          openedAt: new Date(deviceNow()).toISOString(), type: get().type, priceLevel: 'Regular', customerName: '', tableName: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, lines: [], dirty: false, queued: false, amountPaid: 0,
+          openedAt: new Date(deviceNow()).toISOString(), type: get().type, priceLevel: 'Regular', customerName: '', tableName: '', tableId: null, covers: 0, waiterId: null, customerPhone: '', deliveryAddress: '', roomNumber: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, lines: [], dirty: false, queued: false, amountPaid: 0,
         })
       },
       addProduct: (p, price, modifiers) => {
@@ -73,7 +79,7 @@ export const useCart = create<CartState>()(
       setMeta: (patch) => set({ ...patch, dirty: true }),
       loadFromOrder: (o) => set({
         orderId: o.id, localNumber: o.localNumber ?? null, serverNumber: o.number, version: o.version, openedAt: o.openedAt, type: o.type, priceLevel: o.priceLevel,
-        customerName: o.customerName ?? '', tableName: o.tableName ?? '', notes: o.notes ?? '', discountType: o.discountType, discountValue: o.discountValue, discountReason: o.discountReason ?? '', isQuotation: o.status === 'Quotation',
+        customerName: o.customerName ?? '', tableName: o.tableName ?? '', tableId: o.tableId ?? null, covers: o.covers, waiterId: o.waiterId ?? null, customerPhone: o.customerPhone ?? '', deliveryAddress: o.deliveryAddress ?? '', roomNumber: o.roomNumber ?? '', notes: o.notes ?? '', discountType: o.discountType, discountValue: o.discountValue, discountReason: o.discountReason ?? '', isQuotation: o.status === 'Quotation',
         lines: o.lines.filter((l) => !l.isVoided).map((l) => ({ id: l.id, productId: l.productId, name: l.name, unitPrice: l.unitPrice, priceLevel: l.priceLevel, qty: l.qty, modifierIds: l.modifiers.map((m) => m.modifierId), modifiers: l.modifiers, notes: l.notes ?? '', discountType: l.discountType, discountValue: l.discountValue, taxExempt: l.taxExempt, station: l.station })),
         dirty: false, queued: false, amountPaid: o.amountPaid,
       }),

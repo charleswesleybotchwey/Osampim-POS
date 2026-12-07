@@ -154,6 +154,7 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   const [reference, setReference] = useState('')
   const [provider, setProvider] = useState(MOMO_PROVIDERS[0])
   const [note, setNote] = useState('')
+  const [tip, setTip] = useState('')
   const [queued, setQueued] = useState<PaymentRequest[]>([])
   const online = useSession((s) => s.online)
   const [roomSearch, setRoomSearch] = useState('')
@@ -162,26 +163,29 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   const due = order ? round2(order.total - order.amountPaid) : 0
   const queuedTotal = round2(queued.reduce((s, p) => s + p.amount, 0))
   const remaining = round2(due - queuedTotal)
-  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setMethod('Cash'); setRoom(null); setRoomSearch('') }, [order?.id])
+  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setTip(''); setMethod('Cash'); setRoom(null); setRoomSearch('') }, [order?.id])
   if (!order) return null
 
   const entered = Number(amount) || 0
   const key = (k: string) => setAmount((a) => (k === '⌫' ? a.slice(0, -1) : k === '.' && a.includes('.') ? a : a + k))
   const quick = [remaining, Math.ceil(remaining / 10) * 10, Math.ceil(remaining / 50) * 50, Math.ceil(remaining / 100) * 100].filter((v, i, arr) => v > 0 && arr.indexOf(v) === i)
 
+  const tipAmount = method === 'Complimentary' ? 0 : Math.max(0, round2(Number(tip) || 0))
   const add = () => {
-    const amt = method === 'Complimentary' ? remaining : entered > 0 ? entered : remaining
+    // For cash the amount keyed is what the guest handed over (tip included); for other methods it is the bill part, the tip on top.
+    const amt = method === 'Complimentary' ? remaining : entered > 0 ? (method === 'Cash' ? entered - tipAmount : entered) : remaining
     if (amt <= 0) return
     const p: PaymentRequest = method === 'RoomCharge'
-      ? { id: uuid(), method, amount: Math.min(amt, remaining), reference: `Room ${room!.roomNumber}`, note: room!.guestName, folioId: room!.folioId }
-      : { id: uuid(), method, amount: method === 'Cash' ? Math.min(amt, remaining) : amt, tendered: method === 'Cash' ? amt : null, reference: reference || null, provider: method === 'MobileMoney' ? provider : null, note: note || null }
-    setQueued([...queued, p]); setAmount(''); setReference(''); setNote(''); setRoom(null)
+      ? { id: uuid(), method, amount: Math.min(amt, remaining), reference: `Room ${room!.roomNumber}`, note: room!.guestName, folioId: room!.folioId, tip: tipAmount }
+      : { id: uuid(), method, amount: method === 'Cash' ? Math.min(amt, remaining) : amt, tendered: method === 'Cash' ? (entered > 0 ? entered : amt + tipAmount) : null, reference: reference || null, provider: method === 'MobileMoney' ? provider : null, note: note || null, tip: tipAmount }
+    setQueued([...queued, p]); setAmount(''); setReference(''); setNote(''); setTip(''); setRoom(null)
   }
-  const change = queued.filter((p) => p.method === 'Cash').reduce((s, p) => s + ((p.tendered ?? p.amount) - p.amount), 0)
+  const change = queued.filter((p) => p.method === 'Cash').reduce((s, p) => s + Math.max(0, (p.tendered ?? p.amount) - p.amount - (p.tip ?? 0)), 0)
+  const tips = queued.reduce((s, p) => s + (p.tip ?? 0), 0)
   const canAdd = method === 'RoomCharge' ? !!room && online : method === 'Complimentary' ? note.trim().length > 0 : (method === 'Cash' ? true : reference.trim().length > 0) && (entered > 0 || remaining > 0)
   const settle = () => {
     // The cash payment carries the tendered amount; the server computes change.
-    onPay(queued.map((p) => (p.method === 'Cash' && p.tendered ? { ...p, amount: p.tendered } : p)))
+    onPay(queued.map((p) => (p.method === 'Cash' && p.tendered ? { ...p, amount: round2(p.tendered - (p.tip ?? 0)) } : p)))
   }
 
   return (
@@ -227,13 +231,18 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
               </div>
             )}
             {method === 'Complimentary' && <Input placeholder="Reason (required, e.g. manager's guest)" value={note} onChange={(e) => setNote(e.target.value)} />}
-            {method === 'Cash' && entered > remaining && <div className="text-sm">Change: <b>{formatMoney(round2(entered - remaining))}</b></div>}
+            {method !== 'Complimentary' && (
+              <div className="flex items-center gap-2 text-sm"><span className="text-muted-foreground">Tip</span>
+                <Input className="h-9 w-28 text-right tabular-nums" inputMode="decimal" placeholder="0.00" value={tip} onChange={(e) => setTip(e.target.value.replace(/[^0-9.]/g, ''))} />
+                <span className="text-xs text-muted-foreground">{method === 'Cash' ? 'kept from the cash handed over' : 'added on top of the bill'}</span></div>
+            )}
+            {method === 'Cash' && entered - tipAmount > remaining && <div className="text-sm">Change: <b>{formatMoney(round2(entered - tipAmount - remaining))}</b></div>}
             <Button type="button" className="w-full" size="lg" variant="secondary" onClick={add} disabled={!canAdd || remaining <= 0}>Add payment{entered > 0 ? ` · ${formatMoney(method === 'Cash' ? Math.min(entered, remaining) : entered)}` : remaining > 0 ? ` · ${formatMoney(remaining)}` : ''}</Button>
             {queued.length > 0 && (
               <div className="divide-y rounded-lg border text-sm">
                 {queued.map((p) => (
                   <div key={p.id} className="flex items-center justify-between px-3 py-2">
-                    <span>{p.method === 'RoomCharge' ? 'Room charge' : p.method}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}</span>
+                    <span>{p.method === 'RoomCharge' ? 'Room charge' : p.method}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}{p.tip ? ` · tip ${formatMoney(p.tip)}` : ''}</span>
                     <span className="flex items-center gap-2 tabular-nums">{formatMoney(p.amount)}<button type="button" onClick={() => setQueued(queued.filter((x) => x.id !== p.id))} className="text-muted-foreground"><Trash2 className="h-4 w-4" /></button></span>
                   </div>
                 ))}
@@ -244,7 +253,7 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
           <div className="space-y-2">
             {method !== 'Complimentary' && <Keypad onKey={key} />}
             <Button size="xl" className="w-full" disabled={queued.length === 0 || remaining > 0.004} loading={paying} onClick={settle}>
-              {remaining > 0.004 ? `${formatMoney(remaining)} left` : change > 0 ? `Settle · change ${formatMoney(round2(change))}` : 'Settle'}
+              {remaining > 0.004 ? `${formatMoney(remaining)} left` : change > 0 ? `Settle · change ${formatMoney(round2(change))}` : tips > 0 ? `Settle · tips ${formatMoney(round2(tips))}` : 'Settle'}
             </Button>
           </div>
         </div>

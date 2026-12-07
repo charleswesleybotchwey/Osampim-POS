@@ -88,6 +88,8 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "frontdesk.require_id", Value = "true", Description = "Record the guest's ID document before check-in" },
             new Setting { Key = "frontdesk.checkin_requires_clean", Value = "true", Description = "Refuse check-in to rooms marked dirty" },
             new Setting { Key = "frontdesk.auto_no_show", Value = "true", Description = "Night audit marks arrivals that never came as no-shows" },
+            new Setting { Key = "pos.tables_need_clearing", Value = "true", Description = "A table shows as dirty after its last bill closes until staff clear it" },
+            new Setting { Key = "pos.block_unavailable", Value = "false", Description = "Refuse to sell recipe items beyond the stock left at the outlet" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

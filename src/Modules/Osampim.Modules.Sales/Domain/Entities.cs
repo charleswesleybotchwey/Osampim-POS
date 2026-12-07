@@ -4,7 +4,9 @@ using Osampim.Shared.Domain;
 namespace Osampim.Modules.Sales.Domain;
 
 public enum OrderType { Retail = 1, DineIn = 2, Takeaway = 3, Delivery = 4, RoomService = 5 }
-public enum OrderStatus { Open = 1, Held = 2, Closed = 3, Void = 4, Quotation = 5 }
+public enum OrderStatus { Open = 1, Held = 2, Closed = 3, Void = 4, Quotation = 5, Merged = 6 }
+public enum DeliveryStatus { None = 0, Pending = 1, Dispatched = 2, Delivered = 3 }
+public enum TableShape { Square = 1, Round = 2, Rectangle = 3 }
 public enum CashSessionStatus { Open = 1, Closed = 2 }
 public enum CashMovementKind { PayIn = 1, PayOut = 2 }
 public enum DiscountType { None = 0, Percent = 1, Amount = 2 }
@@ -63,6 +65,22 @@ public sealed class Order : AuditableEntity, IBranchScoped
     public string? VoidReason { get; set; }
     public Guid? VoidedBy { get; set; }
     public int Version { get; set; }
+
+    // Sprint 2.3: service details
+    public string? CustomerPhone { get; set; }
+    public string? DeliveryAddress { get; set; }
+    public DeliveryStatus DeliveryStatus { get; set; }
+    public string? RiderName { get; set; }
+    public DateTimeOffset? DispatchedAt { get; set; }
+    public DateTimeOffset? DeliveredAt { get; set; }
+    /// <summary>Room-service delivery point (the guest folio is chosen at payment).</summary>
+    public string? RoomNumber { get; set; }
+    /// <summary>When the pre-bill was printed for the table (table shows "bill").</summary>
+    public DateTimeOffset? BillPrintedAt { get; set; }
+    /// <summary>Σ tips on confirmed payments (not part of Total; not revenue).</summary>
+    public decimal TipTotal { get; set; }
+    /// <summary>Bill this one was merged into (status Merged).</summary>
+    public Guid? MergedIntoId { get; set; }
 
     public List<OrderLine> Lines { get; set; } = new();
     public List<Payment> Payments { get; set; } = new();
@@ -134,6 +152,8 @@ public sealed class Payment : Entity, IBranchScoped
     public Guid? CashSessionId { get; set; }
     public Guid? TerminalId { get; set; }
     public Guid? ReversalOfId { get; set; }
+    /// <summary>Gratuity received with this payment on top of the bill amount (same method; cash tips sit in the drawer).</summary>
+    public decimal Tip { get; set; }
     /// <summary>Guest folio a room-charge payment goes to (FrontDesk posts it when the bill closes).</summary>
     public Guid? FolioId { get; set; }
     public Guid? RefundId { get; set; }
@@ -222,3 +242,39 @@ public sealed class CashMovement : Entity
     public DateTimeOffset At { get; set; }
 }
 
+
+/// <summary>A dining room, terrace or bar area of an outlet; holds the tables of its floor plan.</summary>
+public sealed class DiningArea : AuditableEntity, IBranchScoped
+{
+    public DiningArea() { }
+    public DiningArea(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid OutletId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>A table on the floor plan. Position and size are in plan units (a 1000 × 600 canvas).</summary>
+public sealed class DiningTable : AuditableEntity, IBranchScoped
+{
+    public DiningTable() { }
+    public DiningTable(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid OutletId { get; set; }
+    public Guid AreaId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Seats { get; set; } = 4;
+    public TableShape Shape { get; set; } = TableShape.Square;
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; } = 80;
+    public int Height { get; set; } = 80;
+    /// <summary>Waiter whose section the table is in (new bills on it go to them).</summary>
+    public Guid? WaiterId { get; set; }
+    /// <summary>Set when the last bill on the table closes; cleared when staff mark it clean or seat new guests.</summary>
+    public bool NeedsClearing { get; set; }
+    public bool IsActive { get; set; } = true;
+}

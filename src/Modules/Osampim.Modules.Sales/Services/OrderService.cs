@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Osampim.Modules.Catalogue.Contracts;
 using Osampim.Modules.FrontDesk.Contracts;
+using Osampim.Modules.Inventory.Contracts;
 using Osampim.Modules.Organisation.Contracts;
 using Osampim.Modules.Sales.Domain;
 using Osampim.Modules.Sales.Dtos;
@@ -27,12 +28,13 @@ public sealed class OrderService
     private readonly IOperationClock _op;
     private readonly IRoomChargeDirectory _rooms;
     private readonly IBranchDirectory _branches;
+    private readonly IStockAvailability _stock;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
         ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op,
-        IRoomChargeDirectory rooms, IBranchDirectory branches)
+        IRoomChargeDirectory rooms, IBranchDirectory branches, IStockAvailability stock)
     {
-        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op; _rooms = rooms; _branches = branches;
+        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op; _rooms = rooms; _branches = branches; _stock = stock;
     }
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
@@ -88,7 +90,25 @@ public sealed class OrderService
         if (_op.CapturedOfflineAt is { } capturedAt) order.CapturedOfflineAt ??= capturedAt;
         order.LocalNumber = req.LocalNumber ?? order.LocalNumber;
         order.Type = req.Type; order.PriceLevel = req.PriceLevel; order.CustomerName = req.CustomerName; order.CustomerId = req.CustomerId;
-        order.TableId = req.TableId; order.TableName = req.TableName; order.Covers = req.Covers; order.Notes = req.Notes;
+        if (req.TableId is { } tableId && tableId != order.TableId)
+        {
+            var table = await _db.DiningTables.FirstOrDefaultAsync(t => t.Id == tableId && t.CompanyId == CompanyId && t.IsActive, ct);
+            if (table is null) return Error.Validation("That table does not exist.");
+            if (table.OutletId != order.OutletId) return Error.Validation($"Table {table.Name} belongs to another outlet.");
+            order.TableName = table.Name;
+            table.NeedsClearing = false;
+            if (order.Version == 0 && table.WaiterId is not null && req.WaiterId is null) order.WaiterId = table.WaiterId; // the table's section waiter
+        }
+        else if (req.TableId is null) order.TableName = req.TableName;
+        order.TableId = req.TableId; order.Covers = Math.Max(0, req.Covers); order.Notes = req.Notes;
+        if (req.WaiterId is { } waiterId && waiterId != order.WaiterId)
+        {
+            if (waiterId != _user.UserId && !_user.Has(Permissions.TablesManage) && order.Version > 0) return Error.Forbidden("Only a supervisor can give a bill to another waiter.");
+            order.WaiterId = waiterId;
+        }
+        order.CustomerPhone = req.CustomerPhone?.Trim(); order.DeliveryAddress = req.DeliveryAddress?.Trim(); order.RoomNumber = req.RoomNumber?.Trim();
+        if (req.Type == OrderType.Delivery && order.DeliveryStatus == DeliveryStatus.None) order.DeliveryStatus = DeliveryStatus.Pending;
+        if (req.Type != OrderType.Delivery) order.DeliveryStatus = DeliveryStatus.None;
         order.DiscountType = req.DiscountType; order.DiscountValue = req.DiscountValue; order.DiscountReason = req.DiscountReason;
         if (order.Status == OrderStatus.Held) order.Status = OrderStatus.Open;
         if (req.IsQuotation) order.QuoteValidUntil = req.QuoteValidUntil ?? DateOnly.FromDateTime(now.DateTime).AddDays(14);
@@ -130,10 +150,41 @@ public sealed class OrderService
             line.ModifiersTotal = line.Modifiers.Sum(m => m.PriceDelta);
         }
 
+        if (_op.CapturedOfflineAt is null && !req.IsQuotation && await SettingOnAsync(order.BranchId, "pos.block_unavailable", false, ct)
+            && await ShortageAsync(order, ct) is { } shortage) return shortage;
+
         await RecalculateAsync(order, ct);
         order.Version++;
         await _db.SaveChangesAsync(ct);
         return ToDto(order);
+    }
+
+    private async Task<bool> SettingOnAsync(Guid branchId, string key, bool fallback, CancellationToken ct)
+    {
+        var v = await _settings.GetAsync(branchId, key, ct);
+        return v is null ? fallback : string.Equals(v, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Refuses quantities beyond the stock left at the outlet (other open bills count as already sold). Offline replays are never refused: the food was served.</summary>
+    private async Task<Error?> ShortageAsync(Order order, CancellationToken ct)
+    {
+        var lines = order.Lines.Where(l => !l.IsVoided).ToList();
+        if (lines.Count == 0) return null;
+        var portions = await AvailabilityAsync(order.OutletId, order.BranchId, lines.Select(l => l.ProductId).Distinct().ToList(), order.Id, ct);
+        foreach (var g in lines.GroupBy(l => l.ProductId))
+            if (portions.TryGetValue(g.Key, out var left) && g.Sum(l => l.Qty) > left)
+                return Error.Conflict($"Only {left:0.##} {g.First().Name} left in stock.");
+        return null;
+    }
+
+    /// <summary>Portions left per stock-tracked product for an outlet, after the other open bills of the outlet.</summary>
+    public async Task<IReadOnlyDictionary<Guid, decimal>> AvailabilityAsync(Guid outletId, Guid branchId, IReadOnlyList<Guid> productIds, Guid? excludeOrderId, CancellationToken ct)
+    {
+        var open = await _db.OrderLines.AsNoTracking()
+            .Where(l => !l.IsVoided && l.Order.OutletId == outletId && (l.Order.Status == OrderStatus.Open || l.Order.Status == OrderStatus.Held) && l.OrderId != excludeOrderId)
+            .Select(l => new { l.ProductId, l.Qty, Mods = l.Modifiers.Select(m => m.ModifierId).ToList() }).ToListAsync(ct);
+        return await _stock.PortionsAsync(CompanyId, branchId, outletId, productIds,
+            open.Select(o => new PendingSale(o.ProductId, o.Qty, o.Mods)).ToList(), ct);
     }
 
     public async Task<Result<OrderDto>> HoldAsync(Guid id, CancellationToken ct)
@@ -192,6 +243,8 @@ public sealed class OrderService
         {
             if (order.Payments.Any(x => x.Id == p.Id)) continue; // replay
             if (p.Amount <= 0) return Error.Validation("Payment amount must be positive.");
+            if (p.Tip < 0) return Error.Validation("A tip cannot be negative.");
+            if (p.Tip > 0 && p.Method == PaymentMethod.Complimentary) return Error.Validation("A complimentary bill cannot carry a tip.");
             switch (p.Method)
             {
                 case PaymentMethod.Complimentary when !_user.Has(Permissions.PosComplimentary):
@@ -216,7 +269,7 @@ public sealed class OrderService
                 CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = p.Method, Amount = OrderCalculator.R2(p.Amount),
                 Tendered = p.Method == PaymentMethod.Cash ? p.Tendered : null, Reference = p.Reference?.Trim(), Provider = p.Provider, Note = p.Note,
                 ReceivedBy = _user.UserId, VerifiedBy = p.Method == PaymentMethod.Cash ? null : _user.UserId, ReceivedAt = now, TerminalId = _user.TerminalId,
-                Status = PaymentStatus.Confirmed, CashSessionId = session?.Id, FolioId = p.Method == PaymentMethod.RoomCharge ? p.FolioId : null
+                Status = PaymentStatus.Confirmed, CashSessionId = session?.Id, FolioId = p.Method == PaymentMethod.RoomCharge ? p.FolioId : null, Tip = OrderCalculator.R2(p.Tip)
             };
             if (p.Method == PaymentMethod.RoomCharge && (await _rooms.FindAsync(order.CompanyId, p.FolioId!.Value, ct)) is { } room)
             {
@@ -235,15 +288,17 @@ public sealed class OrderService
             var excess = OrderCalculator.R2(paid - order.Total);
             cash.Tendered ??= cash.Amount;
             cash.Amount = OrderCalculator.R2(cash.Amount - excess);
-            cash.Change = OrderCalculator.R2((cash.Tendered ?? cash.Amount) - cash.Amount);
+            cash.Change = OrderCalculator.R2(Math.Max(0m, (cash.Tendered ?? cash.Amount) - cash.Amount - cash.Tip));
             paid = order.Total;
         }
         order.AmountPaid = OrderCalculator.R2(paid);
         order.ChangeDue = order.Payments.Where(x => x.Change is > 0).Sum(x => x.Change!.Value);
+        order.TipTotal = TipTotal(order);
 
         if (order.AmountPaid >= order.Total)
         {
             order.Status = OrderStatus.Closed; order.ClosedAt = now; order.CashierId = _user.UserId;
+            await TableFreedAsync(order, ct);
             order.Raise(new OrderClosed(order.Id, order.CompanyId, order.BranchId, order.OutletId, order.Number, order.Total, order.TaxTotal, now,
                 order.Lines.Where(l => !l.IsVoided).Select(l => new OrderClosedLine(l.ProductId, l.Sku, l.Qty, l.LineTotal, l.TrackStock, l.Modifiers.Select(m => m.ModifierId).ToList())).ToList(),
                 await RoomChargesAsync(order, ct)));
@@ -262,7 +317,7 @@ public sealed class OrderService
         var outlet = (await _branches.ListOutletsAsync(order.BranchId, ct)).FirstOrDefault(o => o.OutletId == order.OutletId)?.Name ?? "Outlet";
         var summary = string.Join(", ", order.Lines.Where(l => !l.IsVoided).Select(l => l.Qty == 1 ? l.Name : $"{l.Qty:0.##}× {l.Name}"));
         if (summary.Length > 120) summary = summary[..117] + "…";
-        return charges.Select(p => new RoomChargeLine(p.Id, p.FolioId!.Value, p.Amount,
+        return charges.Select(p => new RoomChargeLine(p.Id, p.FolioId!.Value, p.Amount + p.Tip,
             order.Total > 0 ? OrderCalculator.R2(order.TaxTotal * p.Amount / order.Total) : 0m, outlet, summary)).ToList();
     }
 
@@ -291,9 +346,12 @@ public sealed class OrderService
         return order is null ? null : ToDto(order);
     }
 
-    public async Task<PagedResult<OrderSummaryDto>> ListAsync(Guid? outletId, OrderStatus? status, DateTimeOffset? from, DateTimeOffset? to, string? search, PageRequest pr, CancellationToken ct)
+    public async Task<PagedResult<OrderSummaryDto>> ListAsync(Guid? outletId, OrderStatus? status, DateTimeOffset? from, DateTimeOffset? to, string? search, PageRequest pr, CancellationToken ct,
+        OrderType? type = null, bool? activeDelivery = null)
     {
         var q = _db.Orders.AsNoTracking().Where(o => o.CompanyId == CompanyId);
+        if (type is not null) q = q.Where(o => o.Type == type);
+        if (activeDelivery == true) q = q.Where(o => o.Type == OrderType.Delivery && o.Status != OrderStatus.Void && o.Status != OrderStatus.Merged && o.DeliveryStatus != DeliveryStatus.Delivered);
         var outlet = outletId ?? _user.OutletId;
         if (outlet is not null) q = q.Where(o => o.OutletId == outlet);
         else if (_user.BranchId is not null) q = q.Where(o => o.BranchId == _user.BranchId);
@@ -307,20 +365,21 @@ public sealed class OrderService
         }
         var total = await q.LongCountAsync(ct);
         var items = await q.OrderByDescending(o => o.OpenedAt).Skip(pr.Skip).Take(pr.Take)
-            .Select(o => new OrderSummaryDto(o.Id, o.Number, o.LocalNumber, o.Type, o.Status, o.CustomerName, o.TableName, o.Lines.Count(l => !l.IsVoided), o.Total, o.AmountPaid, o.OpenedAt, o.ClosedAt, o.CashierId))
+            .Select(o => new OrderSummaryDto(o.Id, o.Number, o.LocalNumber, o.Type, o.Status, o.CustomerName, o.TableName, o.Lines.Count(l => !l.IsVoided), o.Total, o.AmountPaid, o.OpenedAt, o.ClosedAt, o.CashierId,
+                o.TableId, o.WaiterId, o.DeliveryStatus, o.CustomerPhone))
             .ToListAsync(ct);
         return new PagedResult<OrderSummaryDto>(items, pr.Page, pr.Take, total);
     }
 
     // ---- helpers ----
 
-    private Task<Order?> LoadAsync(Guid id, CancellationToken ct, bool tracking = true)
+    internal Task<Order?> LoadAsync(Guid id, CancellationToken ct, bool tracking = true)
     {
         var q = _db.Orders.Include(o => o.Lines).ThenInclude(l => l.Modifiers).Include(o => o.Payments).Include(o => o.Refunds).ThenInclude(r => r.Lines).Where(o => o.Id == id && o.CompanyId == CompanyId);
         return (tracking ? q : q.AsNoTracking()).FirstOrDefaultAsync(ct);
     }
 
-    private async Task RecalculateAsync(Order order, CancellationToken ct)
+    internal async Task RecalculateAsync(Order order, CancellationToken ct)
     {
         var taxes = await _taxes.GetActiveAsync(order.CompanyId, ct);
         var inclusive = !string.Equals(await _settings.GetAsync(order.BranchId, "pos.prices_include_tax", ct), "false", StringComparison.OrdinalIgnoreCase);
@@ -337,14 +396,27 @@ public sealed class OrderService
         o.Lines.OrderBy(l => l.SortOrder).Select(l => new OrderLineDto(l.Id, l.ProductId, l.Sku, l.Name, l.Station, l.Qty, l.UnitPrice, l.PriceLevel, l.ModifiersTotal,
             l.DiscountType, l.DiscountValue, l.DiscountAmount, l.LineTotal, l.TaxExempt, l.Notes, l.SortOrder, l.IsVoided, l.VoidReason,
             l.Modifiers.Select(m => new OrderLineModifierDto(m.ModifierId, m.Name, m.PriceDelta)).ToList())).ToList(),
-        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId, p.FolioId)).ToList(),
+        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId, p.FolioId, p.Tip)).ToList(),
         o.AmountRefunded, o.QuoteValidUntil,
         o.Refunds.OrderBy(r => r.RefundedAt).Select(r => new RefundDto(r.Id, r.OrderId, r.Number, r.Amount, r.Method, r.Reason, r.Reference, r.RefundedBy, r.RefundedAt, r.RestockItems,
             r.Lines.Select(l => new RefundLineDto(l.OrderLineId, l.ProductId, l.Name, l.Qty, l.Amount)).ToList())).ToList(),
-        o.CapturedOfflineAt);
+        o.CapturedOfflineAt, o.CustomerPhone, o.DeliveryAddress, o.DeliveryStatus, o.RiderName, o.RoomNumber, o.BillPrintedAt, o.TipTotal, o.MergedIntoId);
+
+    internal static decimal TipTotal(Order order) =>
+        OrderCalculator.R2(order.Payments.Where(x => x.Status == PaymentStatus.Confirmed && x.RefundId == null && x.ReversalOfId == null).Sum(x => x.Tip));
+
+    /// <summary>When the last bill on a table closes, the table waits to be cleared (setting pos.tables_need_clearing, default on).</summary>
+    internal async Task TableFreedAsync(Order order, CancellationToken ct)
+    {
+        if (order.TableId is not { } tableId) return;
+        var others = await _db.Orders.AnyAsync(o => o.TableId == tableId && o.Id != order.Id && (o.Status == OrderStatus.Open || o.Status == OrderStatus.Held), ct);
+        if (others || !await SettingOnAsync(order.BranchId, "pos.tables_need_clearing", true, ct)) return;
+        var table = await _db.DiningTables.FirstOrDefaultAsync(t => t.Id == tableId, ct);
+        if (table is not null) table.NeedsClearing = true;
+    }
 
     /// <summary>Confirmed sale payments only. Reversed originals carry status Reversed and the negative reversal row is a ledger entry, so neither counts.</summary>
-    private static decimal PaidAmount(Order order) =>
+    internal static decimal PaidAmount(Order order) =>
         order.Payments.Where(x => x.Status == PaymentStatus.Confirmed && x.RefundId == null && x.ReversalOfId == null).Sum(x => x.Amount);
 
     // ---------- Sprint 1.2 ----------
@@ -440,7 +512,7 @@ public sealed class OrderService
         var session = await _sessions.FindOpenAsync(tracking: false, ct);
         order.Payments.Add(new Payment
         {
-            CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = payment.Method, Amount = -payment.Amount, Status = PaymentStatus.Reversed,
+            CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = payment.Method, Amount = -payment.Amount, Tip = -payment.Tip, Status = PaymentStatus.Reversed,
             Reference = payment.Reference, Provider = payment.Provider, ReversalOfId = payment.Id, ReversalReason = reason.Trim(), ReceivedBy = _user.UserId, ReceivedAt = now,
             TerminalId = _user.TerminalId, CashSessionId = session?.Id ?? payment.CashSessionId
         });
@@ -448,6 +520,7 @@ public sealed class OrderService
         tracked.Status = PaymentStatus.Reversed;
         tracked.ReversalReason = reason.Trim();
         order.AmountPaid = OrderCalculator.R2(PaidAmount(order));
+        order.TipTotal = TipTotal(order);
         order.ChangeDue = 0m;
         if (order.Status == OrderStatus.Closed && order.AmountPaid < order.Total) { order.Status = OrderStatus.Open; order.ClosedAt = null; }
         order.Version++;

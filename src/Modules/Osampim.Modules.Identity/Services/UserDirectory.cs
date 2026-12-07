@@ -17,4 +17,13 @@ public sealed class UserDirectory : IUserDirectory
         return await _db.Users.IgnoreQueryFilters().AsNoTracking().Where(u => ids.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => string.IsNullOrWhiteSpace(u.FullName) ? u.Username : u.FullName, ct);
     }
+
+    public async Task<IReadOnlyList<UserRef>> WithPermissionAsync(string permission, Guid? branchId, CancellationToken ct)
+    {
+        var roleIds = (await _db.Roles.AsNoTracking().ToListAsync(ct))
+            .Where(r => r.Permissions.Contains("*") || r.Permissions.Contains(permission)).Select(r => r.Id).ToList();
+        var users = await _db.Users.AsNoTracking().Where(u => u.IsActive && u.Roles.Any(r => roleIds.Contains(r.RoleId)) && (branchId == null || u.BranchId == null || u.BranchId == branchId))
+            .Select(u => new { u.Id, u.FullName, u.Username }).ToListAsync(ct);
+        return users.Select(u => new UserRef(u.Id, string.IsNullOrWhiteSpace(u.FullName) ? u.Username : u.FullName)).OrderBy(u => u.Name).ToList();
+    }
 }
