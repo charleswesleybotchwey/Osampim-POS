@@ -9,6 +9,9 @@ apps/desktop/src-tauri/target/
 appsettings.Production.json
 appsettings.Local.json
 *.log
-logs/
-backups/
+/logs/
+/src/Osampim.Api/logs/
+/backups/
+/src/Osampim.Api/backups/
+/deploy/backups/
 .env
