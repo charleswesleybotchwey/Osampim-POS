@@ -12,25 +12,29 @@ public sealed class RoomChargeDirectory : IRoomChargeDirectory
 
     public async Task<IReadOnlyList<RoomChargeTarget>> InHouseAsync(Guid companyId, Guid branchId, CancellationToken ct)
     {
-        var rows = await Query(companyId).Where(x => x.Stay.BranchId == branchId && x.Stay.Status == StayStatus.InHouse).ToListAsync(ct);
-        return rows.Select(Map).OrderBy(t => t.RoomNumber.Length).ThenBy(t => t.RoomNumber).ToList();
+        var stays = await _db.Stays.AsNoTracking().Where(s => s.CompanyId == companyId && s.BranchId == branchId && s.Status == StayStatus.InHouse).ToListAsync(ct);
+        return (await MapAsync(stays, ct)).OrderBy(t => t.RoomNumber.Length).ThenBy(t => t.RoomNumber).ToList();
     }
 
     public async Task<RoomChargeTarget?> FindAsync(Guid companyId, Guid folioId, CancellationToken ct)
     {
-        var row = await Query(companyId).Where(x => x.Folio.Id == folioId).OrderByDescending(x => x.Stay.CheckedInAt).FirstOrDefaultAsync(ct);
-        return row is null ? null : Map(row);
+        var stay = await _db.Stays.AsNoTracking().Where(s => s.CompanyId == companyId && s.FolioId == folioId).OrderByDescending(s => s.CheckedInAt).FirstOrDefaultAsync(ct);
+        return stay is null ? null : (await MapAsync(new[] { stay }, ct)).FirstOrDefault();
     }
 
-    private sealed record Row(Stay Stay, Folio Folio, string RoomNumber);
-
-    private IQueryable<Row> Query(Guid companyId) =>
-        from s in _db.Stays.AsNoTracking()
-        join f in _db.Folios.AsNoTracking() on s.FolioId equals f.Id
-        join r in _db.Rooms.AsNoTracking() on s.RoomId equals r.Id
-        where s.CompanyId == companyId
-        select new Row(s, f, r.Number);
-
-    private static RoomChargeTarget Map(Row x) => new(x.Folio.Id, x.Folio.Number, x.Stay.BranchId, x.RoomNumber, x.Stay.GuestName, x.Stay.Departure,
-        x.Stay.AllowCharges, x.Stay.Status == StayStatus.InHouse && x.Folio.Status == FolioStatus.Open);
+    // Plain queries per table: EF cannot filter on members of a record built through its constructor.
+    private async Task<IReadOnlyList<RoomChargeTarget>> MapAsync(IReadOnlyList<Stay> stays, CancellationToken ct)
+    {
+        if (stays.Count == 0) return Array.Empty<RoomChargeTarget>();
+        var folioIds = stays.Select(s => s.FolioId).ToList();
+        var roomIds = stays.Select(s => s.RoomId).Distinct().ToList();
+        var folios = await _db.Folios.AsNoTracking().Where(f => folioIds.Contains(f.Id)).ToDictionaryAsync(f => f.Id, ct);
+        var rooms = await _db.Rooms.AsNoTracking().Where(r => roomIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Number, ct);
+        return stays.Where(s => folios.ContainsKey(s.FolioId)).Select(s =>
+        {
+            var f = folios[s.FolioId];
+            return new RoomChargeTarget(f.Id, f.Number, s.BranchId, rooms.GetValueOrDefault(s.RoomId) ?? "?", s.GuestName, s.Departure, s.AllowCharges,
+                s.Status == StayStatus.InHouse && f.Status == FolioStatus.Open);
+        }).ToList();
+    }
 }
