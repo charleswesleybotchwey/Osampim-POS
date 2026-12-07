@@ -32,7 +32,7 @@ jobs:
         run: dotnet build Osampim.sln -c Release --no-restore -warnaserror:false
       - name: Test
         run: dotnet test Osampim.sln -c Release --no-build --logger "trx;LogFileName=results.trx"
-      - name: Create EF migrations (verifies the model) and apply them
+      - name: Check migrations match the model, then apply them
         env:
           ConnectionStrings__Default: Host=localhost;Port=5432;Database=osampim;Username=osampim;Password=osampim
           Jwt__Key: ci-only-key-0123456789abcdef0123456789abcdef
@@ -40,13 +40,26 @@ jobs:
         run: |
           dotnet tool install --global dotnet-ef --version 8.0.11
           export PATH="$PATH:$HOME/.dotnet/tools"
-          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory; do
+          drift=0
+          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory FrontDeskDbContext:src/Modules/Osampim.Modules.FrontDesk; do
             name=${ctx%%:*}; proj=${ctx#*:}
             if ! ls $proj/Migrations/*.cs >/dev/null 2>&1; then
-              dotnet ef migrations add CiInitial --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
+              # A new module: create its first migration here and hand it back in the ef-migrations artifact.
+              echo "::warning::$name has no migrations yet; generated Initial (download the ef-migrations artifact and add it to the repo)."
+              dotnet ef migrations add Initial --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
+              mkdir -p ef-new/$proj/Migrations && cp $proj/Migrations/*.cs ef-new/$proj/Migrations/
+              dotnet ef database update --context $name --project $proj --startup-project src/Osampim.Api --configuration Release
+              continue
             fi
-            dotnet ef database update --context $name --project $proj --startup-project src/Osampim.Api
+            if ! dotnet ef migrations has-pending-model-changes --context $name --project $proj --startup-project src/Osampim.Api --no-build --configuration Release; then
+              echo "::error::$name has model changes with no migration. A draft migration is in the ef-migrations artifact."
+              dotnet ef migrations add PendingChanges --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
+              mkdir -p ef-new/$proj/Migrations && cp $proj/Migrations/*PendingChanges*.cs $proj/Migrations/*ModelSnapshot.cs ef-new/$proj/Migrations/
+              drift=1
+            fi
+            dotnet ef database update --context $name --project $proj --startup-project src/Osampim.Api --no-build --configuration Release
           done
+          exit $drift
       - name: Smoke-run the API (migrate, seed, health, login)
         env:
           ConnectionStrings__Default: Host=localhost;Port=5432;Database=osampim;Username=osampim;Password=osampim
@@ -62,14 +75,14 @@ jobs:
           curl -sf http://localhost:5000/api/catalogue/products -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           curl -sf http://localhost:5000/api/outlets -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           curl -sf http://localhost:5000/api/inventory/locations -H "Authorization: Bearer $TOKEN" | head -c 400; echo
+          python3 scripts/smoke-frontdesk.py "$TOKEN"
           cat api.log | tail -40
-      - name: Upload generated migrations (commit these to the repo)
+      - name: Upload generated migrations (add these to the repo)
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: ef-migrations
-          path: |
-            src/**/Migrations/*.cs
+          path: ef-new/
           if-no-files-found: ignore
       - name: Upload API log
         if: always()
