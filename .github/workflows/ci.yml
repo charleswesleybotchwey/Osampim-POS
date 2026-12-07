@@ -22,8 +22,8 @@ jobs:
           --health-cmd "pg_isready -U osampim -d osampim"
           --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
       - name: Restore
@@ -38,7 +38,7 @@ jobs:
           Jwt__Key: ci-only-key-0123456789abcdef0123456789abcdef
           ASPNETCORE_ENVIRONMENT: Development
         run: |
-          dotnet tool install --global dotnet-ef
+          dotnet tool install --global dotnet-ef --version 8.0.11
           export PATH="$PATH:$HOME/.dotnet/tools"
           for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory; do
             name=${ctx%%:*}; proj=${ctx#*:}
@@ -54,8 +54,8 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Development
           Backups__Enabled: "false"
         run: |
-          dotnet run --project src/Osampim.Api -c Release --no-build > api.log 2>&1 &
-          for i in $(seq 1 40); do curl -sf http://localhost:5000/health && break; sleep 2; done
+          dotnet run --project src/Osampim.Api -c Release > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5000/health && break; sleep 2; done
           curl -sf http://localhost:5000/health || { cat api.log; exit 1; }
           curl -sf -X POST http://localhost:5000/api/auth/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"Admin@12345"}' | tee login.json
           TOKEN=$(python3 -c "import json;print(json.load(open('login.json'))['accessToken'])")
@@ -63,9 +63,17 @@ jobs:
           curl -sf http://localhost:5000/api/outlets -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           curl -sf http://localhost:5000/api/inventory/locations -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           cat api.log | tail -40
+      - name: Upload generated migrations (commit these to the repo)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ef-migrations
+          path: |
+            src/**/Migrations/*.cs
+          if-no-files-found: ignore
       - name: Upload API log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: api-log
           path: api.log
@@ -78,8 +86,8 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm

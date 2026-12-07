@@ -10,6 +10,9 @@
     <PackageReference Include="FluentAssertions" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Osampim.Shared\Osampim.Shared.csproj" />
     <ProjectReference Include="..\..\src\Osampim.Infrastructure\Osampim.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Organisation\Osampim.Modules.Organisation.csproj" />

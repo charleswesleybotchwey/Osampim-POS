@@ -13,7 +13,8 @@ public abstract class Entity
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
-    protected void Raise(IDomainEvent domainEvent) => _domainEvents.Add(domainEvent);
+    /// <summary>Records a domain event; it is written to the outbox in the same SaveChanges.</summary>
+    public void Raise(IDomainEvent domainEvent) => _domainEvents.Add(domainEvent);
     public void ClearDomainEvents() => _domainEvents.Clear();
 }
 

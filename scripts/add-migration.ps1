@@ -8,6 +8,7 @@ param(
     [string]$Module = "All"
 )
 $ErrorActionPreference = "Stop"
+$env:ASPNETCORE_ENVIRONMENT = "Development"   # design-time host needs the dev Jwt key and connection string
 $root = Split-Path $PSScriptRoot -Parent
 $api = Join-Path $root "src/Osampim.Api"
 
@@ -23,7 +24,7 @@ $contexts = [ordered]@{
 
 if (-not (Get-Command dotnet-ef -ErrorAction SilentlyContinue)) {
     Write-Host "Installing dotnet-ef tool..." -ForegroundColor Yellow
-    dotnet tool install --global dotnet-ef
+    dotnet tool install --global dotnet-ef --version 8.0.11
 }
 
 foreach ($ctx in $contexts.Keys) {

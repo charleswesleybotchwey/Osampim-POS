@@ -37,14 +37,16 @@ public sealed class OrganisationDirectories : ITaxDirectory, ISettingsReader, IN
 
     public async Task<string> NextAsync(Guid branchId, string kind, string prefix, CancellationToken ct)
     {
-        // Atomic upsert-and-increment; safe under concurrent terminals.
-        var next = await _db.Database.SqlQueryRaw<long>(
+        // Atomic upsert-and-increment; safe under concurrent terminals. Executed as-is (ToListAsync without
+        // further operators) because PostgreSQL does not allow INSERT … RETURNING inside a subquery.
+        var rows = await _db.Database.SqlQueryRaw<long>(
             """
             INSERT INTO org.number_sequences (branch_id, kind, prefix, next, padding)
             VALUES ({0}, {1}, {2}, 2, 6)
             ON CONFLICT (branch_id, kind) DO UPDATE SET next = org.number_sequences.next + 1
             RETURNING org.number_sequences.next - 1 AS "Value"
-            """, branchId, kind, prefix).FirstAsync(ct);
+            """, branchId, kind, prefix).ToListAsync(ct);
+        var next = rows[0];
         return $"{prefix}-{next.ToString().PadLeft(6, '0')}";
     }
 }

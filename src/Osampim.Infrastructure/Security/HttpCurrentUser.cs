@@ -13,7 +13,7 @@ public sealed class HttpCurrentUser : ICurrentUser
     public HttpCurrentUser(IHttpContextAccessor accessor)
     {
         _principal = accessor.HttpContext?.User;
-        _permissions = _principal?.FindAll(Permissions.ClaimType).Select(c => c.Value).ToHashSet(StringComparer.Ordinal)
+        _permissions = _principal?.FindAll(Osampim.Shared.Security.Permissions.ClaimType).Select(c => c.Value).ToHashSet(StringComparer.Ordinal)
                        ?? new HashSet<string>();
     }
 
