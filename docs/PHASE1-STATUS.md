@@ -62,3 +62,18 @@
 - Refund dialog from any paid bill (items with +/- or amount; method; reference; reason; restock toggle). Quotation toggle in the cart (Save quote → QUOTATION receipt), Quotes tab with convert-to-sale.
 - Printing: `lib/escpos.ts` (ESC/POS encoder, 32/48 columns, bold/size/cut/drawer kick), `lib/printer.ts` (targets `TCP:host[:port]`, `USB:Printer name`, or browser), `receiptBytes` and shift-report bytes. Receipts auto-print (and kick the drawer on cash) when the desktop app has a printer target; otherwise the browser print dialog opens.
 - Tauri: `print_tcp` (any OS, port 9100) and `print_raw` (Windows spooler RAW via winspool: OpenPrinterW/StartDocPrinterW/WritePrinter). Set the target per terminal under Settings → Terminals → Receipt printer.
+
+---
+
+# Sprint 1.3 — Inventory (added 7 Dec 2026)
+
+## Backend
+- New `Sales.Contracts` project holds the sales domain events so other modules can subscribe without referencing Sales; `IBranchDirectory.ListOutletsAsync` added to Organisation contracts.
+- `Inventory` module (schema `inventory`): locations (per outlet + default store + housekeeping, seeded per branch), items (base unit, alternative units with factors, reorder levels per location, Average/FIFO costing, batch & expiry flags, optional 1:1 product link), `StockLevel` cache (xmin-guarded), `StockLayer` cost/batch layers (FEFO picking when expiry is tracked), append-only `StockMovement` ledger with running balance.
+- `CostingEngine` (pure, 5 tests): weighted average, FIFO slices, average-costed layer consumption for batches, layerless shortfall slice. `StockLedger` is the only writer.
+- Documents: GRN receipts (cost per chosen unit, lot/expiry enforcement), adjustments (± correction, opening balances, wastage/damage/expiry/breakage). Transfers: request → approve → issue (stock out at cost) → receive (in at issued cost; shortfall written off). Counts: snapshot → count sheet → submit → approve & post variance; send back; cancel.
+- Recipes per product and per modifier with yield %. `SaleStockHandler` consumes `OrderClosed` (recipes first, else 1:1 linked item; modifier recipes on top; sale never blocked, negatives surface in alerts) and `OrderRefunded` with restock (returns at current average). Both idempotent by reference.
+- Setting `inventory.allow_negative_stock` (default false) applies to manual issues/transfers.
+
+## Frontend
+- **Inventory** area: Stock (alerts cards, location/search/reorder filters, value, movement history per row), Receive, Adjust / waste, Transfers (workflow actions by permission, partial qty), Stock counts (blind count sheet, variance view for approvers), History (GRN/ADJ documents), Items (units, reorder grid per location, create from stock-tracked products), Recipes (product/modifier list, ingredient cost per unit), Locations. Quantities display in the largest unit (“4 crate 10 bottle”). Dashboard gets a stock-alerts tile.

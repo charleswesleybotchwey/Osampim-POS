@@ -49,6 +49,14 @@ public sealed class TerminalDirectory : ITerminalDirectory, IBranchDirectory
         await _db.Branches.AsNoTracking().Where(b => b.Id == branchId)
             .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.Currency, b.TimeZone)).FirstOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<OutletInfo>> ListOutletsAsync(Guid? branchId, CancellationToken ct)
+    {
+        var q = _db.Outlets.AsNoTracking().AsQueryable();
+        if (branchId is not null) q = q.Where(o => o.BranchId == branchId);
+        var rows = await q.OrderBy(o => o.SortOrder).ThenBy(o => o.Name).ToListAsync(ct);
+        return rows.Select(o => new OutletInfo(o.Id, o.BranchId, o.Code, o.Name, o.Type.ToString(), o.IsActive)).ToList();
+    }
+
     public async Task<IReadOnlyList<BranchInfo>> ListAsync(CancellationToken ct) =>
         await _db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Code)
             .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.Currency, b.TimeZone)).ToListAsync(ct);

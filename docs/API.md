@@ -67,6 +67,25 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 
 Cash payments are refused without an open session when `pos.require_cash_session` is true (default).
 
+### Sprint 1.3 — Inventory (`/api/inventory`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET/POST/PUT | /locations | inventory.view / inventory.manage | one location per outlet; one default store per branch |
+| GET/POST/PUT | /items, /items/groups | inventory.view / inventory.manage | base unit + alternative units (factor), reorder levels per location, costing Average/FIFO, batch/expiry flags, optional 1:1 product link |
+| GET | /stock?locationId=&search=&group=&lowOnly=&includeZero= | inventory.view | status ok/low/out/negative/over, nearest expiry |
+| GET | /alerts?expiryDays=30 | inventory.view | below reorder, expiring batches, negative count |
+| GET | /valuation?locationId= | inventory.valuation | Average items at qty × avg; FIFO items from remaining layers |
+| GET | /movements?itemId=&locationId=&kind=&from=&to= | inventory.view | append-only ledger with running balance |
+| POST | /receipts | inventory.receive | `{id, locationId, supplier, reference, lines[{itemId, qty, unit, unitCost (per unit chosen), lot, expiry}]}` → GRN-number |
+| POST | /adjustments | inventory.adjust | kinds Adjustment (±), Opening, Wastage, Damage, Expiry, Breakage; reason required → ADJ-number |
+| GET | /documents, /documents/{id} | inventory.view | |
+| GET/POST | /transfers, /{id}/approve, /reject, /issue, /receive | transfer.request / transfer.approve / transfer | partial issue and receive; shortfall written off as wastage at destination |
+| GET/POST/PUT | /counts, /{id}, /{id}/submit, /reopen, /post, /cancel | inventory.count / count.approve | snapshot at start; variance = counted − snapshot, posted as CountVariance |
+| GET/PUT | /recipes?productId=|modifierId=, /recipes/products | inventory.view / inventory.manage | per-unit consumption with yield % |
+
+All posting endpoints take a client `id` and are idempotent. Concurrent changes to the same stock level return 409 (retry).
+
 ## Planned endpoint groups (added per sprint; each ships with Swagger schemas and tests)
 
 | Sprint | Group | Key endpoints |
@@ -75,7 +94,6 @@ Cash payments are refused without an open session when `pos.require_cash_session
 | 2.3 | /orders (cont.) | split/merge bills, send tickets, table binding |
 | 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
 | 4.3 | /payments/{id}/verify | provider-side verification via gateway |
-| 1.3 | /inventory | items, units, locations, movements (receipt/issue/adjust/wastage), transfers workflow, batches, counts workflow, `GET /inventory/stock?locationId=`, valuation |
 | 1.4 | /sync | `POST /sync/outbox` (batch replay, per-item results incl. conflicts), `GET /sync/status`, device heartbeat |
 | 1.5 | /reports | sales, products, cashiers, stock; `?format=json|pdf|xlsx`; `/reports/schedules` |
 | 2.1 | /frontdesk | room-types, rooms, rate-plans, availability, reservations (create/confirm/cancel/no-show), calendar |

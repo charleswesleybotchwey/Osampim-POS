@@ -19,6 +19,12 @@ import { ProductsPage } from '@/features/catalogue/ProductsPage'
 import { CategoriesPage } from '@/features/catalogue/CategoriesPage'
 import { ModifierGroupsPage } from '@/features/catalogue/ModifierGroupsPage'
 import { PosPage } from '@/features/pos/PosPage'
+import { InventoryLayout } from '@/features/inventory/InventoryLayout'
+import { StockPage } from '@/features/inventory/StockPage'
+import { ReceivePage, AdjustPage, DocumentsPage } from '@/features/inventory/PostingPages'
+import { TransfersPage } from '@/features/inventory/TransfersPage'
+import { CountsPage } from '@/features/inventory/CountsPage'
+import { ItemsPage, RecipesPage, LocationsPage } from '@/features/inventory/SetupPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -33,6 +39,27 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <DashboardPage /> },
+          {
+            element: <RequirePermission permission="inventory.view" />,
+            children: [
+              {
+                path: '/inventory',
+                element: <InventoryLayout />,
+                children: [
+                  { index: true, element: <Navigate to="stock" replace /> },
+                  { path: 'stock', element: <StockPage /> },
+                  { path: 'receive', element: <ReceivePage /> },
+                  { path: 'adjust', element: <AdjustPage /> },
+                  { path: 'transfers', element: <TransfersPage /> },
+                  { path: 'counts', element: <CountsPage /> },
+                  { path: 'documents', element: <DocumentsPage /> },
+                  { path: 'items', element: <ItemsPage /> },
+                  { path: 'recipes', element: <RecipesPage /> },
+                  { path: 'locations', element: <LocationsPage /> },
+                ],
+              },
+            ],
+          },
           {
             element: <RequirePermission permission="catalogue.view" />,
             children: [

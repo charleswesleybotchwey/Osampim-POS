@@ -40,7 +40,7 @@ jobs:
         run: |
           dotnet tool install --global dotnet-ef
           export PATH="$PATH:$HOME/.dotnet/tools"
-          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales; do
+          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory; do
             name=${ctx%%:*}; proj=${ctx#*:}
             if ! ls $proj/Migrations/*.cs >/dev/null 2>&1; then
               dotnet ef migrations add CiInitial --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
@@ -61,6 +61,7 @@ jobs:
           TOKEN=$(python3 -c "import json;print(json.load(open('login.json'))['accessToken'])")
           curl -sf http://localhost:5000/api/catalogue/products -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           curl -sf http://localhost:5000/api/outlets -H "Authorization: Bearer $TOKEN" | head -c 400; echo
+          curl -sf http://localhost:5000/api/inventory/locations -H "Authorization: Bearer $TOKEN" | head -c 400; echo
           cat api.log | tail -40
       - name: Upload API log
         if: always()

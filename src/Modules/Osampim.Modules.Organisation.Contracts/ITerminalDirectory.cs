@@ -12,8 +12,11 @@ public interface ITerminalDirectory
 
 public sealed record BranchInfo(Guid BranchId, Guid CompanyId, string Code, string Name, string Currency, string TimeZone);
 
+public sealed record OutletInfo(Guid OutletId, Guid BranchId, string Code, string Name, string Type, bool IsActive);
+
 public interface IBranchDirectory
 {
+    Task<IReadOnlyList<OutletInfo>> ListOutletsAsync(Guid? branchId, CancellationToken ct);
     Task<BranchInfo?> GetDefaultAsync(CancellationToken ct);
     Task<BranchInfo?> FindAsync(Guid branchId, CancellationToken ct);
     Task<IReadOnlyList<BranchInfo>> ListAsync(CancellationToken ct);

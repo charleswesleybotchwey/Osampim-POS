@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Store, MonitorSmartphone, Users, DatabaseBackup, Server } from 'lucide-react'
+import { Store, MonitorSmartphone, Users, DatabaseBackup, Server, Boxes } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +25,7 @@ export function DashboardPage() {
   const terminals = useQuery({ queryKey: ['terminals'], enabled: canOrg, queryFn: () => get<Terminal[]>('/api/terminals') })
   const users = useQuery({ queryKey: ['users', '', false], enabled: has('identity.users.view'), queryFn: () => get<Paged<User>>('/api/users', { pageSize: 1 }) })
   const backups = useQuery({ queryKey: ['backups'], enabled: has('system.backups.manage'), queryFn: () => get<BackupStatus>('/api/system/backups') })
+  const stockAlerts = useQuery({ queryKey: ['inv-alerts'], enabled: has('inventory.view'), queryFn: () => get<{ lowStock: unknown[]; expiring: unknown[]; negativeCount: number }>('/api/inventory/alerts') })
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -32,6 +33,7 @@ export function DashboardPage() {
   const onlineTerminals = terminals.data?.filter((t) => t.lastSeenAt && new Date(t.lastSeenAt).getTime() > tenMinAgo).length
 
   const tiles = [
+    has('inventory.view') && { label: 'Stock alerts', value: stockAlerts.data ? String(stockAlerts.data.lowStock.length + stockAlerts.data.expiring.length + stockAlerts.data.negativeCount) : '…', icon: Boxes, to: '/inventory/stock', warn: !!stockAlerts.data && stockAlerts.data.lowStock.length + stockAlerts.data.negativeCount > 0 },
     canOrg && { label: 'Active outlets', value: outlets.data ? String(outlets.data.filter((o) => o.isActive).length) : '…', icon: Store, to: '/settings/outlets' },
     canOrg && { label: 'Terminals online', value: terminals.data ? `${onlineTerminals} / ${terminals.data.length}` : '…', icon: MonitorSmartphone, to: '/settings/terminals' },
     has('identity.users.view') && { label: 'Active users', value: users.data ? String(users.data.totalCount) : '…', icon: Users, to: '/settings/users' },
@@ -52,7 +54,7 @@ export function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-semibold">{t.value}</div>
-                  {t.warn && <Badge variant="warning" className="mt-2">Backup overdue</Badge>}
+                  {t.warn && <Badge variant="warning" className="mt-2">{t.label === 'Stock alerts' ? 'Needs attention' : 'Backup overdue'}</Badge>}
                 </CardContent>
               </Card>
             </Link>
