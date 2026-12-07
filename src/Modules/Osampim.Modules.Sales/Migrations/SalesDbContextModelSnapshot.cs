@@ -743,6 +743,10 @@ namespace Osampim.Modules.Sales.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
 
+                    b.Property<Guid?>("FolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folio_id");
+
                     b.Property<string>("Method")
                         .IsRequired()
                         .HasMaxLength(16)

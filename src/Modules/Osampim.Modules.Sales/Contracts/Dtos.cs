@@ -9,7 +9,7 @@ public sealed record OrderLineDto(Guid Id, Guid ProductId, string Sku, string Na
     int SortOrder, bool IsVoided, string? VoidReason, IReadOnlyList<OrderLineModifierDto> Modifiers);
 public sealed record TaxLineDto(string Code, string Name, decimal Rate, decimal Amount);
 public sealed record PaymentDto(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, decimal? Change, PaymentStatus Status, string? Reference,
-    string? Provider, string? Note, Guid? ReceivedBy, DateTimeOffset ReceivedAt, Guid? ReversalOfId, Guid? RefundId, Guid? CashSessionId);
+    string? Provider, string? Note, Guid? ReceivedBy, DateTimeOffset ReceivedAt, Guid? ReversalOfId, Guid? RefundId, Guid? CashSessionId, Guid? FolioId = null);
 public sealed record OrderDto(Guid Id, string Number, string? LocalNumber, Guid BranchId, Guid OutletId, Guid? TerminalId, OrderType Type, OrderStatus Status,
     PriceLevel PriceLevel, string? CustomerName, Guid? CustomerId, Guid? TableId, string? TableName, int Covers, Guid? WaiterId, Guid? CashierId, string? Notes,
     DiscountType DiscountType, decimal DiscountValue, string? DiscountReason, decimal Subtotal, decimal DiscountAmount, decimal ServiceChargeRate,
@@ -26,7 +26,7 @@ public sealed record UpsertOrderRequest(Guid? OutletId, string? LocalNumber, Ord
     Guid? TableId, string? TableName, int Covers, string? Notes, DiscountType DiscountType, decimal DiscountValue, string? DiscountReason,
     List<UpsertLineRequest> Lines, DateTimeOffset? OpenedAt = null, int? Version = null, bool IsQuotation = false, DateOnly? QuoteValidUntil = null);
 
-public sealed record PaymentRequest(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, string? Reference, string? Provider, string? Note);
+public sealed record PaymentRequest(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, string? Reference, string? Provider, string? Note, Guid? FolioId = null);
 public sealed record PayOrderRequest(List<PaymentRequest> Payments);
 public sealed record VoidOrderRequest(string Reason);
 
@@ -56,3 +56,6 @@ public sealed record MethodTotalDto(PaymentMethod Method, int Count, decimal Amo
 /// <summary>Cashier shift reconciliation (also printed as the Z-report).</summary>
 public sealed record CashSessionReportDto(CashSessionDto Session, IReadOnlyList<MethodTotalDto> ByMethod, int OrdersClosed, decimal GrossSales, decimal Discounts,
     decimal ServiceCharges, decimal TaxTotal, int Refunds, decimal RefundTotal, int Reversals, decimal ReversalTotal, int Voids, decimal VoidTotal, decimal ExpectedCash, decimal? CountedCash, decimal Variance);
+
+/// <summary>An in-house room the POS may charge a bill to.</summary>
+public sealed record ChargeableRoomDto(Guid FolioId, string FolioNumber, string RoomNumber, string GuestName, DateOnly Departure);

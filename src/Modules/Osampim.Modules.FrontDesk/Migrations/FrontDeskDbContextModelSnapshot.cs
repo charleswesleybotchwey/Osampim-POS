@@ -138,6 +138,35 @@ namespace Osampim.Modules.FrontDesk.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.BusinessDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_business_days");
+
+                    b.HasIndex("BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_business_days_branch_id");
+
+                    b.ToTable("business_days", "frontdesk");
+                });
+
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -251,6 +280,341 @@ namespace Osampim.Modules.FrontDesk.Migrations
                     b.ToTable("corporate_accounts", "frontdesk");
                 });
 
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount_paid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("CorporateAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("corporate_account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateOnly>("IssueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("issue_date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_corporate_invoices");
+
+                    b.HasIndex("BranchId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_corporate_invoices_branch_id_number");
+
+                    b.HasIndex("CorporateAccountId")
+                        .HasDatabaseName("ix_corporate_invoices_corporate_account_id");
+
+                    b.ToTable("corporate_invoices", "frontdesk");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateInvoiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("FolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folio_id");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_corporate_invoice_lines");
+
+                    b.HasIndex("InvoiceId")
+                        .HasDatabaseName("ix_corporate_invoice_lines_invoice_id");
+
+                    b.ToTable("corporate_invoice_lines", "frontdesk");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Folio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Balance")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("balance");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid?>("CorporateAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("corporate_account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<Guid?>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("StayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stay_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_folios");
+
+                    b.HasIndex("BranchId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_folios_branch_id_number");
+
+                    b.HasIndex("ReservationId")
+                        .HasDatabaseName("ix_folios_reservation_id");
+
+                    b.ToTable("folios", "frontdesk");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.FolioPosting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date")
+                        .HasColumnName("business_date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("FolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folio_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversal_of_id");
+
+                    b.Property<DateOnly?>("SourceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("source_date");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("SourceType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source_type");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<Guid?>("TransferFolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_folio_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_folio_postings");
+
+                    b.HasIndex("FolioId")
+                        .HasDatabaseName("ix_folio_postings_folio_id");
+
+                    b.HasIndex("SourceType", "SourceId")
+                        .HasDatabaseName("ix_folio_postings_source_type_source_id");
+
+                    b.HasIndex("BusinessDate")
+                        .HasDatabaseName("ix_folio_postings_business_date");
+
+                    b.ToTable("folio_postings", "frontdesk");
+                });
+
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Guest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -355,6 +719,132 @@ namespace Osampim.Modules.FrontDesk.Migrations
                         .HasDatabaseName("ix_guests_company_id_phone");
 
                     b.ToTable("guests", "frontdesk");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.InvoicePayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid?>("ReceivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("received_by");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reference");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invoice_payments");
+
+                    b.HasIndex("InvoiceId")
+                        .HasDatabaseName("ix_invoice_payments_invoice_id");
+
+                    b.ToTable("invoice_payments", "frontdesk");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.NightAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Arrivals")
+                        .HasColumnType("integer")
+                        .HasColumnName("arrivals");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date")
+                        .HasColumnName("business_date");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("Departures")
+                        .HasColumnType("integer")
+                        .HasColumnName("departures");
+
+                    b.Property<int>("NoShows")
+                        .HasColumnType("integer")
+                        .HasColumnName("no_shows");
+
+                    b.Property<decimal>("OtherRevenue")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("other_revenue");
+
+                    b.Property<decimal>("Payments")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("payments");
+
+                    b.Property<string>("Report")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("report");
+
+                    b.Property<decimal>("RoomRevenue")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("room_revenue");
+
+                    b.Property<int>("RoomsAvailable")
+                        .HasColumnType("integer")
+                        .HasColumnName("rooms_available");
+
+                    b.Property<int>("RoomsSold")
+                        .HasColumnType("integer")
+                        .HasColumnName("rooms_sold");
+
+                    b.Property<DateTimeOffset>("RunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("run_at");
+
+                    b.Property<Guid?>("RunBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_by");
+
+                    b.Property<string>("RunByName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("run_by_name");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("tax_total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_night_audits");
+
+                    b.HasIndex("BranchId", "BusinessDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_night_audits_branch_id_business_date");
+
+                    b.ToTable("night_audits", "frontdesk");
                 });
 
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RatePlan", b =>
@@ -633,6 +1123,10 @@ namespace Osampim.Modules.FrontDesk.Migrations
                     b.Property<DateOnly>("Departure")
                         .HasColumnType("date")
                         .HasColumnName("departure");
+
+                    b.Property<decimal>("DepositApplied")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("deposit_applied");
 
                     b.Property<decimal>("DepositBalance")
                         .HasColumnType("numeric(18,4)")
@@ -1090,6 +1584,48 @@ namespace Osampim.Modules.FrontDesk.Migrations
                     b.ToTable("room_blocks", "frontdesk");
                 });
 
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RoomMove", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FromRoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_room_id");
+
+                    b.Property<DateTimeOffset>("MovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("moved_at");
+
+                    b.Property<Guid?>("MovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("moved_by");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("StayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stay_id");
+
+                    b.Property<Guid>("ToRoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_room_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_room_moves");
+
+                    b.HasIndex("StayId")
+                        .HasDatabaseName("ix_room_moves_stay_id");
+
+                    b.ToTable("room_moves", "frontdesk");
+                });
+
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RoomType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1196,6 +1732,141 @@ namespace Osampim.Modules.FrontDesk.Migrations
                     b.ToTable("room_types", "frontdesk");
                 });
 
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Stay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Adults")
+                        .HasColumnType("integer")
+                        .HasColumnName("adults");
+
+                    b.Property<bool>("AllowCharges")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_charges");
+
+                    b.Property<DateOnly>("Arrival")
+                        .HasColumnType("date")
+                        .HasColumnName("arrival");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTimeOffset>("CheckedInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_in_at");
+
+                    b.Property<Guid?>("CheckedInBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checked_in_by");
+
+                    b.Property<DateTimeOffset?>("CheckedOutAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_out_at");
+
+                    b.Property<Guid?>("CheckedOutBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checked_out_by");
+
+                    b.Property<int>("Children")
+                        .HasColumnType("integer")
+                        .HasColumnName("children");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateOnly>("Departure")
+                        .HasColumnType("date")
+                        .HasColumnName("departure");
+
+                    b.Property<Guid>("FolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folio_id");
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<string>("GuestName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("guest_name");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<Guid>("ReservationRoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_room_id");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stays");
+
+                    b.HasIndex("BranchId", "Status")
+                        .HasDatabaseName("ix_stays_branch_id_status");
+
+                    b.HasIndex("ReservationRoomId")
+                        .HasDatabaseName("ix_stays_reservation_room_id");
+
+                    b.HasIndex("RoomId")
+                        .HasDatabaseName("ix_stays_room_id");
+
+                    b.HasIndex("FolioId")
+                        .HasDatabaseName("ix_stays_folio_id");
+
+                    b.ToTable("stays", "frontdesk");
+                });
+
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Room", b =>
                 {
                     b.HasOne("Osampim.Modules.FrontDesk.Domain.RoomType", "RoomType")
@@ -1280,6 +1951,42 @@ namespace Osampim.Modules.FrontDesk.Migrations
                     b.Navigation("Reservation");
                 });
 
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.FolioPosting", b =>
+                {
+                    b.HasOne("Osampim.Modules.FrontDesk.Domain.Folio", "Folio")
+                        .WithMany("Postings")
+                        .HasForeignKey("FolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_folio_postings_folios_folio_id");
+
+                    b.Navigation("Folio");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateInvoiceLine", b =>
+                {
+                    b.HasOne("Osampim.Modules.FrontDesk.Domain.CorporateInvoice", "Invoice")
+                        .WithMany("Lines")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_corporate_invoice_lines_corporate_invoices_invoice_id");
+
+                    b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.InvoicePayment", b =>
+                {
+                    b.HasOne("Osampim.Modules.FrontDesk.Domain.CorporateInvoice", "Invoice")
+                        .WithMany("Payments")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoice_payments_corporate_invoices_invoice_id");
+
+                    b.Navigation("Invoice");
+                });
+
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.RatePlan", b =>
                 {
                     b.Navigation("Prices");
@@ -1297,6 +2004,18 @@ namespace Osampim.Modules.FrontDesk.Migrations
             modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.ReservationRoom", b =>
                 {
                     b.Navigation("Nights");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.Folio", b =>
+                {
+                    b.Navigation("Postings");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.CorporateInvoice", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("Payments");
                 });
 #pragma warning restore 612, 618
         }

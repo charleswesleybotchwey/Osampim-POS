@@ -6,7 +6,10 @@ public sealed record OrderClosedLine(Guid ProductId, string Sku, decimal Qty, de
 
 /// <summary>Raised when a bill is fully paid. Inventory (recipe deduction), Accounting (sales journal), FrontDesk (room charge) and Vendors (commission) subscribe.</summary>
 public sealed record OrderClosed(Guid OrderId, Guid CompanyId, Guid BranchId, Guid OutletId, string Number, decimal Total, decimal TaxTotal,
-    DateTimeOffset ClosedAt, IReadOnlyList<OrderClosedLine> Lines) : DomainEvent;
+    DateTimeOffset ClosedAt, IReadOnlyList<OrderClosedLine> Lines, IReadOnlyList<RoomChargeLine>? RoomCharges = null) : DomainEvent;
+
+/// <summary>A payment on the bill charged to a guest folio (FrontDesk posts it). Summary lists the items for the guest's bill.</summary>
+public sealed record RoomChargeLine(Guid PaymentId, Guid FolioId, decimal Amount, decimal TaxAmount, string OutletName, string Summary);
 
 public sealed record OrderRefundedLine(Guid ProductId, string Sku, decimal Qty, decimal Amount);
 public sealed record OrderRefunded(Guid OrderId, Guid RefundId, Guid CompanyId, Guid BranchId, Guid OutletId, string OrderNumber, string RefundNumber, decimal Amount, bool RestockItems, IReadOnlyList<OrderRefundedLine> Lines) : DomainEvent;

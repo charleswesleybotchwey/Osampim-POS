@@ -170,6 +170,8 @@ public sealed class Reservation : AuditableEntity, IBranchScoped
     public decimal TotalAmount { get; set; }
     public decimal DepositRequired { get; set; }
     public decimal DepositBalance { get; set; }
+    /// <summary>Part of the deposit moved to the guest folio at check-in (no longer refundable from the booking).</summary>
+    public decimal DepositApplied { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }
     public Guid? CancelledBy { get; set; }
@@ -222,6 +224,168 @@ public sealed class ReservationDeposit
     public string? Reference { get; set; }
     public string? Note { get; set; }
     public Guid? RefundOfId { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+    public Guid? ReceivedBy { get; set; }
+}
+
+// ======================= Sprint 2.2: front office =======================
+
+public enum StayStatus { InHouse = 1, CheckedOut = 2 }
+public enum FolioStatus { Open = 1, Closed = 2 }
+public enum PostingKind { Room = 1, Tax = 2, Extra = 3, Pos = 4, Deposit = 5, Payment = 6, Refund = 7, Adjustment = 8, Transfer = 9, Fee = 10, CityLedger = 11 }
+public enum InvoiceStatus { Open = 1, PartPaid = 2, Paid = 3, Void = 4 }
+
+/// <summary>A room actually occupied: created at check-in from a booked room, closed at check-out.</summary>
+public sealed class Stay : AuditableEntity, IBranchScoped
+{
+    public Stay() { }
+    public Stay(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid ReservationId { get; set; }
+    public Guid ReservationRoomId { get; set; }
+    public Guid RoomId { get; set; }
+    public Guid GuestId { get; set; }
+    public string GuestName { get; set; } = string.Empty;
+    public DateOnly Arrival { get; set; }
+    /// <summary>Planned departure; moves with extensions and early departures.</summary>
+    public DateOnly Departure { get; set; }
+    public DateTimeOffset CheckedInAt { get; set; }
+    public Guid? CheckedInBy { get; set; }
+    public DateTimeOffset? CheckedOutAt { get; set; }
+    public Guid? CheckedOutBy { get; set; }
+    public StayStatus Status { get; set; } = StayStatus.InHouse;
+    public int Adults { get; set; }
+    public int Children { get; set; }
+    /// <summary>Whether outlets may charge bills to this room.</summary>
+    public bool AllowCharges { get; set; } = true;
+    public Guid FolioId { get; set; }
+}
+
+/// <summary>A guest or company bill. Postings are append-only; a correction is a new posting that points at the one it reverses.</summary>
+public sealed class Folio : AuditableEntity, IBranchScoped
+{
+    public Folio() { }
+    public Folio(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Number { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public Guid? ReservationId { get; set; }
+    public Guid? StayId { get; set; }
+    public Guid? GuestId { get; set; }
+    public Guid? CorporateAccountId { get; set; }
+    public FolioStatus Status { get; set; } = FolioStatus.Open;
+    public DateTimeOffset? ClosedAt { get; set; }
+    /// <summary>Σ postings (charges positive, payments and credits negative), kept with every posting.</summary>
+    public decimal Balance { get; set; }
+    public List<FolioPosting> Postings { get; set; } = new();
+}
+
+public sealed class FolioPosting
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid FolioId { get; set; }
+    public Folio Folio { get; set; } = null!;
+    public DateOnly BusinessDate { get; set; }
+    public PostingKind Kind { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public decimal Quantity { get; set; } = 1m;
+    public decimal Amount { get; set; }
+    /// <summary>Tax contained in (inclusive) or added by this line; reporting only.</summary>
+    public decimal TaxAmount { get; set; }
+    public DepositMethod? Method { get; set; }
+    public string? Reference { get; set; }
+    /// <summary>room (ReservationRoom + SourceDate), pos (sales payment), deposit (reservation), invoice…</summary>
+    public string? SourceType { get; set; }
+    public Guid? SourceId { get; set; }
+    public DateOnly? SourceDate { get; set; }
+    public Guid? ReversalOfId { get; set; }
+    public Guid? TransferFolioId { get; set; }
+    public DateTimeOffset PostedAt { get; set; }
+    public Guid? PostedBy { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class RoomMove
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid StayId { get; set; }
+    public Guid FromRoomId { get; set; }
+    public Guid ToRoomId { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public DateTimeOffset MovedAt { get; set; }
+    public Guid? MovedBy { get; set; }
+}
+
+/// <summary>The open business date of a branch. The night audit posts room charges for it and moves it on.</summary>
+public sealed class BusinessDay
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid BranchId { get; set; }
+    public DateOnly Date { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class NightAudit
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public DateOnly BusinessDate { get; set; }
+    public DateTimeOffset RunAt { get; set; }
+    public Guid? RunBy { get; set; }
+    public string? RunByName { get; set; }
+    public int RoomsAvailable { get; set; }
+    public int RoomsSold { get; set; }
+    public decimal RoomRevenue { get; set; }
+    public decimal TaxTotal { get; set; }
+    public decimal OtherRevenue { get; set; }
+    public decimal Payments { get; set; }
+    public int Arrivals { get; set; }
+    public int Departures { get; set; }
+    public int NoShows { get; set; }
+    /// <summary>The full audit pack (JSON of NightAuditReportDto).</summary>
+    public string Report { get; set; } = "{}";
+}
+
+/// <summary>A city-ledger invoice to a corporate account, raised when a folio is billed to the company at check-out.</summary>
+public sealed class CorporateInvoice : AuditableEntity, IBranchScoped
+{
+    public CorporateInvoice() { }
+    public CorporateInvoice(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Number { get; set; } = string.Empty;
+    public Guid CorporateAccountId { get; set; }
+    public DateOnly IssueDate { get; set; }
+    public DateOnly DueDate { get; set; }
+    public decimal Total { get; set; }
+    public decimal AmountPaid { get; set; }
+    public InvoiceStatus Status { get; set; } = InvoiceStatus.Open;
+    public string? Notes { get; set; }
+    public List<CorporateInvoiceLine> Lines { get; set; } = new();
+    public List<InvoicePayment> Payments { get; set; } = new();
+}
+
+public sealed class CorporateInvoiceLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid InvoiceId { get; set; }
+    public CorporateInvoice Invoice { get; set; } = null!;
+    public Guid? FolioId { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+}
+
+public sealed class InvoicePayment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid InvoiceId { get; set; }
+    public CorporateInvoice Invoice { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public DepositMethod Method { get; set; }
+    public string? Reference { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
     public Guid? ReceivedBy { get; set; }
 }

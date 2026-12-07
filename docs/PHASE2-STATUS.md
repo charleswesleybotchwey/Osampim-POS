@@ -15,5 +15,29 @@
 - **Front desk** area: room calendar (tape chart: rooms by type, free rooms per night, bookings from arrival afternoon to departure morning, lanes for unassigned bookings, out-of-order hatching, housekeeping dot, deposit-due marker, click a night to book), reservations list (upcoming, arrivals, departures, in house, all; search), booking editor (returning-guest search or new guest, rooms with type/plan/guests/room, live server quote with per-night prices editable by rate managers, taxes, deposit, shortage warnings), booking detail (assign rooms, confirm, deposit, refund, cancel with fee preview, no-show, printable A4 confirmation), setup pages for rooms (range creation, blocks, housekeeping), room types, rate plans (price grid, seasons, policies), corporate accounts and guests.
 
 ### Not yet (by plan)
-- Check-in/out, walk-ins, room moves, folios, POS room charges, night audit, corporate invoices and front-office cash: Sprint 2.2.
 - Guest ID numbers are access-controlled and masked, not encrypted at rest; encryption with managed keys is scheduled with the security hardening in Phase 5.
+
+## Sprint 2.2 — Front desk & billing (added 7 Dec 2026)
+
+### Backend
+- Stays and folios: check-in of some or all rooms of a booking (ID recorded, clean free room, upgrade at the desk if the type has space), one folio per room, deposit carried to the folio, late check-in after an audit charges the missed night. Walk-ins are bookings of kind Walk-in checked in straight away.
+- Folio postings (append-only): extras and fees (tax inclusive or added), payments (cash, MoMo, card, transfer; reference required except cash), refunds of credit balances, allowances, reversals pointing at the original, transfers between folios. Every posting carries the business date and who posted it.
+- Room moves (old room becomes dirty), extensions (priced and availability-checked) and early departures; check-out charges nights to today, drops unused nights, needs a zero balance or bills the company.
+- Business date per branch and night audit: auto no-show (setting `frontdesk.auto_no_show`), overstays rolled on at the last rate, room + tax posted per in-house room, audit pack with occupancy, ADR, RevPAR, revenue by type, receipts by method; stored as JSON, one per date (unique), run under the branch lock.
+- City ledger: company invoices (INV-) from check-out with credit-limit check, payments, void (back to folios), balances and overdue per company.
+- POS room charge: new `FrontDesk.Contracts` (`IRoomChargeDirectory`), `RoomCharge` payments carry the folio id (new column `sales.payments.folio_id`), validated at payment (in house, open folio, charges allowed, permission `sales.room_charge`), posted to the folio from `OrderClosed` by an idempotent handler; refunds of room-charged bills are refused at the POS.
+- Front-office cash report by user, method and kind (folio, deposits, invoices).
+- EF queries now split collections by default (removes the multiple-collection warning).
+- Migrations: FrontDesk `20261207180000_FrontOffice` (stays, folios, folio_postings, room_moves, business_days, night_audits, corporate_invoices + lines + payments; reservations.deposit_applied), Sales `20261207180000_RoomCharge`.
+- Tests: `AuditMath` (statistics, due nights, overstay, overdue) — 34 passing. CI smoke runs walk-in → check-in → charge/reverse → POS room charge → night audit (and refusal of a second run) → payment → check-out, then a company stay billed to an invoice and paid, and the cashier report.
+
+### Frontend
+- Front office board (default front-desk page): in-house guests with balances, due-outs, arrivals today, walk-in button, audit-due warning.
+- Check-in dialog from the booking (room picker per room, ID capture, room-charge switch); booking detail lists its stays and folios.
+- Folio dialog: postings, charge, payment, refund, allowance, transfer, reverse a line, move room, change dates, check out (with bill-to-company), printable A4 guest bill.
+- Night audit page (preview with blockers and warnings, run, history, audit pack on screen and printable), company accounts (balances vs credit limit, invoices, payments, void, printable invoice), front-office cash report.
+- POS: "Charge to room" tender with in-house room search (hidden offline); receipts of room-charged bills print a guest signature line.
+
+### Notes
+- Existing databases keep their roles' permissions: add `sales.room_charge` to Cashier, Bartender, Receptionist and Restaurant Manager in Settings → Roles (new installations get it).
+- Not yet: split folios by charge type (one folio per room for now), the accounting journal from the audit (Phase 3), housekeeping tasks on check-out (2.5).

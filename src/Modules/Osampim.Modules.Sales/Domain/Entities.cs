@@ -134,6 +134,8 @@ public sealed class Payment : Entity, IBranchScoped
     public Guid? CashSessionId { get; set; }
     public Guid? TerminalId { get; set; }
     public Guid? ReversalOfId { get; set; }
+    /// <summary>Guest folio a room-charge payment goes to (FrontDesk posts it when the bill closes).</summary>
+    public Guid? FolioId { get; set; }
     public Guid? RefundId { get; set; }
     public string? ReversalReason { get; set; }
 }

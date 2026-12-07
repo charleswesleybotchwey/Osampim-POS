@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Pencil, CheckCircle2, Wallet, Undo2, XCircle, UserX, Printer, BedDouble } from 'lucide-react'
+import { Pencil, CheckCircle2, Wallet, Undo2, XCircle, UserX, Printer, BedDouble, Receipt } from 'lucide-react'
 import { get, post, put } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { formatDateTime, uuid } from '@/lib/utils'
@@ -17,6 +17,9 @@ import { Table, THead, TBody, TR, TH, TD } from '@/components/ui/table'
 import { useRooms } from './hooks'
 import { DEPOSIT_LABEL, KIND_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_VARIANT, fmtDay, todayIso, type DepositMethod, type Reservation } from './types'
 import { printConfirmation } from './print'
+import { CheckInDialog } from './CheckInDialog'
+import { FolioDialog } from './FolioDialog'
+import type { Stay } from './office'
 
 type Action = 'deposit' | 'refund' | 'cancel' | 'noshow' | null
 
@@ -29,6 +32,9 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
   const [money, setMoney] = useState({ amount: '', method: 'Cash' as DepositMethod, reference: '', note: '' })
   const [reason, setReason] = useState('')
   const [waive, setWaive] = useState(false)
+  const [checkIn, setCheckIn] = useState(false)
+  const [folio, setFolio] = useState<Stay | null>(null)
+  const stays = useQuery({ queryKey: ['fd-stays', 'reservation', id], enabled: !!id, queryFn: () => get<Stay[]>('/api/frontdesk/stays', { reservationId: id! }) })
   const preview = useQuery({ queryKey: ['fd-cancel-preview', id], enabled: !!id && action === 'cancel', queryFn: () => get<{ fee: number; withinFreeWindow: boolean; freeUntil: string; depositBalance: number; refundable: number }>(`/api/frontdesk/reservations/${id}/cancellation`) })
   const done = (r: Reservation, msg: string) => {
     qc.setQueryData(['fd-reservation', r.id], r); qc.invalidateQueries({ queryKey: ['fd-calendar'] }); qc.invalidateQueries({ queryKey: ['fd-reservations'] })
@@ -94,6 +100,17 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
                 ))}
               </TBody>
             </Table>
+            {(stays.data?.length ?? 0) > 0 && (
+              <Table>
+                <THead><TR><TH>Room</TH><TH>Guest</TH><TH>In</TH><TH>Out</TH><TH>Folio</TH><TH className="text-right">Balance</TH></TR></THead>
+                <TBody>{stays.data!.map((s) => (
+                  <TR key={s.id} className="cursor-pointer" onClick={() => setFolio(s)}>
+                    <TD>{s.roomNumber}</TD><TD>{s.guestName}</TD><TD>{formatDateTime(s.checkedInAt)}</TD><TD>{s.checkedOutAt ? formatDateTime(s.checkedOutAt) : <Badge variant="success">In house</Badge>}</TD>
+                    <TD><span className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"><Receipt className="h-3.5 w-3.5" />{s.folioNumber}</span></TD><TD className="text-right tabular-nums">{formatMoney(s.balance)}</TD>
+                  </TR>
+                ))}</TBody>
+              </Table>
+            )}
             {r.deposits.length > 0 && (
               <Table>
                 <THead><TR><TH>Deposit</TH><TH>Method</TH><TH>Reference</TH><TH>When</TH><TH className="text-right">Amount</TH></TR></THead>
@@ -132,11 +149,16 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
               {r.depositBalance - retained > 0.004 && has('frontdesk.folio.adjust') && <Button variant="outline" onClick={() => setAction('refund')}><Undo2 /> Refund</Button>}
               {editable && canManage && r.arrival <= todayIso() && <Button variant="outline" onClick={() => setAction('noshow')}><UserX /> No-show</Button>}
               {editable && canManage && <Button variant="destructive" onClick={() => setAction('cancel')}><XCircle /> Cancel</Button>}
-              {editable && <span className="flex items-center gap-1 text-xs text-muted-foreground"><BedDouble className="h-3.5 w-3.5" /> Check-in arrives in Sprint 2.2</span>}
+              {(editable || r.status === 'CheckedIn') && has('frontdesk.checkin') && r.arrival <= todayIso() && r.rooms.some((x) => !x.isCancelled && !stays.data?.some((s) => s.reservationRoomId === x.id)) && (
+                <Button onClick={() => setCheckIn(true)}><BedDouble /> Check in</Button>
+              )}
             </DialogFooter>
           </div>
         )}
       </DialogContent>
+      {checkIn && r && <CheckInDialog reservation={r} checkedIn={stays.data?.map((s) => s.reservationRoomId) ?? []} onClose={() => setCheckIn(false)}
+        onDone={(s) => { setCheckIn(false); qc.invalidateQueries({ queryKey: ['fd-stays'] }); q.refetch(); if (s.length === 1) setFolio(s[0]) }} />}
+      <FolioDialog folioId={folio?.folioId ?? null} stay={folio ? stays.data?.find((x) => x.id === folio.id) ?? folio : null} onClose={() => { setFolio(null); stays.refetch(); q.refetch() }} />
     </Dialog>
   )
 }

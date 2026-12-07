@@ -38,6 +38,7 @@ public static class Permissions
     public const string PosOpenDrawer = "sales.open_drawer";
     public const string PosReprint = "sales.reprint";
     public const string PosCustomerCredit = "sales.customer_credit";
+    public const string PosRoomCharge = "sales.room_charge";
     public const string PosQuotations = "sales.quotations";
     public const string CashSessionOpen = "sales.cash_session.open";
     public const string CashSessionClose = "sales.cash_session.close";

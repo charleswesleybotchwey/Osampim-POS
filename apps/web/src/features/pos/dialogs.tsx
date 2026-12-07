@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2, CloudOff } from 'lucide-react'
+import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2, CloudOff, BedDouble } from 'lucide-react'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
@@ -13,7 +13,7 @@ import { uuid, formatDateTime, cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
 import type { ModifierGroup, Product } from '@/features/catalogue/types'
 import type { CartLine } from './store'
-import { MOMO_PROVIDERS, type DiscountType, type OrderDto, type OrderSummary, type PaymentMethod, type PaymentRequest, type ReceiptDto, type RefundRequest } from './types'
+import { MOMO_PROVIDERS, type DiscountType, type OrderDto, type OrderSummary, type PaymentMethod, type PaymentRequest, type ReceiptDto, type RefundRequest, type ChargeableRoom } from './types'
 import { printHtml, receiptHtml } from './receipt'
 import { isDesktopApp, parseTarget, printBytes, receiptBytes } from '@/lib/printer'
 import { toast } from 'sonner'
@@ -133,6 +133,7 @@ const METHODS: { method: PaymentMethod; label: string; icon: typeof Banknote; pe
   { method: 'MobileMoney', label: 'Mobile Money', icon: Smartphone },
   { method: 'Card', label: 'Card', icon: CreditCard },
   { method: 'BankTransfer', label: 'Transfer', icon: Landmark },
+  { method: 'RoomCharge', label: 'Charge to room', icon: BedDouble, permission: 'sales.room_charge' },
   { method: 'Complimentary', label: 'Complimentary', icon: Gift, permission: 'sales.complimentary' },
 ]
 
@@ -154,10 +155,14 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   const [provider, setProvider] = useState(MOMO_PROVIDERS[0])
   const [note, setNote] = useState('')
   const [queued, setQueued] = useState<PaymentRequest[]>([])
+  const online = useSession((s) => s.online)
+  const [roomSearch, setRoomSearch] = useState('')
+  const [room, setRoom] = useState<ChargeableRoom | null>(null)
+  const rooms = useQuery({ queryKey: ['pos-rooms'], enabled: !!order && method === 'RoomCharge' && online, staleTime: 15_000, queryFn: () => get<ChargeableRoom[]>('/api/pos/rooms') })
   const due = order ? round2(order.total - order.amountPaid) : 0
   const queuedTotal = round2(queued.reduce((s, p) => s + p.amount, 0))
   const remaining = round2(due - queuedTotal)
-  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setMethod('Cash') }, [order?.id])
+  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setMethod('Cash'); setRoom(null); setRoomSearch('') }, [order?.id])
   if (!order) return null
 
   const entered = Number(amount) || 0
@@ -167,11 +172,13 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   const add = () => {
     const amt = method === 'Complimentary' ? remaining : entered > 0 ? entered : remaining
     if (amt <= 0) return
-    const p: PaymentRequest = { id: uuid(), method, amount: method === 'Cash' ? Math.min(amt, remaining) : amt, tendered: method === 'Cash' ? amt : null, reference: reference || null, provider: method === 'MobileMoney' ? provider : null, note: note || null }
-    setQueued([...queued, p]); setAmount(''); setReference(''); setNote('')
+    const p: PaymentRequest = method === 'RoomCharge'
+      ? { id: uuid(), method, amount: Math.min(amt, remaining), reference: `Room ${room!.roomNumber}`, note: room!.guestName, folioId: room!.folioId }
+      : { id: uuid(), method, amount: method === 'Cash' ? Math.min(amt, remaining) : amt, tendered: method === 'Cash' ? amt : null, reference: reference || null, provider: method === 'MobileMoney' ? provider : null, note: note || null }
+    setQueued([...queued, p]); setAmount(''); setReference(''); setNote(''); setRoom(null)
   }
   const change = queued.filter((p) => p.method === 'Cash').reduce((s, p) => s + ((p.tendered ?? p.amount) - p.amount), 0)
-  const canAdd = method === 'Complimentary' ? note.trim().length > 0 : (method === 'Cash' ? true : reference.trim().length > 0) && (entered > 0 || remaining > 0)
+  const canAdd = method === 'RoomCharge' ? !!room && online : method === 'Complimentary' ? note.trim().length > 0 : (method === 'Cash' ? true : reference.trim().length > 0) && (entered > 0 || remaining > 0)
   const settle = () => {
     // The cash payment carries the tendered amount; the server computes change.
     onPay(queued.map((p) => (p.method === 'Cash' && p.tendered ? { ...p, amount: p.tendered } : p)))
@@ -187,7 +194,7 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
               <div className="text-right text-sm text-muted-foreground">Bill {formatMoney(order.total)}{order.amountPaid > 0 && <div>Paid {formatMoney(order.amountPaid)}</div>}</div>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {METHODS.filter((m) => !m.permission || has(m.permission)).map((m) => (
+              {METHODS.filter((m) => (!m.permission || has(m.permission)) && (m.method !== 'RoomCharge' || online)).map((m) => (
                 <Button key={m.method} type="button" variant={method === m.method ? 'accent' : 'outline'} className="h-auto flex-col gap-1 py-2 text-xs" onClick={() => setMethod(m.method)}><m.icon className="!size-5" />{m.label}</Button>
               ))}
             </div>
@@ -204,6 +211,21 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
               </div>
             )}
             {(method === 'Card' || method === 'BankTransfer') && <Input placeholder={method === 'Card' ? 'Approval / RRN' : 'Transfer reference'} value={reference} onChange={(e) => setReference(e.target.value)} />}
+            {method === 'RoomCharge' && (
+              <div className="space-y-2">
+                <Input placeholder="Room number or guest name" value={roomSearch} onChange={(e) => setRoomSearch(e.target.value)} />
+                <div className="grid max-h-48 grid-cols-2 gap-2 overflow-auto sm:grid-cols-3">
+                  {rooms.isLoading && <Loading />}
+                  {rooms.data?.length === 0 && <div className="col-span-full text-sm text-muted-foreground">No in-house room can take charges.</div>}
+                  {rooms.data?.filter((r) => { const q = roomSearch.trim().toLowerCase(); return !q || r.roomNumber.toLowerCase().includes(q) || r.guestName.toLowerCase().includes(q) }).map((r) => (
+                    <Button key={r.folioId} type="button" variant={room?.folioId === r.folioId ? 'accent' : 'outline'} className="h-auto flex-col items-start py-2 text-left" onClick={() => setRoom(r)}>
+                      <span className="text-base font-semibold">{r.roomNumber}</span><span className="w-full truncate text-xs font-normal">{r.guestName}</span>
+                    </Button>
+                  ))}
+                </div>
+                {room && <div className="text-sm">Charging <b>{room.guestName}</b>, room {room.roomNumber}. Ask the guest to sign the bill.</div>}
+              </div>
+            )}
             {method === 'Complimentary' && <Input placeholder="Reason (required, e.g. manager's guest)" value={note} onChange={(e) => setNote(e.target.value)} />}
             {method === 'Cash' && entered > remaining && <div className="text-sm">Change: <b>{formatMoney(round2(entered - remaining))}</b></div>}
             <Button type="button" className="w-full" size="lg" variant="secondary" onClick={add} disabled={!canAdd || remaining <= 0}>Add payment{entered > 0 ? ` · ${formatMoney(method === 'Cash' ? Math.min(entered, remaining) : entered)}` : remaining > 0 ? ` · ${formatMoney(remaining)}` : ''}</Button>
@@ -211,7 +233,7 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
               <div className="divide-y rounded-lg border text-sm">
                 {queued.map((p) => (
                   <div key={p.id} className="flex items-center justify-between px-3 py-2">
-                    <span>{p.method}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}</span>
+                    <span>{p.method === 'RoomCharge' ? 'Room charge' : p.method}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}</span>
                     <span className="flex items-center gap-2 tabular-nums">{formatMoney(p.amount)}<button type="button" onClick={() => setQueued(queued.filter((x) => x.id !== p.id))} className="text-muted-foreground"><Trash2 className="h-4 w-4" /></button></span>
                   </div>
                 ))}

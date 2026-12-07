@@ -45,6 +45,8 @@ public static class InfrastructureServiceCollectionExtensions
             {
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", schema);
                 npgsql.EnableRetryOnFailure(3);
+                // Aggregates load several collections (order lines + payments + refunds, folios + postings): one query each, not a cartesian join.
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             });
             options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
             // Children of soft-deletable parents (order lines, prices, units…) are only reached through their parent,

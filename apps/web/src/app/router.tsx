@@ -30,6 +30,9 @@ import { FrontDeskLayout } from '@/features/frontdesk/FrontDeskLayout'
 import { CalendarPage } from '@/features/frontdesk/CalendarPage'
 import { ReservationsPage } from '@/features/frontdesk/ReservationsPage'
 import { CorporatesPage, GuestsPage, RatePlansPage, RoomTypesPage, RoomsPage } from '@/features/frontdesk/SetupPages'
+import { FrontOfficePage } from '@/features/frontdesk/FrontOfficePage'
+import { CashierPage, NightAuditPage } from '@/features/frontdesk/NightAuditPage'
+import { InvoicesPage } from '@/features/frontdesk/InvoicesPage'
 import { ReportsLayout } from '@/features/reports/shared'
 import { SalesReportPage } from '@/features/reports/SalesPage'
 import { ProductsReportPage } from '@/features/reports/ProductsPage'
@@ -78,8 +81,12 @@ export const router = createBrowserRouter([
                 path: '/frontdesk',
                 element: <FrontDeskLayout />,
                 children: [
-                  { index: true, element: <Navigate to="calendar" replace /> },
+                  { index: true, element: <Navigate to="office" replace /> },
+                  { path: 'office', element: <FrontOfficePage /> },
                   { path: 'calendar', element: <CalendarPage /> },
+                  { path: 'invoices', element: <InvoicesPage /> },
+                  { path: 'night-audit', element: <NightAuditPage /> },
+                  { path: 'cashier', element: <CashierPage /> },
                   { path: 'reservations', element: <ReservationsPage /> },
                   { path: 'rooms', element: <RoomsPage /> },
                   { path: 'room-types', element: <RoomTypesPage /> },

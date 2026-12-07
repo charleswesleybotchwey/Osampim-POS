@@ -55,6 +55,26 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 | POST | /frontdesk/reservations/{id}/refunds | frontdesk.folio.adjust | refund of deposit beyond any retained fee |
 | PUT | /frontdesk/reservations/{id}/rooms/{lineId}/room | frontdesk.reservations.manage | assign / unassign a room |
 
+#### Sprint 2.2 — Front office
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /frontdesk/business-date | frontdesk.view | open business date, today, whether an audit is due |
+| POST | /frontdesk/reservations/{id}/check-in | frontdesk.checkin | `{rooms[{reservationRoomId, roomId}], idType, idNumber, nationality, phone, allowCharges}`; ID required unless `frontdesk.require_id=false`; dirty rooms refused unless `frontdesk.checkin_requires_clean=false`; one folio per room, deposit moved to the first |
+| GET | /frontdesk/stays?status=InHouse\|CheckedOut · ?reservationId= | frontdesk.view | room, guest, folio number and balance |
+| POST/PUT | /frontdesk/stays/{id}/move · /departure · /charges · /check-out | room_move / checkin / checkin / checkout | move `{roomId, reason}` (old room → dirty); departure extends (priced, availability-checked) or shortens; check-out `{billToCompany, note}` charges nights to today, drops unused nights, needs a zero balance or bills the company (credit limit; over-limit needs folio.adjust) |
+| GET | /frontdesk/folios · /folios/{id} | frontdesk.view | open folios (and closed ones with a balance) · postings with who posted |
+| POST | /frontdesk/folios/{id}/charges · /payments | frontdesk.folio.post | client `id` (idempotent); charges are Extra or Fee, tax inclusive or added; non-cash payments need a reference |
+| POST | /frontdesk/folios/{id}/refunds · /adjustments · /postings/{postingId}/reverse | frontdesk.folio.adjust | refunds only of a credit balance; reversals are new postings pointing at the original |
+| POST | /frontdesk/folios/{id}/transfers | frontdesk.folio.transfer | `{targetFolioId, amount, reason}` |
+| GET/POST | /frontdesk/night-audit/preview · /night-audit/run | frontdesk.night_audit | run once per business date under the branch lock; 409 when already run |
+| GET | /frontdesk/night-audits · /night-audits/{date} | frontdesk.view | history and the stored audit pack |
+| GET | /frontdesk/reports/cashier?from=&to= | reports.financial | front-office receipts by user, method and kind |
+| GET/POST | /frontdesk/invoices?corporateAccountId=&open= · /{id} · /{id}/payments · /{id}/void | frontdesk.view / folio.post / folio.adjust | void only when unpaid: amounts return to the guest folios |
+| GET | /frontdesk/corporate-balances | frontdesk.view | outstanding and overdue per company against its credit limit |
+| GET | /pos/rooms | sales.room_charge | in-house rooms that accept charges (POS picker) |
+
+`POST /orders/{id}/pay` accepts `{method: "RoomCharge", folioId}`; the folio posting is made by the FrontDesk handler of `OrderClosed` (idempotent per payment). Refunds of room-charged bills and reversal of a room charge on a closed bill are refused (corrected on the folio).
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |
@@ -115,7 +135,6 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
 | 4.3 | /payments/{id}/verify | provider-side verification via gateway |
 | 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
-| 2.2 | /frontdesk/stays | check-in, check-out, room-move; /folios (postings, transfer, split, settle), /night-audit (run, report) |
 | 2.3 | /floors, /tables | layout CRUD, status, transfer, merge; waiter assignment |
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |

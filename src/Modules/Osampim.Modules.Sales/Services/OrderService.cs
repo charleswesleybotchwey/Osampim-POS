@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Osampim.Modules.Catalogue.Contracts;
+using Osampim.Modules.FrontDesk.Contracts;
 using Osampim.Modules.Organisation.Contracts;
 using Osampim.Modules.Sales.Domain;
 using Osampim.Modules.Sales.Dtos;
@@ -24,11 +25,14 @@ public sealed class OrderService
     private readonly IClock _clock;
     private readonly CashSessionService _sessions;
     private readonly IOperationClock _op;
+    private readonly IRoomChargeDirectory _rooms;
+    private readonly IBranchDirectory _branches;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
-        ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op)
+        ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op,
+        IRoomChargeDirectory rooms, IBranchDirectory branches)
     {
-        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op;
+        _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op; _rooms = rooms; _branches = branches;
     }
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
@@ -194,7 +198,15 @@ public sealed class OrderService
                     return Error.Validation("A reason is required for a complimentary bill.");
                 case PaymentMethod.MobileMoney or PaymentMethod.Card or PaymentMethod.BankTransfer when string.IsNullOrWhiteSpace(p.Reference):
                     return Error.Validation($"{p.Method} payments need the transaction reference.");
-                case PaymentMethod.RoomCharge or PaymentMethod.Voucher or PaymentMethod.CustomerCredit:
+                case PaymentMethod.RoomCharge:
+                    if (p.FolioId is null) return Error.Validation("Choose the guest's room to charge.");
+                    var target = await _rooms.FindAsync(order.CompanyId, p.FolioId.Value, ct);
+                    if (target is null || target.BranchId != order.BranchId) return Error.Validation("That room is not in this hotel.");
+                    if (!target.IsOpen) return Error.Conflict($"Room {target.RoomNumber} has checked out. Take another payment.");
+                    if (!target.AllowCharges) return Error.Conflict($"Room {target.RoomNumber} is not allowed to charge to the room. Take another payment.");
+                    if (!_user.Has(Permissions.PosRoomCharge)) return Error.Forbidden("You are not allowed to charge bills to rooms.");
+                    break;
+                case PaymentMethod.Voucher or PaymentMethod.CustomerCredit:
                     return Error.Validation($"{p.Method} is enabled in a later sprint.");
             }
             var payment = new Payment(p.Id)
@@ -202,8 +214,13 @@ public sealed class OrderService
                 CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = p.Method, Amount = OrderCalculator.R2(p.Amount),
                 Tendered = p.Method == PaymentMethod.Cash ? p.Tendered : null, Reference = p.Reference?.Trim(), Provider = p.Provider, Note = p.Note,
                 ReceivedBy = _user.UserId, VerifiedBy = p.Method == PaymentMethod.Cash ? null : _user.UserId, ReceivedAt = now, TerminalId = _user.TerminalId,
-                Status = PaymentStatus.Confirmed, CashSessionId = session?.Id
+                Status = PaymentStatus.Confirmed, CashSessionId = session?.Id, FolioId = p.Method == PaymentMethod.RoomCharge ? p.FolioId : null
             };
+            if (p.Method == PaymentMethod.RoomCharge && (await _rooms.FindAsync(order.CompanyId, p.FolioId!.Value, ct)) is { } room)
+            {
+                payment.Reference ??= $"Room {room.RoomNumber}";
+                payment.Note ??= room.GuestName;
+            }
             order.Payments.Add(payment);
         }
 
@@ -226,11 +243,33 @@ public sealed class OrderService
         {
             order.Status = OrderStatus.Closed; order.ClosedAt = now; order.CashierId = _user.UserId;
             order.Raise(new OrderClosed(order.Id, order.CompanyId, order.BranchId, order.OutletId, order.Number, order.Total, order.TaxTotal, now,
-                order.Lines.Where(l => !l.IsVoided).Select(l => new OrderClosedLine(l.ProductId, l.Sku, l.Qty, l.LineTotal, l.TrackStock, l.Modifiers.Select(m => m.ModifierId).ToList())).ToList()));
+                order.Lines.Where(l => !l.IsVoided).Select(l => new OrderClosedLine(l.ProductId, l.Sku, l.Qty, l.LineTotal, l.TrackStock, l.Modifiers.Select(m => m.ModifierId).ToList())).ToList(),
+                await RoomChargesAsync(order, ct)));
         }
         order.Version++;
         await _db.SaveChangesAsync(ct);
         return ToDto(order);
+    }
+
+    /// <summary>Room-charge payments on a closing bill, with the bill's tax shared out pro rata and a short item list for the folio.</summary>
+    private async Task<IReadOnlyList<RoomChargeLine>?> RoomChargesAsync(Order order, CancellationToken ct)
+    {
+        var charges = order.Payments.Where(p => p.Method == PaymentMethod.RoomCharge && p.FolioId != null && p.Status == PaymentStatus.Confirmed && p.ReversalOfId == null
+            && !order.Payments.Any(r => r.ReversalOfId == p.Id)).ToList();
+        if (charges.Count == 0) return null;
+        var outlet = (await _branches.ListOutletsAsync(order.BranchId, ct)).FirstOrDefault(o => o.OutletId == order.OutletId)?.Name ?? "Outlet";
+        var summary = string.Join(", ", order.Lines.Where(l => !l.IsVoided).Select(l => l.Qty == 1 ? l.Name : $"{l.Qty:0.##}× {l.Name}"));
+        if (summary.Length > 120) summary = summary[..117] + "…";
+        return charges.Select(p => new RoomChargeLine(p.Id, p.FolioId!.Value, p.Amount,
+            order.Total > 0 ? OrderCalculator.R2(order.TaxTotal * p.Amount / order.Total) : 0m, outlet, summary)).ToList();
+    }
+
+    public async Task<IReadOnlyList<ChargeableRoomDto>> ChargeableRoomsAsync(CancellationToken ct)
+    {
+        var branch = _user.BranchId ?? (await _branches.GetDefaultAsync(ct))?.BranchId;
+        if (branch is null) return Array.Empty<ChargeableRoomDto>();
+        return (await _rooms.InHouseAsync(CompanyId, branch.Value, ct)).Where(r => r.IsOpen && r.AllowCharges)
+            .Select(r => new ChargeableRoomDto(r.FolioId, r.FolioNumber, r.RoomNumber, r.GuestName, r.Departure)).ToList();
     }
 
     public async Task<ReceiptDto?> ReceiptAsync(Guid id, CancellationToken ct)
@@ -296,7 +335,7 @@ public sealed class OrderService
         o.Lines.OrderBy(l => l.SortOrder).Select(l => new OrderLineDto(l.Id, l.ProductId, l.Sku, l.Name, l.Station, l.Qty, l.UnitPrice, l.PriceLevel, l.ModifiersTotal,
             l.DiscountType, l.DiscountValue, l.DiscountAmount, l.LineTotal, l.TaxExempt, l.Notes, l.SortOrder, l.IsVoided, l.VoidReason,
             l.Modifiers.Select(m => new OrderLineModifierDto(m.ModifierId, m.Name, m.PriceDelta)).ToList())).ToList(),
-        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId)).ToList(),
+        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId, p.FolioId)).ToList(),
         o.AmountRefunded, o.QuoteValidUntil,
         o.Refunds.OrderBy(r => r.RefundedAt).Select(r => new RefundDto(r.Id, r.OrderId, r.Number, r.Amount, r.Method, r.Reason, r.Reference, r.RefundedBy, r.RefundedAt, r.RestockItems,
             r.Lines.Select(l => new RefundLineDto(l.OrderLineId, l.ProductId, l.Name, l.Qty, l.Amount)).ToList())).ToList(),
@@ -331,6 +370,8 @@ public sealed class OrderService
         if (order.Status != OrderStatus.Closed) return Error.Conflict("Only paid bills can be refunded; void an open order instead.");
         if (string.IsNullOrWhiteSpace(req.Reason)) return Error.Validation("A reason is required.");
         if (req.Method is PaymentMethod.RoomCharge or PaymentMethod.Voucher or PaymentMethod.CustomerCredit or PaymentMethod.Complimentary) return Error.Validation("Refund by cash, mobile money, card or transfer.");
+        if (order.Payments.Any(p => p.Method == PaymentMethod.RoomCharge && p.ReversalOfId == null && !order.Payments.Any(r => r.ReversalOfId == p.Id)))
+            return Error.Conflict("This bill was charged to a room. Correct it on the guest folio at the front desk.");
         if (req.Method != PaymentMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation("A reference is required for non-cash refunds.");
 
         var now = _clock.UtcNow;
@@ -391,6 +432,7 @@ public sealed class OrderService
         var order = await LoadAsync(payment.OrderId, ct);
         if (order is null) return Error.NotFound("Order");
         if (payment.Status != PaymentStatus.Confirmed || payment.RefundId != null || payment.ReversalOfId != null) return Error.Conflict("This payment cannot be reversed.");
+        if (payment.Method == PaymentMethod.RoomCharge && order.Status == OrderStatus.Closed) return Error.Conflict("The charge is on the guest folio. Correct it at the front desk.");
         if (order.Payments.Any(p => p.ReversalOfId == paymentId)) return ToDto(order); // replay
         var now = _clock.UtcNow;
         var session = await _sessions.FindOpenAsync(tracking: false, ct);

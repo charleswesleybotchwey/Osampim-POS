@@ -16,7 +16,7 @@ import { useCorporates, useGuestSearch, useRatePlans, useRooms, useRoomTypes } f
 import { KIND_LABEL, SOURCE_LABEL, addDays, fmtDay, nightsBetween, todayIso, type BookingSource, type Guest, type Quote, type Reservation, type ReservationKind } from './types'
 
 interface RoomLine { id: string; roomTypeId: string; ratePlanId: string; roomId: string; adults: number; children: number; guestName: string; overrides: Record<string, number> }
-export interface EditorSeed { reservation?: Reservation; arrival?: string; departure?: string; roomTypeId?: string; roomId?: string }
+export interface EditorSeed { reservation?: Reservation; arrival?: string; departure?: string; roomTypeId?: string; roomId?: string; walkIn?: boolean }
 
 /** Create or change a booking. The price and availability come from the server's quote as you type. */
 export function ReservationEditor({ seed, onClose, onSaved }: { seed: EditorSeed | null; onClose: () => void; onSaved: (r: Reservation) => void }) {
@@ -33,8 +33,8 @@ function Editor({ seed, onClose, onSaved }: { seed: EditorSeed; onClose: () => v
   const corporates = useCorporates()
   const r = seed.reservation
   const [id] = useState(r?.id ?? uuid())
-  const [kind, setKind] = useState<ReservationKind>(r?.kind ?? 'Individual')
-  const [source, setSource] = useState<BookingSource>(r?.source ?? 'Phone')
+  const [kind, setKind] = useState<ReservationKind>(r?.kind ?? (seed.walkIn ? 'WalkIn' : 'Individual'))
+  const [source, setSource] = useState<BookingSource>(r?.source ?? (seed.walkIn ? 'WalkIn' : 'Phone'))
   const [arrival, setArrival] = useState(r?.arrival ?? seed.arrival ?? todayIso())
   const [departure, setDeparture] = useState(r?.departure ?? seed.departure ?? addDays(seed.arrival ?? todayIso(), 1))
   const [guest, setGuest] = useState<Guest | null>(r?.guest ?? null)
@@ -133,7 +133,7 @@ function Editor({ seed, onClose, onSaved }: { seed: EditorSeed; onClose: () => v
               </>
             )}
             <div className="grid gap-2 sm:grid-cols-4">
-              <Field label="Booking type"><Select value={kind} onChange={(e) => setKind(e.target.value as ReservationKind)}>{(['Individual', 'Group', 'Corporate'] as ReservationKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</Select></Field>
+              <Field label="Booking type"><Select value={kind} onChange={(e) => setKind(e.target.value as ReservationKind)}>{(['Individual', 'Group', 'Corporate', ...(kind === 'WalkIn' ? ['WalkIn'] : [])] as ReservationKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</Select></Field>
               <Field label="Source"><Select value={source} onChange={(e) => setSource(e.target.value as BookingSource)}>{(Object.keys(SOURCE_LABEL) as BookingSource[]).filter((s) => s !== 'WalkIn').map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</Select></Field>
               <Field label="Company"><Select value={corporateId} required={kind === 'Corporate'} onChange={(e) => { setCorporateId(e.target.value); const p = defaultPlan(e.target.value); if (p) setLines((ls) => ls.map((l) => ({ ...l, ratePlanId: p }))) }}><option value="">None</option>{corporates.data?.filter((c) => c.isActive).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
               {kind === 'Group' ? <Field label="Group name"><Input value={groupName} required onChange={(e) => setGroupName(e.target.value)} /></Field>

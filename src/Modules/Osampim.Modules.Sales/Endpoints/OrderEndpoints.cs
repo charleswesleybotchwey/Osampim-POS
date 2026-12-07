@@ -14,6 +14,7 @@ public static class OrderEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/orders").WithTags("Sales");
+        app.MapGet("/api/pos/rooms", async (OrderService svc, CancellationToken ct) => Results.Ok(await svc.ChargeableRoomsAsync(ct))).WithTags("Sales").RequireAuthorization(Permissions.PosRoomCharge);
 
         g.MapGet("/", async (Guid? outletId, OrderStatus? status, DateTimeOffset? from, DateTimeOffset? to, string? search, int? page, int? pageSize, OrderService svc, CancellationToken ct) =>
             Results.Ok(await svc.ListAsync(outletId, status, from, to, search, new PageRequest(page ?? 1, pageSize ?? 50), ct)))

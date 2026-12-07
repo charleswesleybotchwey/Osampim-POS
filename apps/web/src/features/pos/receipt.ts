@@ -17,6 +17,7 @@ export function receiptHtml(r: ReceiptDto, cfg: PosConfig | undefined, copy = fa
     return `<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${formatMoney(l.lineTotal + l.discountAmount)}</span></div>${mods}${disc}${note}`
   }).join('')
   const taxes = o.taxLines.map((t) => row(`${t.name} ${(t.rate * 100).toFixed(1)}%${o.pricesIncludeTax ? ' (incl.)' : ''}`, formatMoney(t.amount))).join('')
+  const roomCharge = o.payments.find((p) => p.status === 'Confirmed' && p.method === 'RoomCharge')
   const pays = o.payments.filter((p) => p.status === 'Confirmed').map((p) => row(`${METHOD_LABEL[p.method] ?? p.method}${p.provider ? ' · ' + p.provider : ''}${p.reference ? ' ' + p.reference : ''}`, formatMoney(p.tendered && p.tendered > p.amount ? p.tendered : p.amount)) + (p.change ? row('Change', formatMoney(p.change)) : '')).join('')
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(o.number)}</title><style>
   @page { margin: 4mm; size: ${r.paperWidthMm}mm auto; }
@@ -40,7 +41,7 @@ export function receiptHtml(r: ReceiptDto, cfg: PosConfig | undefined, copy = fa
   ${o.serviceChargeAmount ? row(`Service charge ${(o.serviceChargeRate * 100).toFixed(0)}%`, formatMoney(o.serviceChargeAmount)) : ''}
   ${taxes}
   ${row('TOTAL', formatMoney(o.total), true)}
-  <hr>${pays}
+  <hr>${pays}${roomCharge ? `<br><div>Guest: ${esc(roomCharge.note ?? "")}</div><br><div>Signature: ____________________</div>` : ""}
   ${o.status !== 'Closed' ? `<div class="c b">${o.status === 'Void' ? 'VOID' : 'UNPAID — balance ' + formatMoney(o.balance)}</div>` : ''}
   <hr>
   ${r.footer ? `<div class="c">${esc(r.footer)}</div>` : ''}

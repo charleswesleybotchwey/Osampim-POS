@@ -13,6 +13,7 @@ Legend: ● full, ○ view only, – none. Blank areas are delivered in later ph
 | catalogue (products, prices) | ● | ● | ● | ○ | – | ● | ○ | ○ | ○ | ○ | ○ | ○ | – | – | – | – | own | ○ |
 | sales.sell | ● | ● | ● | – | ● | ● | ● | ● | – | ● | – | – | – | – | – | – | own | – |
 | sales.void / refund / discount / price_override | ● | ● | ● | – | – | ● | – | discount≤limit | – | – | – | – | – | – | – | – | own | – |
+| sales.room_charge (charge bills to in-house rooms) | ● | ● | ● | – | ● | ● | – | ● | – | ● | – | – | – | – | – | – | – | – |
 | sales.cash_session.* / open_drawer / reprint | ● | ● | ● | ○ | ● | ● | – | ● | – | ● | – | – | – | – | – | – | own | ○ |
 | sales.kitchen.view / bump | ● | ● | ● | – | – | ● | ○ | – | ● | ● | – | – | – | – | – | – | – | – |
 | sales.tables.manage | ● | ● | ● | – | – | ● | ● | – | – | ● | – | – | – | – | – | – | – | – |

@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Osampim.Infrastructure;
+using Osampim.Modules.FrontDesk.Contracts;
+using Osampim.Modules.Sales.Events;
+using Osampim.Shared.Domain;
 using Osampim.Modules.FrontDesk.Endpoints;
 using Osampim.Modules.FrontDesk.Persistence;
 using Osampim.Modules.FrontDesk.Services;
@@ -19,6 +22,11 @@ public sealed class FrontDeskModule : IModule
         services.AddScoped<FrontDeskScope>();
         services.AddScoped<SetupService>();
         services.AddScoped<ReservationService>();
+        services.AddScoped<FrontOfficeService>();
+        services.AddScoped<NightAuditService>();
+        services.AddScoped<InvoiceService>();
+        services.AddScoped<IRoomChargeDirectory, RoomChargeDirectory>();
+        services.AddScoped<IDomainEventHandler<OrderClosed>, PosRoomChargeHandler>();
         services.AddScoped<IModuleSeeder, FrontDeskSeeder>();
     }
 

@@ -85,6 +85,9 @@ public sealed class OrganisationSeeder : IModuleSeeder
         {
             new Setting { Key = "frontdesk.weekend_days", Value = "Fri,Sat", Description = "Nights priced at the weekend rate" },
             new Setting { Key = "frontdesk.allow_overbooking", Value = "false", Description = "Allow bookings beyond the rooms available" },
+            new Setting { Key = "frontdesk.require_id", Value = "true", Description = "Record the guest's ID document before check-in" },
+            new Setting { Key = "frontdesk.checkin_requires_clean", Value = "true", Description = "Refuse check-in to rooms marked dirty" },
+            new Setting { Key = "frontdesk.auto_no_show", Value = "true", Description = "Night audit marks arrivals that never came as no-shows" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

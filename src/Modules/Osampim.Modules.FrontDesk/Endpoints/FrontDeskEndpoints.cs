@@ -64,5 +64,44 @@ public static class FrontDeskEndpoints
         g.MapPost("/reservations/{id:guid}/refunds", async (Guid id, RefundDepositRequest r, ReservationService s, CancellationToken ct) => (await s.RefundDepositAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioAdjust);
         g.MapPut("/reservations/{id:guid}/rooms/{lineId:guid}/room", async (Guid id, Guid lineId, AssignRoomRequest r, ReservationService s, CancellationToken ct) =>
             (await s.AssignRoomAsync(id, lineId, r.RoomId, ct)).ToHttp()).RequireAuthorization(Permissions.ReservationsManage);
+
+        // Front office: stays, folios
+        g.MapGet("/business-date", async (FrontOfficeService s, CancellationToken ct) => Results.Ok(await s.BusinessDateAsync(ct))).RequireAuthorization(V);
+        g.MapPost("/reservations/{id:guid}/check-in", async (Guid id, CheckInRequest r, FrontOfficeService s, CancellationToken ct) => (await s.CheckInAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapGet("/stays", async (StayStatus? status, Guid? reservationId, FrontOfficeService s, CancellationToken ct) =>
+            Results.Ok(await s.StaysAsync(reservationId is null ? status ?? StayStatus.InHouse : null, ct, reservationId: reservationId))).RequireAuthorization(V);
+        g.MapPost("/stays/{id:guid}/move", async (Guid id, MoveRoomRequest r, FrontOfficeService s, CancellationToken ct) => (await s.MoveAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.RoomMove);
+        g.MapPut("/stays/{id:guid}/departure", async (Guid id, ChangeDepartureRequest r, FrontOfficeService s, CancellationToken ct) => (await s.ChangeDepartureAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapPut("/stays/{id:guid}/charges", async (Guid id, SetChargesRequest r, FrontOfficeService s, CancellationToken ct) => (await s.SetChargesAsync(id, r.AllowCharges, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapPost("/stays/{id:guid}/check-out", async (Guid id, CheckOutRequest r, FrontOfficeService s, CancellationToken ct) => (await s.CheckOutAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.CheckOut);
+        g.MapGet("/folios", async (FrontOfficeService s, CancellationToken ct) => Results.Ok(await s.OpenFoliosAsync(ct))).RequireAuthorization(V);
+        g.MapGet("/folios/{id:guid}", async (Guid id, FrontOfficeService s, CancellationToken ct) => await s.FolioDtoAsync(id, ct) is { } f ? Results.Ok(f) : Results.NotFound()).RequireAuthorization(V);
+        g.MapPost("/folios/{id:guid}/charges", async (Guid id, PostChargeRequest r, FrontOfficeService s, CancellationToken ct) => (await s.PostChargeAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioPost);
+        g.MapPost("/folios/{id:guid}/payments", async (Guid id, FolioPaymentRequest r, FrontOfficeService s, CancellationToken ct) => (await s.PaymentAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioPost);
+        g.MapPost("/folios/{id:guid}/refunds", async (Guid id, FolioPaymentRequest r, FrontOfficeService s, CancellationToken ct) => (await s.RefundAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioAdjust);
+        g.MapPost("/folios/{id:guid}/postings/{postingId:guid}/reverse", async (Guid id, Guid postingId, ReversePostingRequest r, FrontOfficeService s, CancellationToken ct) =>
+            (await s.ReverseAsync(id, postingId, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioAdjust);
+        g.MapPost("/folios/{id:guid}/adjustments", async (Guid id, AdjustmentRequest r, FrontOfficeService s, CancellationToken ct) => (await s.AdjustAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioAdjust);
+        g.MapPost("/folios/{id:guid}/transfers", async (Guid id, TransferRequest r, FrontOfficeService s, CancellationToken ct) => (await s.TransferAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioTransfer);
+
+        // Night audit and front-office cash
+        g.MapGet("/night-audit/preview", async (NightAuditService s, CancellationToken ct) => Results.Ok(await s.PreviewAsync(ct))).RequireAuthorization(Permissions.NightAudit);
+        g.MapPost("/night-audit/run", async (NightAuditService s, CancellationToken ct) => (await s.RunAsync(ct)).ToHttp()).RequireAuthorization(Permissions.NightAudit);
+        g.MapGet("/night-audits", async (int? take, NightAuditService s, CancellationToken ct) => Results.Ok(await s.ListAsync(take ?? 60, ct))).RequireAuthorization(V);
+        g.MapGet("/night-audits/{date}", async (DateOnly date, NightAuditService s, CancellationToken ct) => await s.GetAsync(date, ct) is { } r ? Results.Ok(r) : Results.NotFound()).RequireAuthorization(V);
+        g.MapGet("/reports/cashier", async (DateOnly? from, DateOnly? to, NightAuditService s, IClock clock, CancellationToken ct) =>
+        {
+            var today = DateOnly.FromDateTime(clock.Now.DateTime);
+            var f = from ?? today; var t = to ?? f;
+            if (Math.Abs(t.DayNumber - f.DayNumber) > 400) return Results.BadRequest(new { error = "Choose at most 400 days." });
+            return Results.Ok(await s.CashierAsync(f, t, ct));
+        }).RequireAuthorization(Permissions.ReportsFinancial);
+
+        // City ledger
+        g.MapGet("/invoices", async (Guid? corporateAccountId, bool? open, InvoiceService s, CancellationToken ct) => Results.Ok(await s.ListAsync(corporateAccountId, open ?? false, ct))).RequireAuthorization(V);
+        g.MapGet("/invoices/{id:guid}", async (Guid id, InvoiceService s, CancellationToken ct) => await s.GetAsync(id, ct) is { } r ? Results.Ok(r) : Results.NotFound()).RequireAuthorization(V);
+        g.MapPost("/invoices/{id:guid}/payments", async (Guid id, InvoicePaymentRequest r, InvoiceService s, CancellationToken ct) => (await s.PayAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioPost);
+        g.MapPost("/invoices/{id:guid}/void", async (Guid id, VoidInvoiceRequest r, InvoiceService s, CancellationToken ct) => (await s.VoidAsync(id, r.Reason, ct)).ToHttp()).RequireAuthorization(Permissions.FolioAdjust);
+        g.MapGet("/corporate-balances", async (InvoiceService s, CancellationToken ct) => Results.Ok(await s.BalancesAsync(ct))).RequireAuthorization(V);
     }
 }

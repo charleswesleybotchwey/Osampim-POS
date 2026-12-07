@@ -3,8 +3,12 @@ import { cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
 
 const TABS = [
+  { to: 'office', label: 'Front office', permission: 'frontdesk.view' },
   { to: 'calendar', label: 'Calendar', permission: 'frontdesk.view' },
   { to: 'reservations', label: 'Reservations', permission: 'frontdesk.view' },
+  { to: 'invoices', label: 'Company accounts', permission: 'frontdesk.view' },
+  { to: 'night-audit', label: 'Night audit', permission: 'frontdesk.view' },
+  { to: 'cashier', label: 'Cash', permission: 'reports.financial' },
   { to: 'rooms', label: 'Rooms', permission: 'frontdesk.view' },
   { to: 'room-types', label: 'Room types', permission: 'frontdesk.view' },
   { to: 'rates', label: 'Rate plans', permission: 'frontdesk.view' },

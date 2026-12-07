@@ -79,6 +79,8 @@ export function receiptBytes(r: ReceiptDto, cfg: PosConfig | undefined, copy = f
     p.row(`${METHOD_LABEL[pay.method] ?? pay.method}${pay.provider ? ' ' + pay.provider : ''}${pay.reference ? ' ' + pay.reference : ''}`, formatMoney(pay.tendered && pay.tendered > pay.amount ? pay.tendered : pay.amount))
     if (pay.change) p.row('Change', formatMoney(pay.change))
   }
+  const roomCharge = o.payments.find((x) => x.status === 'Confirmed' && x.method === 'RoomCharge')
+  if (roomCharge) { p.feed(2).line(`Guest: ${roomCharge.note ?? ''}`).feed(2).line('Signature: ____________________') }
   if (o.status !== 'Closed') p.align('center').bold(true).line(o.status === 'Void' ? 'VOID' : o.status === 'Quotation' ? 'QUOTATION - NOT A RECEIPT' : `UNPAID - balance ${formatMoney(o.balance)}`).bold(false).align('left')
   p.rule()
   if (r.footer) p.align('center').wrap(r.footer)

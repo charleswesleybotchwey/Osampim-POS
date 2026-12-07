@@ -16,7 +16,7 @@ namespace Osampim.Modules.FrontDesk.Services;
 /// </summary>
 public sealed class ReservationService
 {
-    private static readonly ReservationStatus[] Holding = { ReservationStatus.Tentative, ReservationStatus.Confirmed, ReservationStatus.CheckedIn };
+    internal static readonly ReservationStatus[] Holding = { ReservationStatus.Tentative, ReservationStatus.Confirmed, ReservationStatus.CheckedIn };
     private readonly FrontDeskDbContext _db;
     private readonly FrontDeskScope _scope;
     private readonly ICurrentUser _user;
@@ -32,10 +32,10 @@ public sealed class ReservationService
     }
 
     private Guid CompanyId => _scope.CompanyId;
-    private DateOnly Today => DateOnly.FromDateTime(_clock.Now.DateTime);
+    internal DateOnly Today => DateOnly.FromDateTime(_clock.Now.DateTime);
 
-    private sealed record Policy(HashSet<DayOfWeek> Weekend, TimeOnly CheckIn, bool AllowOverbooking);
-    private async Task<Policy> PolicyAsync(Guid branch, CancellationToken ct)
+    internal sealed record Policy(HashSet<DayOfWeek> Weekend, TimeOnly CheckIn, bool AllowOverbooking);
+    internal async Task<Policy> PolicyAsync(Guid branch, CancellationToken ct)
     {
         var s = await _settings.GetAllAsync(branch, ct);
         var checkIn = s.TryGetValue("frontdesk.checkin_time", out var ci) && TimeOnly.TryParse(ci, out var t) ? t : new TimeOnly(14, 0);
@@ -43,7 +43,7 @@ public sealed class ReservationService
             string.Equals(s.GetValueOrDefault("frontdesk.allow_overbooking"), "true", StringComparison.OrdinalIgnoreCase));
     }
 
-    private DateTimeOffset CheckInAt(DateOnly day, Policy p)
+    internal DateTimeOffset CheckInAt(DateOnly day, Policy p)
     {
         var local = day.ToDateTime(p.CheckIn, DateTimeKind.Unspecified);
         return new DateTimeOffset(local, _clock.TimeZone.GetUtcOffset(local));
@@ -51,13 +51,13 @@ public sealed class ReservationService
 
     // ================= pricing =================
 
-    private sealed record Line(Guid RoomTypeId, Guid RatePlanId, DateOnly Arrival, DateOnly Departure, int Adults, int Children);
-    private sealed record Priced(Line Line, RatePlan Plan, RoomType Type, List<(DateOnly Date, decimal Rate)> Nights)
+    internal sealed record Line(Guid RoomTypeId, Guid RatePlanId, DateOnly Arrival, DateOnly Departure, int Adults, int Children);
+    internal sealed record Priced(Line Line, RatePlan Plan, RoomType Type, List<(DateOnly Date, decimal Rate)> Nights)
     {
         public decimal Total => StayMath.R2(Nights.Sum(n => n.Rate));
     }
 
-    private async Task<Result<List<Priced>>> PriceAsync(IReadOnlyList<Line> lines, Guid? corporateId, Policy policy, CancellationToken ct)
+    internal async Task<Result<List<Priced>>> PriceAsync(IReadOnlyList<Line> lines, Guid? corporateId, Policy policy, CancellationToken ct)
     {
         var planIds = lines.Select(l => l.RatePlanId).Distinct().ToList();
         var typeIds = lines.Select(l => l.RoomTypeId).Distinct().ToList();
@@ -104,7 +104,7 @@ public sealed class ReservationService
         return (rooms, blocks, bookings);
     }
 
-    private async Task<List<ShortageDto>> ShortagesAsync(Guid branch, IReadOnlyList<Line> lines, Guid? excludeReservationId, CancellationToken ct)
+    internal async Task<List<ShortageDto>> ShortagesAsync(Guid branch, IReadOnlyList<Line> lines, Guid? excludeReservationId, CancellationToken ct)
     {
         if (lines.Count == 0) return new();
         var from = lines.Min(l => l.Arrival);
@@ -123,7 +123,7 @@ public sealed class ReservationService
         return shortages;
     }
 
-    private async Task<Error?> CheckRoomAsync(Guid branch, Guid roomId, Guid roomTypeId, DateOnly arrival, DateOnly departure, Guid? excludeLineId, CancellationToken ct)
+    internal async Task<Error?> CheckRoomAsync(Guid branch, Guid roomId, Guid roomTypeId, DateOnly arrival, DateOnly departure, Guid? excludeLineId, CancellationToken ct)
     {
         var room = await _db.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Id == roomId && r.BranchId == branch, ct);
         if (room is null || !room.IsActive) return Error.Validation("That room does not exist or is inactive.");
@@ -168,7 +168,7 @@ public sealed class ReservationService
         return new QuoteDto(rooms, StayMath.R2(rooms.Sum(r => r.Total)), taxLines, taxTotal, grand, StayMath.R2(rooms.Sum(r => r.Deposit)), shortages, warnings);
     }
 
-    private async Task<(List<TaxLineDto> Lines, decimal Total, decimal Grand)> TaxesAsync(IReadOnlyList<(decimal Amount, bool Inclusive)> parts, CancellationToken ct)
+    internal async Task<(List<TaxLineDto> Lines, decimal Total, decimal Grand)> TaxesAsync(IReadOnlyList<(decimal Amount, bool Inclusive)> parts, CancellationToken ct)
     {
         var components = await _taxes.GetActiveAsync(CompanyId, ct);
         var lines = new Dictionary<string, TaxLineDto>();
@@ -187,7 +187,7 @@ public sealed class ReservationService
     // ================= create / update =================
 
     /// <summary>Runs a write inside one transaction holding the branch's booking lock (works with the retrying execution strategy).</summary>
-    private async Task<Result<T>> LockedAsync<T>(Guid branch, Func<Task<Result<T>>> work, CancellationToken ct)
+    internal async Task<Result<T>> LockedAsync<T>(Guid branch, Func<Task<Result<T>>> work, CancellationToken ct)
     {
         var strategy = _db.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
@@ -302,7 +302,7 @@ public sealed class ReservationService
         }, ct);
     }
 
-    private static void Recalculate(Reservation res)
+    internal static void Recalculate(Reservation res)
     {
         var active = res.Rooms.Where(r => !r.IsCancelled).ToList();
         if (active.Count > 0) { res.Arrival = active.Min(r => r.Arrival); res.Departure = active.Max(r => r.Departure); }
@@ -328,7 +328,7 @@ public sealed class ReservationService
         var res = await LoadAsync(id, tracking: false, ct);
         if (res is null || res.CompanyId != CompanyId) return Error.NotFound("Reservation");
         var (fee, freeUntil) = await CancellationFeeAsync(res, ct);
-        return new CancellationPreviewDto(fee, fee == 0m, freeUntil, res.DepositBalance, StayMath.R2(Math.Max(0m, res.DepositBalance - fee)));
+        return new CancellationPreviewDto(fee, fee == 0m, freeUntil, res.DepositBalance, StayMath.R2(Math.Max(0m, res.DepositBalance - res.DepositApplied - fee)));
     }
 
     private async Task<(decimal Fee, DateTimeOffset FreeUntil)> CancellationFeeAsync(Reservation res, CancellationToken ct)
@@ -374,14 +374,20 @@ public sealed class ReservationService
         if (res.Status == ReservationStatus.NoShow) return await DtoAsync(id, ct);
         if (res.Status is not (ReservationStatus.Tentative or ReservationStatus.Confirmed)) return Error.Conflict($"A booking that is {res.Status} cannot be a no-show.");
         if (Today < res.Arrival) return Error.Conflict("A booking can be marked no-show from its arrival day.");
+        await ApplyNoShowAsync(res, req.WaiveFee, req.Note, ct);
+        await _db.SaveChangesAsync(ct);
+        return await DtoAsync(id, ct);
+    }
+
+    /// <summary>Marks a loaded, tracked booking as a no-show and sets the fee from its rate plans (the caller saves).</summary>
+    internal async Task ApplyNoShowAsync(Reservation res, bool waive, string? note, CancellationToken ct)
+    {
         var planIds = res.Rooms.Select(r => r.RatePlanId).Distinct().ToList();
         var plans = await _db.RatePlans.AsNoTracking().Where(p => planIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         var fee = res.Rooms.Where(r => !r.IsCancelled).Sum(r => StayMath.NoShowFee(r.Nights.OrderBy(n => n.Date).Select(n => n.Rate).ToList(), plans[r.RatePlanId].NoShowNights));
-        res.Status = ReservationStatus.NoShow; res.NoShowAt = _clock.UtcNow; res.NoShowFee = req.WaiveFee ? 0m : StayMath.R2(fee);
-        if (!string.IsNullOrWhiteSpace(req.Note)) res.Notes = string.IsNullOrWhiteSpace(res.Notes) ? req.Note : $"{res.Notes}\n{req.Note}";
+        res.Status = ReservationStatus.NoShow; res.NoShowAt = _clock.UtcNow; res.NoShowFee = waive ? 0m : StayMath.R2(fee);
+        if (!string.IsNullOrWhiteSpace(note)) res.Notes = string.IsNullOrWhiteSpace(res.Notes) ? note : $"{res.Notes}\n{note}";
         res.Version++;
-        await _db.SaveChangesAsync(ct);
-        return await DtoAsync(id, ct);
     }
 
     public async Task<Result<ReservationDto>> AddDepositAsync(Guid id, AddDepositRequest req, CancellationToken ct)
@@ -412,7 +418,7 @@ public sealed class ReservationService
         if (res is null || res.CompanyId != CompanyId) return Error.NotFound("Reservation");
         if (res.Deposits.Any(d => d.Id == req.Id)) return await DtoAsync(id, ct); // replay
         var retained = res.Status switch { ReservationStatus.Cancelled => res.CancellationFee, ReservationStatus.NoShow => res.NoShowFee, _ => 0m };
-        var refundable = StayMath.R2(res.DepositBalance - retained);
+        var refundable = StayMath.R2(res.DepositBalance - res.DepositApplied - retained);
         if (req.Amount > refundable + 0.004m) return Error.Validation($"At most {refundable:N2} can be refunded{(retained > 0 ? $" ({retained:N2} is kept as the fee)" : "")}.");
         var d = new ReservationDeposit { Id = req.Id, Reservation = res, ReservationId = res.Id, Amount = -StayMath.R2(req.Amount), Method = req.Method, Reference = req.Reference?.Trim(),
             Note = req.Reason.Trim(), RefundOfId = res.Deposits.Where(x => x.Amount > 0).OrderByDescending(x => x.ReceivedAt).FirstOrDefault()?.Id, ReceivedAt = _clock.UtcNow, ReceivedBy = _user.UserId };
@@ -509,13 +515,13 @@ public sealed class ReservationService
             lines, blockRows.Select(SetupService.ToDto).ToList());
     }
 
-    private Task<Reservation?> LoadAsync(Guid id, bool tracking, CancellationToken ct)
+    internal Task<Reservation?> LoadAsync(Guid id, bool tracking, CancellationToken ct)
     {
         var q = _db.Reservations.Include(r => r.Rooms).ThenInclude(x => x.Nights).Include(r => r.Deposits).Include(r => r.Guest).Where(r => r.Id == id);
         return (tracking ? q : q.AsNoTracking()).AsSplitQuery().FirstOrDefaultAsync(ct);
     }
 
-    private async Task<ReservationDto> DtoAsync(Guid id, CancellationToken ct)
+    internal async Task<ReservationDto> DtoAsync(Guid id, CancellationToken ct)
     {
         var r = (await _db.Reservations.AsNoTracking().Include(x => x.Rooms).ThenInclude(x => x.Nights).Include(x => x.Deposits).Include(x => x.Guest)
             .AsSplitQuery().FirstAsync(x => x.Id == id, ct));
