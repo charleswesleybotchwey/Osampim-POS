@@ -10,6 +10,10 @@ public sealed class CatalogueReader : ICatalogueReader
     private readonly CatalogueDbContext _db;
     public CatalogueReader(CatalogueDbContext db) => _db = db;
 
+    public async Task<IReadOnlyList<ProductSummary>> ListProductsAsync(Guid companyId, CancellationToken ct) =>
+        await _db.Products.AsNoTracking().Where(p => p.CompanyId == companyId).OrderBy(p => p.Name)
+            .Select(p => new ProductSummary(p.Id, p.Sku, p.Name, p.CategoryId, p.Category.Name, p.IsActive, p.TrackStock)).ToListAsync(ct);
+
     public async Task<ProductPricing?> GetPricingAsync(Guid productId, Guid companyId, Guid outletId, PriceLevel level, DateTimeOffset at, CancellationToken ct)
     {
         var map = await GetPricingAsync(new[] { productId }, companyId, outletId, level, at, ct);

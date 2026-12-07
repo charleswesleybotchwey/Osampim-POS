@@ -117,6 +117,24 @@ public sealed class StockMovement : Entity, IBranchScoped
 }
 
 /// <summary>Goods received note or adjustment voucher; its movements carry RefType "doc".</summary>
+/// <summary>
+/// Cost of goods sold per product on a bill (or returned by a restocking refund, negative), written with the stock issue
+/// so menu margins use the cost actually taken out of stock. Shared ingredients are split by each product's requirement.
+/// </summary>
+public sealed class SaleCost : Entity, IBranchScoped
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid OutletId { get; set; }
+    public string RefType { get; set; } = string.Empty;   // sale | refund
+    public Guid RefId { get; set; }
+    public string? RefNumber { get; set; }
+    public Guid ProductId { get; set; }
+    public decimal Qty { get; set; }      // product units, negative for returns
+    public decimal Cost { get; set; }     // negative for returns
+    public DateTimeOffset At { get; set; }
+}
+
 public sealed class StockDocument : Entity, IBranchScoped
 {
     public StockDocument() { }

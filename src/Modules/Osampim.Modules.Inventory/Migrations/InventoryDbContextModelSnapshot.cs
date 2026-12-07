@@ -453,6 +453,74 @@ namespace Osampim.Modules.Inventory.Migrations
                     b.ToTable("reorder_levels", "inventory");
                 });
 
+            modelBuilder.Entity("Osampim.Modules.Inventory.Domain.SaleCost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal>("Cost")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("cost");
+
+                    b.Property<Guid>("OutletId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("outlet_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("Qty")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("qty");
+
+                    b.Property<Guid>("RefId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ref_id");
+
+                    b.Property<string>("RefNumber")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("ref_number");
+
+                    b.Property<string>("RefType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("ref_type");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sale_costs");
+
+                    b.HasIndex("CompanyId", "At")
+                        .HasDatabaseName("ix_sale_costs_company_id_at");
+
+                    b.HasIndex("RefType", "RefId")
+                        .HasDatabaseName("ix_sale_costs_ref_type_ref_id");
+
+                    b.ToTable("sale_costs", "inventory");
+                });
+
             modelBuilder.Entity("Osampim.Modules.Inventory.Domain.StockCount", b =>
                 {
                     b.Property<Guid>("Id")

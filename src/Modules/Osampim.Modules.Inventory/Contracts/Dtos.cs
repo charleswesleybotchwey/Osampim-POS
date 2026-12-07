@@ -51,3 +51,13 @@ public sealed record RecipeLineDto(Guid ItemId, string? Sku, string? ItemName, s
 public sealed record RecipeDto(Guid? ProductId, Guid? ModifierId, IReadOnlyList<RecipeLineDto> Lines);
 public sealed record SaveRecipeLine(Guid ItemId, decimal Qty, string? Unit, decimal YieldPct = 100m);
 public sealed record SaveRecipeRequest(Guid? ProductId, Guid? ModifierId, List<SaveRecipeLine> Lines);
+
+// ---- Sprint 1.5 reports ----
+public sealed record QtyValue(decimal Qty, decimal Value);
+/// <summary>Stock movement summary for one item over a period: opening + every bucket = closing.</summary>
+public sealed record StockMovementSummaryRow(Guid ItemId, string Sku, string Name, string? Group, string BaseUnit,
+    QtyValue Opening, QtyValue Received, QtyValue TransferIn, QtyValue TransferOut, QtyValue Sold, QtyValue Returned, QtyValue Adjusted, QtyValue Wasted, QtyValue Closing);
+public sealed record StockMovementSummaryDto(DateOnly From, DateOnly To, Guid? LocationId, IReadOnlyList<StockMovementSummaryRow> Rows);
+public sealed record ProductCostRow(Guid ProductId, decimal Qty, decimal Cost);
+/// <summary>Cost of goods sold. TotalCost sums the per-product costs; StockIssued is the value the sale movements took out of stock (they match unless sales were posted before 1.5).</summary>
+public sealed record CostOfSalesDto(DateOnly From, DateOnly To, Guid? OutletId, decimal TotalCost, decimal StockIssued, IReadOnlyList<ProductCostRow> Products);

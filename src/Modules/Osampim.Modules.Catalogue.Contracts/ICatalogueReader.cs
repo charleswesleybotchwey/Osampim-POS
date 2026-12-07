@@ -10,8 +10,14 @@ public sealed record ProductPricing(
     decimal UnitPrice, PriceLevel LevelUsed, bool TaxExempt, bool TrackStock, bool IsActive,
     IReadOnlyList<ModifierOption> Modifiers);
 
+/// <summary>A product as listed in reports (name, category, state), without prices.</summary>
+public sealed record ProductSummary(Guid ProductId, string Sku, string Name, Guid CategoryId, string CategoryName, bool IsActive, bool TrackStock);
+
 public interface ICatalogueReader
 {
+    /// <summary>Every product of the tenant (active and inactive), for reports that must show items that did not sell.</summary>
+    Task<IReadOnlyList<ProductSummary>> ListProductsAsync(Guid companyId, CancellationToken ct);
+
     /// <summary>Resolves the product and its price for an outlet/level at a point in time. Null if the product does not exist or is not sold in the outlet.</summary>
     Task<ProductPricing?> GetPricingAsync(Guid productId, Guid companyId, Guid outletId, PriceLevel level, DateTimeOffset at, CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, ProductPricing>> GetPricingAsync(IEnumerable<Guid> productIds, Guid companyId, Guid outletId, PriceLevel level, DateTimeOffset at, CancellationToken ct);

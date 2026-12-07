@@ -14,8 +14,8 @@ public sealed class InventoryException : Exception
     public static InventoryException Conflict(string m) => new("conflict", m);
 }
 
-/// <summary>Where a movement comes from: a document, transfer, count, sale or refund.</summary>
-public sealed record PostRef(Guid CompanyId, Guid BranchId, string RefType, Guid RefId, string? RefNumber, string? Reason);
+/// <summary>Where a movement comes from: a document, transfer, count, sale or refund. At dates the movement (e.g. when an offline sale really closed); default now.</summary>
+public sealed record PostRef(Guid CompanyId, Guid BranchId, string RefType, Guid RefId, string? RefNumber, string? Reason, DateTimeOffset? At = null);
 
 /// <summary>
 /// The only code that writes stock. Every change is a StockMovement plus an update of the StockLevel cache and cost layers,
@@ -48,6 +48,7 @@ public sealed class StockLedger
         if (unitCost < 0) throw InventoryException.Validation($"Cost for {item.Name} cannot be negative.");
         var level = await LevelAsync(r.CompanyId, r.BranchId, item.Id, locationId, ct);
         var now = _clock.UtcNow;
+        var at = r.At ?? now;
 
         level.AvgCost = CostingEngine.NewAverage(level.Qty, level.AvgCost, qty, unitCost);
         level.Qty = CostingEngine.R4(level.Qty + qty);
@@ -59,11 +60,11 @@ public sealed class StockLedger
         {
             CompanyId = r.CompanyId, BranchId = r.BranchId, ItemId = item.Id, LocationId = locationId, Kind = kind, Qty = qty, UnitCost = CostingEngine.R4(unitCost),
             Value = CostingEngine.R4(qty * unitCost), BalanceAfter = level.Qty, Lot = lot, Expiry = expiry, RefType = r.RefType, RefId = r.RefId, RefNumber = r.RefNumber,
-            Reason = r.Reason, At = now, By = _user.UserId
+            Reason = r.Reason, At = at, By = _user.UserId
         };
         var layer = new StockLayer
         {
-            CompanyId = r.CompanyId, ItemId = item.Id, LocationId = locationId, ReceivedAt = now, Lot = lot, Expiry = expiry, QtyIn = qty, QtyRemaining = qty,
+            CompanyId = r.CompanyId, ItemId = item.Id, LocationId = locationId, ReceivedAt = at, Lot = lot, Expiry = expiry, QtyIn = qty, QtyRemaining = qty,
             UnitCost = CostingEngine.R4(unitCost), MovementId = movement.Id
         };
         movement.LayerId = layer.Id;
@@ -110,7 +111,7 @@ public sealed class StockLedger
         {
             CompanyId = r.CompanyId, BranchId = r.BranchId, ItemId = item.Id, LocationId = locationId, Kind = kind, Qty = -qty, UnitCost = qty == 0 ? 0 : CostingEngine.R4(cost / qty),
             Value = -cost, BalanceAfter = level.Qty, LayerId = single?.Id, Lot = single?.Lot, Expiry = single?.Expiry, RefType = r.RefType, RefId = r.RefId,
-            RefNumber = r.RefNumber, Reason = r.Reason, At = now, By = _user.UserId
+            RefNumber = r.RefNumber, Reason = r.Reason, At = r.At ?? now, By = _user.UserId
         };
         _db.StockMovements.Add(movement);
         return movement;

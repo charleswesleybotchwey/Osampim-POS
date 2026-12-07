@@ -21,6 +21,7 @@ public sealed class InventoryModule : IModule
         services.AddModuleDbContext<InventoryDbContext>(configuration, InventoryDbContext.SchemaName);
         services.AddScoped<StockLedger>();
         services.AddScoped<InventoryService>();
+        services.AddScoped<StockReportService>();
         services.AddScoped<SaleStockHandler>();
         services.AddScoped<IDomainEventHandler<OrderClosed>>(sp => sp.GetRequiredService<SaleStockHandler>());
         services.AddScoped<IDomainEventHandler<OrderRefunded>>(sp => sp.GetRequiredService<SaleStockHandler>());

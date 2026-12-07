@@ -43,7 +43,7 @@
 - Verified in a headless browser with mocked API at 1366×800, 1024×768 and 390×844.
 
 ## Still in Phase 1
-1.5 reports (1.2–1.4 are below).
+Nothing — Phase 1 (sprints 1.0–1.5) is complete; details per sprint below. Next: Phase 2 (front desk, restaurant & bar operations).
 
 ---
 
@@ -95,3 +95,22 @@
 - Drawer session cached for offline cash sales; closing is blocked while this cashier has waiting steps. Fixed: the "no session open" banner never appeared because the empty answer was `undefined`.
 - **Sync** page (badge in every header, user menu): server state, waiting, refused, last sync, clock correction; list with Retry / Discard (reason, supervisor). Settings → Terminals shows Online/Offline (3 missed heartbeats) and Up to date / waiting / refused per device.
 - Online-only by design: quotations, refunds, reversals, drawer open/close and movements, recalling held orders, new sign-ins (offline PIN sign-in arrives with 2.3).
+
+---
+
+# Sprint 1.5 — Basic reports (added 7 Dec 2026)
+
+## Backend
+- `ReportPeriod` (Shared): business days in the property time zone (`IClock.TimeZone`), inclusive, default today, max 400 days.
+- `ReportMath` (Sales, 3 tests): shares each bill's order discount and tax across its lines, residue to the largest line, so product net sales add up to the bill's net.
+- `SalesReportService` + `/api/reports/sales/{summary,products,cashiers}` (reports.view). Branch-scoped for terminal users, company-wide otherwise; optional outlet. Names from `IUserDirectory` (Identity, includes deleted users), outlets from `IBranchDirectory`, products/categories from `ICatalogueReader.ListProductsAsync` (zero-sales products included for slow sellers).
+- Inventory: `SaleCost` table (migration `SaleCosts`) — cost per product per bill written with the stock issue (shared ingredients split by each product's need; restocking refunds negative). `SaleStockHandler` refactored into pure `Requirements`/`SplitCosts` (1 test). Stock movements are now dated with the bill's close time (offline sales keep their real time), as Sprint 1.4 intended.
+- `StockReportService` + `/api/reports/stock/movements` (inventory.valuation) and `/cost-of-sales` (reports.financial).
+- Tests: report period (2), report maths (3), sale cost split (1) — 26 in total.
+
+## Frontend
+- **Reports** in the navigation (reports.view): Sales (KPIs, net sales by day / bills by hour, busy hours, by outlet, category and order type, takings by method, taxes), Products & margins (best sellers by net or qty, slow sellers incl. unsold, lowest margins; category and search filters; cost, margin and margin % for reports.financial; gross profit of costed products), Cashiers, Stock value (by location and group, negative-stock lines), Stock movement (qty or value view).
+- Period presets (today … last month) and custom dates, outlet or location filter, all kept in the URL.
+- Exports (reports.export): Excel workbook (own `.xlsx` writer on fflate — numbers stay numbers, money/qty/% formats, bold header and totals, frozen header; checked in openpyxl and LibreOffice), CSV, and Print / Save as PDF (A4 layout with KPI header).
+- Checked in a headless browser at 1366×900 and 390×844 with sample data.
+- Note: server-side PDF/XLSX rendering and scheduled e-mailed reports come with the report scheduler (Phase 4).

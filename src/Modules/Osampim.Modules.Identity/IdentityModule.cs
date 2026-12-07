@@ -19,6 +19,7 @@ public sealed class IdentityModule : IModule
         services.AddModuleDbContext<IdentityDbContext>(configuration, IdentityDbContext.SchemaName);
         services.AddScoped<TokenService>();
         services.AddScoped<AuthService>();
+        services.AddScoped<Osampim.Shared.Abstractions.IUserDirectory, UserDirectory>();
         services.AddScoped<IModuleSeeder, IdentitySeeder>();
     }
 

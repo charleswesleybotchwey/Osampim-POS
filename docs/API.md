@@ -37,6 +37,12 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 | GET | /system/info · /health | anon | |
 | GET/POST | /system/backups, /system/backups/run | system.backups.manage | |
 | GET | /system/audit | system.audit.view | filters: entityType, entityId, userId, from, to |
+| GET | /reports/sales/summary?from=&to=&outletId= | reports.view | business days (inclusive, property time zone; default today; ≤ 400 days). Bills by close date: gross, discounts, net (excl. tax and service), service charge, tax, total, average bill, covers, offline bills; refunds, voids, complimentary; tax lines; payments by method (received, refunded/reversed, net, by payment date); by day, hour, outlet, order type, category |
+| GET | /reports/sales/products?from=&to=&outletId= | reports.view | per product incl. active products with no sales: qty, bills, gross, discounts, net, tax (bill discount and tax shared out per line), refunded qty/amount |
+| GET | /reports/sales/cashiers?from=&to=&outletId= | reports.view | per user: bills, net, total, average, discounts, voids, refunds, complimentary, drawer sessions and cash variance |
+| GET | /reports/stock/cost-of-sales?from=&to=&outletId= | reports.financial | cost per product from `inventory.sale_costs`, total, and value issued by sale movements |
+| GET | /reports/stock/movements?from=&to=&locationId= | inventory.valuation | per item: opening, received, transfer in/out, sold, returned, adjusted, wasted, closing (qty and value) |
+| GET | /inventory/valuation?locationId= | inventory.valuation | stock value now (used by the Stock value report) |
 
 ### Sprint 1.1 — Catalogue & POS
 
@@ -97,7 +103,7 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 2.3 | /orders (cont.) | split/merge bills, send tickets, table binding |
 | 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
 | 4.3 | /payments/{id}/verify | provider-side verification via gateway |
-| 1.5 | /reports | sales, products, cashiers, stock; `?format=json|pdf|xlsx`; `/reports/schedules` |
+| 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
 | 2.1 | /frontdesk | room-types, rooms, rate-plans, availability, reservations (create/confirm/cancel/no-show), calendar |
 | 2.2 | /frontdesk/stays | check-in, check-out, room-move; /folios (postings, transfer, split, settle), /night-audit (run, report) |
 | 2.3 | /floors, /tables | layout CRUD, status, transfer, merge; waiter assignment |

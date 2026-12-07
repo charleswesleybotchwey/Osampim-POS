@@ -13,6 +13,18 @@ public static class InventoryEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
+        var reports = app.MapGroup("/api/reports/stock").WithTags("Reports");
+        reports.MapGet("/movements", async (DateOnly? from, DateOnly? to, Guid? locationId, StockReportService s, Osampim.Shared.Abstractions.IClock clock, CancellationToken ct) =>
+        {
+            var (p, error) = Osampim.Shared.Reporting.ReportPeriod.Resolve(from, to, clock.UtcNow, clock.TimeZone);
+            return p is null ? Results.Problem(error, statusCode: 400) : Results.Ok(await s.MovementSummaryAsync(p, locationId, ct));
+        }).RequireAuthorization(Permissions.InventoryValuation);
+        reports.MapGet("/cost-of-sales", async (DateOnly? from, DateOnly? to, Guid? outletId, StockReportService s, Osampim.Shared.Abstractions.IClock clock, CancellationToken ct) =>
+        {
+            var (p, error) = Osampim.Shared.Reporting.ReportPeriod.Resolve(from, to, clock.UtcNow, clock.TimeZone);
+            return p is null ? Results.Problem(error, statusCode: 400) : Results.Ok(await s.CostOfSalesAsync(p, outletId, ct));
+        }).RequireAuthorization(Permissions.ReportsFinancial);
+
         var g = app.MapGroup("/api/inventory").WithTags("Inventory");
         PageRequest P(int? page, int? size, int def = 100) => new(page ?? 1, size ?? def);
 

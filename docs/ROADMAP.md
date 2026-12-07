@@ -11,7 +11,7 @@ placeholder: a module is either absent from the navigation or fully functional.
 | | 1.2 ✅ Payments & cash | Cash drawer sessions (float, pay-in/out, blind count, variance with reason), refunds by item or amount, payment reversals, quotations → sales, cashier shift (X/Z) report, ESC/POS printing via the desktop app (Windows spooler + network 9100) with browser fallback, drawer kick | 03, 17, 23 (part) |
 | | 1.3 ✅ Inventory | Items, units & conversions, locations, receipts/issues/transfers, batch/expiry, FIFO & weighted average costing, stock counts & variance, recipe deductions, low-stock alerts | 08 |
 | | 1.4 ✅ Offline & sync | Terminal outbox replay, idempotent server endpoints, conflict handling, device status, local snapshot refresh | 22 |
-| | 1.5 Basic reports | Sales by period/outlet/cashier, best & slow sellers, margins, stock valuation & movement, exports (PDF/Excel) | 20 (part) |
+| | 1.5 ✅ Basic reports | Sales by period/outlet/cashier, best & slow sellers, margins, stock valuation & movement, exports (PDF/Excel) | 20 (part) |
 | **2 Hotel operations** | 2.1 Rooms & reservations | Room types, floors, rates (seasonal/weekend/corporate), reservation calendar, individual/group/corporate bookings, deposits, cancellations/no-shows | 04 |
 | | 2.2 Front desk & billing | Check-in/out, walk-ins, room transfers, folios, extra services, room charges from POS, night audit, corporate invoices | 04 |
 | | 2.3 Restaurant & tables | Floor plans, table status, waiter assignment, dine-in/takeaway/delivery/room service, transfers/merges, service charge & tips, stock-based availability | 05 |

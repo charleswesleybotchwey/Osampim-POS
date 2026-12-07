@@ -12,6 +12,8 @@ namespace Osampim.Modules.Inventory.Handlers;
 /// Deducts stock when a bill closes and returns it when a refund asks for restocking. Runs from the outbox
 /// (at-least-once), so it checks the ledger for the reference first and does nothing on a replay.
 /// Sales are never blocked by stock: the bill is already paid, so negative stock is allowed here and shows up in alerts.
+/// Movements are dated when the bill closed (an offline sale keeps its real time), and the cost taken out is recorded per
+/// product in <see cref="SaleCost"/> for margin reports.
 /// </summary>
 public sealed class SaleStockHandler : IDomainEventHandler<OrderClosed>, IDomainEventHandler<OrderRefunded>
 {
@@ -21,6 +23,9 @@ public sealed class SaleStockHandler : IDomainEventHandler<OrderClosed>, IDomain
 
     public SaleStockHandler(InventoryDbContext db, StockLedger ledger, ILogger<SaleStockHandler> log) { _db = db; _ledger = ledger; _log = log; }
 
+    /// <summary>One product line's need for one stock item.</summary>
+    public sealed record Need(int Line, Guid ProductId, decimal ProductQty, Guid ItemId, decimal ItemQty);
+
     public async Task HandleAsync(OrderClosed e, CancellationToken ct)
     {
         if (await _db.StockMovements.AnyAsync(m => m.RefType == "sale" && m.RefId == e.OrderId, ct)) return;
@@ -29,12 +34,20 @@ public sealed class SaleStockHandler : IDomainEventHandler<OrderClosed>, IDomain
 
         var needs = await RequirementsAsync(e.CompanyId, e.Lines.Select(l => (l.ProductId, l.Qty, l.TrackStock, (IReadOnlyList<Guid>)l.ModifierIds)).ToList(), ct);
         if (needs.Count == 0) return;
-        var itemIds = needs.Keys.ToList();
+        var itemIds = needs.Select(n => n.ItemId).Distinct().ToList();
         var items = await _db.Items.Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
-        var r = new PostRef(e.CompanyId, e.BranchId, "sale", e.OrderId, e.Number, "Sale");
-        foreach (var (itemId, qty) in needs)
-            if (items.TryGetValue(itemId, out var item) && qty > 0)
-                await _ledger.IssueAsync(r, item, location.Id, CostingEngine.R4(qty), MovementKind.Sale, allowNegative: true, ct);
+        var r = new PostRef(e.CompanyId, e.BranchId, "sale", e.OrderId, e.Number, "Sale", e.ClosedAt);
+        var unitCost = new Dictionary<Guid, decimal>();
+        foreach (var g in needs.GroupBy(n => n.ItemId))
+        {
+            var qty = CostingEngine.R4(g.Sum(n => n.ItemQty));
+            if (!items.TryGetValue(g.Key, out var item) || qty <= 0) continue;
+            var m = await _ledger.IssueAsync(r, item, location.Id, qty, MovementKind.Sale, allowNegative: true, ct);
+            unitCost[g.Key] = qty == 0 ? 0 : -m.Value / qty;
+        }
+        foreach (var c in SplitCosts(needs, unitCost))
+            _db.SaleCosts.Add(new SaleCost { CompanyId = e.CompanyId, BranchId = e.BranchId, OutletId = e.OutletId, RefType = "sale", RefId = e.OrderId, RefNumber = e.Number,
+                ProductId = c.ProductId, Qty = c.Qty, Cost = c.Cost, At = e.ClosedAt });
         await _db.SaveChangesAsync(ct);
     }
 
@@ -47,21 +60,37 @@ public sealed class SaleStockHandler : IDomainEventHandler<OrderClosed>, IDomain
 
         var needs = await RequirementsAsync(e.CompanyId, e.Lines.Select(l => (l.ProductId, l.Qty, true, (IReadOnlyList<Guid>)Array.Empty<Guid>())).ToList(), ct);
         if (needs.Count == 0) return;
-        var itemIds = needs.Keys.ToList();
+        var itemIds = needs.Select(n => n.ItemId).Distinct().ToList();
         var items = await _db.Items.Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
         var r = new PostRef(e.CompanyId, e.BranchId, "refund", e.RefundId, e.RefundNumber, $"Refund of {e.OrderNumber}");
-        foreach (var (itemId, qty) in needs)
+        var unitCost = new Dictionary<Guid, decimal>();
+        foreach (var g in needs.GroupBy(n => n.ItemId))
         {
-            if (!items.TryGetValue(itemId, out var item) || qty <= 0) continue;
-            var level = await _ledger.LevelAsync(e.CompanyId, e.BranchId, itemId, location.Id, ct);
+            var qty = CostingEngine.R4(g.Sum(n => n.ItemQty));
+            if (!items.TryGetValue(g.Key, out var item) || qty <= 0) continue;
+            var level = await _ledger.LevelAsync(e.CompanyId, e.BranchId, g.Key, location.Id, ct);
             var cost = level.AvgCost > 0 ? level.AvgCost : item.LastCost;
-            await _ledger.ReceiveAsync(r, item, location.Id, CostingEngine.R4(qty), cost, null, null, MovementKind.SaleReturn, ct);
+            await _ledger.ReceiveAsync(r, item, location.Id, qty, cost, null, null, MovementKind.SaleReturn, ct);
+            unitCost[g.Key] = cost;
         }
+        var now = DateTimeOffset.UtcNow;
+        foreach (var c in SplitCosts(needs, unitCost))
+            _db.SaleCosts.Add(new SaleCost { CompanyId = e.CompanyId, BranchId = e.BranchId, OutletId = e.OutletId, RefType = "refund", RefId = e.RefundId, RefNumber = e.RefundNumber,
+                ProductId = c.ProductId, Qty = -c.Qty, Cost = -c.Cost, At = now });
         await _db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Cost per product: each product pays for the share of every item it needed, at the item's issue cost.</summary>
+    public static IReadOnlyList<(Guid ProductId, decimal Qty, decimal Cost)> SplitCosts(IReadOnlyList<Need> needs, IReadOnlyDictionary<Guid, decimal> unitCost) =>
+        needs.GroupBy(n => n.ProductId).Select(g =>
+        {
+            // ProductQty repeats on every need of the same bill line; count each line once.
+            var qty = g.GroupBy(n => n.Line).Sum(x => x.First().ProductQty);
+            return (g.Key, qty, CostingEngine.R4(g.Sum(n => n.ItemQty * unitCost.GetValueOrDefault(n.ItemId))));
+        }).ToList();
+
     /// <summary>Recipe lines win; otherwise a stock-tracked product consumes 1 base unit of its linked item per unit sold. Modifier recipes add on top.</summary>
-    private async Task<Dictionary<Guid, decimal>> RequirementsAsync(Guid companyId, IReadOnlyList<(Guid ProductId, decimal Qty, bool TrackStock, IReadOnlyList<Guid> ModifierIds)> lines, CancellationToken ct)
+    private async Task<List<Need>> RequirementsAsync(Guid companyId, IReadOnlyList<(Guid ProductId, decimal Qty, bool TrackStock, IReadOnlyList<Guid> ModifierIds)> lines, CancellationToken ct)
     {
         var productIds = lines.Select(l => l.ProductId).Distinct().ToList();
         var modifierIds = lines.SelectMany(l => l.ModifierIds).Distinct().ToList();
@@ -70,18 +99,23 @@ public sealed class SaleStockHandler : IDomainEventHandler<OrderClosed>, IDomain
             .ToListAsync(ct);
         var linked = await _db.Items.AsNoTracking().Where(i => i.CompanyId == companyId && i.ProductId != null && productIds.Contains(i.ProductId.Value))
             .Select(i => new { i.Id, ProductId = i.ProductId!.Value }).ToListAsync(ct);
+        return Requirements(lines, recipes, linked.Select(l => (l.Id, l.ProductId)).ToList());
+    }
 
-        var needs = new Dictionary<Guid, decimal>();
-        void Add(Guid item, decimal q) => needs[item] = needs.GetValueOrDefault(item) + q;
-        foreach (var line in lines)
+    public static List<Need> Requirements(IReadOnlyList<(Guid ProductId, decimal Qty, bool TrackStock, IReadOnlyList<Guid> ModifierIds)> lines,
+        IReadOnlyList<RecipeLine> recipes, IReadOnlyList<(Guid ItemId, Guid ProductId)> linked)
+    {
+        var needs = new List<Need>();
+        for (var i = 0; i < lines.Count; i++)
         {
+            var line = lines[i];
             var productRecipe = recipes.Where(r => r.ProductId == line.ProductId).ToList();
             if (productRecipe.Count > 0)
-                foreach (var r in productRecipe) Add(r.ItemId, line.Qty * r.Qty / (r.YieldPct / 100m));
-            else if (line.TrackStock && linked.FirstOrDefault(i => i.ProductId == line.ProductId) is { } item)
-                Add(item.Id, line.Qty);
+                foreach (var r in productRecipe) needs.Add(new Need(i, line.ProductId, line.Qty, r.ItemId, line.Qty * r.Qty / (r.YieldPct / 100m)));
+            else if (line.TrackStock && linked.FirstOrDefault(i => i.ProductId == line.ProductId) is { ItemId: var itemId } && itemId != Guid.Empty)
+                needs.Add(new Need(i, line.ProductId, line.Qty, itemId, line.Qty));
             foreach (var mid in line.ModifierIds)
-                foreach (var r in recipes.Where(r => r.ModifierId == mid)) Add(r.ItemId, line.Qty * r.Qty / (r.YieldPct / 100m));
+                foreach (var r in recipes.Where(r => r.ModifierId == mid)) needs.Add(new Need(i, line.ProductId, line.Qty, r.ItemId, line.Qty * r.Qty / (r.YieldPct / 100m)));
         }
         return needs;
     }

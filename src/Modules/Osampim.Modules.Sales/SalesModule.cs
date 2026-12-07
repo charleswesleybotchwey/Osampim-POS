@@ -18,11 +18,13 @@ public sealed class SalesModule : IModule
         services.AddModuleDbContext<SalesDbContext>(configuration, SalesDbContext.SchemaName);
         services.AddScoped<CashSessionService>();
         services.AddScoped<OrderService>();
+        services.AddScoped<SalesReportService>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         OrderEndpoints.Map(endpoints);
         CashSessionEndpoints.Map(endpoints);
+        ReportEndpoints.Map(endpoints);
     }
 }

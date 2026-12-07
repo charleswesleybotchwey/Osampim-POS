@@ -20,6 +20,8 @@ public interface IClock
     DateTimeOffset UtcNow { get; }
     /// <summary>Local business time for the property (Africa/Accra by default).</summary>
     DateTimeOffset Now { get; }
+    /// <summary>The property's time zone; business days and report periods are counted in it.</summary>
+    TimeZoneInfo TimeZone { get; }
 }
 
 public sealed class SystemClock : IClock
@@ -32,4 +34,5 @@ public sealed class SystemClock : IClock
     }
     public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
     public DateTimeOffset Now => TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, _tz);
+    public TimeZoneInfo TimeZone => _tz;
 }

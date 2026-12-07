@@ -23,6 +23,7 @@ public sealed class InventoryDbContext : ModuleDbContext
     public DbSet<StockCount> Counts => Set<StockCount>();
     public DbSet<StockCountLine> CountLines => Set<StockCountLine>();
     public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
+    public DbSet<SaleCost> SaleCosts => Set<SaleCost>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -70,6 +71,14 @@ public sealed class InventoryDbContext : ModuleDbContext
             b.HasIndex(x => new { x.ItemId, x.LocationId, x.At });
             b.HasIndex(x => new { x.RefType, x.RefId });
             b.HasIndex(x => x.At);
+        });
+        mb.Entity<SaleCost>(b =>
+        {
+            b.ToTable("sale_costs"); b.HasKey(x => x.Id);
+            b.Property(x => x.RefType).HasMaxLength(16);
+            b.Property(x => x.RefNumber).HasMaxLength(24);
+            b.HasIndex(x => new { x.CompanyId, x.At });
+            b.HasIndex(x => new { x.RefType, x.RefId });
         });
         mb.Entity<StockDocument>(b =>
         {
