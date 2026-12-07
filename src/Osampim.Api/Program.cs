@@ -104,13 +104,19 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
 {
     using var scope = app.Services.CreateScope();
     var sp = scope.ServiceProvider;
-    await sp.GetRequiredService<InfrastructureDbContext>().Database.MigrateAsync();
-    await sp.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
-    await sp.GetRequiredService<OrganisationDbContext>().Database.MigrateAsync();
-    await sp.GetRequiredService<CatalogueDbContext>().Database.MigrateAsync();
-    await sp.GetRequiredService<SalesDbContext>().Database.MigrateAsync();
-    await sp.GetRequiredService<InventoryDbContext>().Database.MigrateAsync();
-    await sp.GetRequiredService<FrontDeskDbContext>().Database.MigrateAsync();
+    DbContext[] contexts =
+    {
+        sp.GetRequiredService<InfrastructureDbContext>(), sp.GetRequiredService<IdentityDbContext>(), sp.GetRequiredService<OrganisationDbContext>(),
+        sp.GetRequiredService<CatalogueDbContext>(), sp.GetRequiredService<SalesDbContext>(), sp.GetRequiredService<InventoryDbContext>(),
+        sp.GetRequiredService<FrontDeskDbContext>(),
+    };
+    foreach (var context in contexts)
+    {
+        // A module shipped without migrations would start with missing tables; stop here with a clear message instead.
+        if (!context.Database.GetMigrations().Any())
+            throw new InvalidOperationException($"{context.GetType().Name} has no EF migrations in its assembly. Add them (scripts/add-migration.ps1) before starting the server.");
+        await context.Database.MigrateAsync();
+    }
     foreach (var seeder in sp.GetServices<IModuleSeeder>().OrderBy(s => s.Order))
         await seeder.SeedAsync(sp, CancellationToken.None);
 }
