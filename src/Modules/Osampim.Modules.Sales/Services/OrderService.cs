@@ -66,6 +66,8 @@ public sealed class OrderService
             var t = _user.TerminalId is null ? null : await _terminals.FindByIdAsync(_user.TerminalId.Value, ct);
             branchId = t?.BranchId;
         }
+        // Head-office users without a home branch sell in the outlet they name: its branch applies.
+        branchId ??= (await _branches.ListOutletsAsync(null, ct)).FirstOrDefault(o => o.OutletId == outletId)?.BranchId;
         if (branchId is null) return Error.Validation("No branch in session.");
 
         // Prices are taken as of the capture time, so an offline sale keeps the price the customer saw.

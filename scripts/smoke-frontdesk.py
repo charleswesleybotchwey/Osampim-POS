@@ -91,7 +91,8 @@ products = call("GET", "/catalogue/products?pageSize=20", base=API)
 products = products["items"] if isinstance(products, dict) else products
 if outlets and products:
     oid = U()
-    order = call("PUT", f"/orders/{oid}", {"outletId": outlets[0]["id"], "type": "DineIn", "priceLevel": "Regular", "covers": 1, "discountType": "None", "discountValue": 0,
+    outlet = next((o for o in outlets if o["type"] in ("Restaurant", "Bar")), outlets[0])
+    order = call("PUT", f"/orders/{oid}", {"outletId": outlet["id"], "type": "DineIn", "priceLevel": "Regular", "covers": 1, "discountType": "None", "discountValue": 0,
                                            "lines": [{"id": U(), "productId": products[0]["id"], "qty": 1}]}, base=API)
     order = call("POST", f"/orders/{oid}/pay", {"payments": [{"id": U(), "method": "RoomCharge", "amount": order["total"], "folioId": stay["folioId"]}]}, base=API)
     assert order["status"] == "Closed", order["status"]

@@ -18,10 +18,11 @@ public sealed class CashSessionService
     private readonly ITerminalDirectory _terminals;
     private readonly ICurrentUser _user;
     private readonly IClock _clock;
+    private readonly IBranchDirectory _branches;
 
-    public CashSessionService(SalesDbContext db, INumberSequences numbers, ISettingsReader settings, ITerminalDirectory terminals, ICurrentUser user, IClock clock)
+    public CashSessionService(SalesDbContext db, INumberSequences numbers, ISettingsReader settings, ITerminalDirectory terminals, ICurrentUser user, IClock clock, IBranchDirectory branches)
     {
-        _db = db; _numbers = numbers; _settings = settings; _terminals = terminals; _user = user; _clock = clock;
+        _db = db; _numbers = numbers; _settings = settings; _terminals = terminals; _user = user; _clock = clock; _branches = branches;
     }
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
@@ -52,7 +53,8 @@ public sealed class CashSessionService
 
         var outletId = req.OutletId ?? _user.OutletId;
         if (outletId is null) return Error.Validation("An outlet is required.");
-        var branchId = _user.BranchId ?? (_user.TerminalId is null ? null : (await _terminals.FindByIdAsync(_user.TerminalId.Value, ct))?.BranchId);
+        var branchId = _user.BranchId ?? (_user.TerminalId is null ? null : (await _terminals.FindByIdAsync(_user.TerminalId.Value, ct))?.BranchId)
+            ?? (await _branches.ListOutletsAsync(null, ct)).FirstOrDefault(o => o.OutletId == outletId)?.BranchId;
         if (branchId is null) return Error.Validation("No branch in session.");
 
         var session = new CashSession(req.Id)
