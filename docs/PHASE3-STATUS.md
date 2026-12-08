@@ -41,3 +41,22 @@
 ### Notes
 - CI: `ci-workflow.yml` now also checks and applies `ProcurementDbContext`; copy it to `.github/workflows/ci.yml`.
 - Existing databases: check the Procurement Officer, Storekeeper and Accountant roles in Settings → Roles if they were changed. Approvals of orders, invoices on hold and payments are by design not available to the person who raised them.
+
+## Sprint 3.3 — HR & payroll (added 8 Dec 2026)
+
+### Backend
+- New `Hr` module (schema `hr`, migration `20261208180000_Initial`): employees with pay items, pay components, salary structures, shifts, roster, attendance, leave types and requests, public holidays, loans and advances, payroll runs with payslips and lines, appraisals with scores, staff meals. Seeds standard components, leave types (Labour Act minimums: 15 days annual, 12 weeks maternity), four shifts and fixed-date Ghana public holidays.
+- Payroll rules (`HrMath`, all configurable under Settings → System `hr.*`): SSNIT 5.5% employee / 13% employer on basic; PAYE through the GRA monthly bands from January 2024 on taxable pay less employee SSNIT; 25% flat for non-residents; overtime at basic ÷ 176 h × 1.5; proration for joiners and leavers; unpaid leave by working days; loans and charged meals recovered without taking net below zero.
+- Payroll posts through `IJournalPoster`; money accounts are checked through `IPayablesGateway`. Accounting gained Staff loans and advances, Other payroll deductions payable and Staff meal recoveries.
+- Separation of duties: leave, loans, payroll approval, appraisals — never by the person concerned or the one who raised it.
+- Tests: PAYE bands, payslip (SSNIT, taxable pay, PAYE, net), proration, unpaid leave, overtime, casual pay, exemptions, loan/meal capping, working days, lateness and overtime, overnight shifts, punch pairing, holidays (Farmers' Day, observed days) — 69 passing.
+- CI smoke (`scripts/smoke-hr.py`, after the procurement smoke): employee rules, PIN and badge clocking, manager record with lateness and overtime, overtime approval, biometric import, portal leave with balance and overlap checks and second-person approval, loan payout, meals beyond the allowance, payroll checked line by line against the GRA bands, approval by someone else, locked attendance, payment, portal payslip/loan/appraisal acknowledgement, trial balance.
+
+### Frontend
+- **People** area: employees (editor with personal, job and leave balances, pay with allowances/deductions and salary structures, PIN, QR badge printing, portal login, end of employment), attendance (records, overtime approval, manager entries, biometric import, summary with absences and lateness), roster (week grid with shift colours, leave and holidays, copy last week), leave (approve/refuse, HR entry), payroll (prepare, payslips, approve, record payment; Excel exports of the register, SSNIT and PAYE schedules and the bank/MoMo list; payslip printing), loans and advances, staff meals (badge scanner), appraisals, setup.
+- **Clock in**: terminal page with badge scanning and a staff-number/PIN pad. **My work**: self-service portal (clock in/out, leave balances and requests, shifts, recent clock-ins, payslips, loans, appraisals).
+
+### Notes
+- CI: `ci-workflow.yml` now also checks and applies `HrDbContext`; copy it to `.github/workflows/ci.yml`.
+- Check the PAYE bands and SSNIT rates against GRA/SSNIT before the first live payroll, and add Easter and the Eids (and any new holidays) in People → Setup each year.
+- Existing roles: HR Manager prepares payroll data; payroll approval and payment are with the General Manager and Accountant as set in Settings → Roles. Link each employee to their login for the portal.

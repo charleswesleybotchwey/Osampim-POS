@@ -32,6 +32,12 @@ import { OrdersPage } from '@/features/procurement/OrdersPage'
 import { OverviewPage as ProcurementOverviewPage, QuotationsPage } from '@/features/procurement/SourcingPages'
 import { InvoicesPage as SupplierInvoicesPage, PaymentsPage as SupplierPaymentsPage, ReceivingPage } from '@/features/procurement/SettlementPages'
 import { BudgetsPage, SuppliersPage } from '@/features/procurement/SupplierPages'
+import { HrLayout } from '@/features/hr/shared'
+import { EmployeesPage } from '@/features/hr/EmployeesPage'
+import { AttendancePage, RosterPage } from '@/features/hr/TimePages'
+import { LoansPage, PayrollPage } from '@/features/hr/PayPages'
+import { AppraisalsPage, LeavePage, MealsPage, SetupPage as HrSetupPage } from '@/features/hr/PeoplePages'
+import { ClockPage, MePage } from '@/features/hr/SelfPages'
 import { BoardPage } from '@/features/housekeeping/BoardPage'
 import { MyRoomsPage } from '@/features/housekeeping/MyRoomsPage'
 import { MinibarPage } from '@/features/housekeeping/MinibarPage'
@@ -165,6 +171,28 @@ export const router = createBrowserRouter([
               },
             ],
           },
+          {
+            element: <RequirePermission permission="hr.view" />,
+            children: [
+              {
+                path: '/hr',
+                element: <HrLayout />,
+                children: [
+                  { index: true, element: <Navigate to="employees" replace /> },
+                  { path: 'employees', element: <EmployeesPage /> },
+                  { path: 'attendance', element: <AttendancePage /> },
+                  { path: 'roster', element: <RosterPage /> },
+                  { path: 'leave', element: <LeavePage /> },
+                  { element: <RequirePermission permission="payroll.view" />, children: [{ path: 'payroll', element: <PayrollPage /> }, { path: 'loans', element: <LoansPage /> }] },
+                  { path: 'meals', element: <MealsPage /> },
+                  { element: <RequirePermission permission="hr.employees.manage" />, children: [{ path: 'appraisals', element: <AppraisalsPage /> }] },
+                  { path: 'setup', element: <HrSetupPage /> },
+                ],
+              },
+            ],
+          },
+          { element: <RequirePermission permission="hr.attendance.clock" />, children: [{ path: '/clock', element: <ClockPage /> }] },
+          { element: <RequirePermission permission="hr.self" />, children: [{ path: '/me', element: <MePage /> }] },
           {
             element: <RequirePermission permission="housekeeping.view" />,
             children: [

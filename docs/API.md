@@ -184,6 +184,31 @@ Automatic journals: `OrderClosed` (tenders with tips, tips payable, service char
 
 Accounts payable bills (`IPayablesGateway`, Accounting.Contracts) can now be debit notes (negative, numbered DN-), which cannot be paid but are set off against bills. Purchase returns (`MovementKind.PurchaseReturn`, numbered RTN-) post against GRNI. New account 5050 Purchase price variance (mapping `purchase_variance`) is added to existing charts at start-up.
 
+#### Sprint 3.3 — HR & payroll (`/api/hr`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /settings | hr.view | departments, SSNIT %, PAYE bands, non-resident rate, monthly hours, overtime multiplier, late grace, work days, meal allowance and value, default annual leave |
+| GET, POST, PUT | /employees?search=&department=&status= · /employees/{id} | hr.view / hr.employees.manage | EMP- number; personal (Ghana Card unique, SSNIT no.), job, type (Permanent/Contract/Casual/Intern), monthly basic or hourly rate (casual), pay method (bank/MoMo/cash with details), SSNIT exempt, non-resident, annual leave, linked login, recurring `payItems[{componentId, amount, percent}]`; list shows on leave / clocked in today |
+| POST | /employees/{id}/pin · /badge · /terminate · /reinstate · /structure | hr.employees.manage | PIN 4–8 digits (hashed); new QR badge token; end `{endDate, reason}`; apply a salary structure `{structureId}` |
+| GET | /employees/{id}/leave-balances?year= | hr.view | entitlement (annual pro rata in the hiring year), taken, pending, remaining per type |
+| GET, POST, PUT | /components · /structures · /shifts · /leave-types · /holidays (DELETE /holidays/{id}) | hr.view / employees.manage (shifts: hr.rosters.manage) | allowances/deductions (taxable flag); grades with basic + items; shifts (overnight allowed, break); leave types (days/year, paid, calendar days, employee entitlement); public holidays (fixed Ghana dates seeded for this and next year, weekend ones observed on Monday) |
+| POST | /clock | hr.attendance.clock | `{employeeNumber, pin}` or `{qrToken}`: clocks in (matched to the nearest rostered shift; late beyond the grace) or out (worked minutes less break, overtime beyond the shift end) |
+| GET | /attendance?from=&to=&employeeId= · /attendance/summary?from=&to= | hr.view | records; per employee days, rostered days, absences, late days/minutes, hours, overtime (approved) |
+| POST | /attendance · /attendance/{id}/overtime · /attendance/import | hr.attendance.manage | manager record/correction `{id, employeeId, clockIn, clockOut?, reason}`; approve overtime `{approve}`; biometric punches `{punches[{employeeNumber, at}]}` (first/last of the day; recorded days skipped; unknown numbers listed). Months with approved payroll are locked |
+| GET, PUT, POST | /roster?from=&to=&department= · /roster · /roster/copy | hr.view / hr.rosters.manage | grid with shifts, approved leave and holidays; set cells `{cells[{employeeId, date, shiftTypeId?}], clear}`; copy a week `{fromWeek, toWeek}` |
+| GET, POST | /leave?status=&employeeId=&year= · /leave | hr.view / hr.leave.approve | HR enters leave for an employee `{id, employeeId, leaveTypeId, from, to, reason}`; working days (or calendar days) less holidays; no overlaps; paid types within the balance |
+| POST | /leave/{id}/decide · /cancel | hr.leave.approve | not by the employee or requester; unpaid leave into an approved payroll month refused; started leave cannot be cancelled |
+| GET, POST, DELETE | /payroll?year= · /payroll/{id} · /payroll | payroll.view / payroll.run | prepare `{year, month}` for the branch (re-preparing replaces the draft): basic prorated for joiners/leavers and unpaid leave, casual hours × rate, allowances, approved overtime (basic ÷ monthly hours × multiplier), SSNIT on basic, PAYE on taxable pay less employee SSNIT through the bands (flat for non-residents), deductions, charged meals, loan instalments; net never below zero |
+| POST | /payroll/{id}/approve · /pay | payroll.approve / payroll.pay | approve (not the preparer): loans reduced, journal Dr salaries + employer SSNIT / Cr SSNIT payable, PAYE payable, staff loans (employee party), other deductions, staff meal recoveries, net pay owed; pay `{paidFromAccountId, date?}`: Dr net pay owed / Cr cash, bank or MoMo |
+| GET, POST | /loans?status=&employeeId= · /loans | payroll.view / payroll.run | `{id, employeeId, kind Loan|Advance, amount, instalment, startPeriod (yyyymm), reason}` (one pending per employee; an advance is recovered at once) |
+| POST | /loans/{id}/decide | payroll.approve | `{approve, note, paidFromAccountId}` not by the requester/employee; approval pays out (Dr staff loans / Cr money account) |
+| GET, POST | /meals?from=&to= · /meals | hr.view / hr.attendance.clock | record by badge or staff number `{id, employeeNumber|qrToken|employeeId, meal}`; one of each meal a day; beyond the daily allowance it is charged |
+| GET, POST, PUT | /appraisals · /appraisals/{id} · /appraisals/{id}/share | hr.employees.manage | scores 1–5 per criterion (average is the overall), strengths, improvements, goals; not of yourself; shared ones are read-only |
+| GET, POST | /me · /me/clock · /me/leave · /me/leave/{id}/cancel · /me/loans · /me/appraisals/{id}/acknowledge | hr.self (clock: attendance.clock, leave: hr.leave.request) | the signed-in user's linked employee: profile, balances, requests, last month's attendance, next two weeks' roster, payslips of approved runs, loans, shared appraisals |
+
+New accounts: 1150 Staff loans and advances (`staff_loans`), 2530 Other payroll deductions payable (`payroll_deductions`), 4210 Staff meal recoveries (`staff_meals`); payroll keys are now labelled in the posting map.
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |
@@ -246,7 +271,6 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
 | 3.6 | /accounting (cont.) | budgets, cost centres, income statement, balance sheet, cash flow, year-end close |
-| 3.3 | /hr | departments, employees, attendance (clock, device import), shifts, rosters, leave; /payroll runs, payslips, loans, statutory-rates |
 | 3.4 | /vendors | vendors, contracts, utility-readings, statements, settlements; vendor-portal endpoints scoped to the vendor |
 | 3.5 | /maintenance, /assets, /events | tickets, worklogs, meters, PM schedules; venues, bookings, packages, event-payments |
 | 4.x | /crm, /public | guests, loyalty, vouchers, campaigns; public booking & QR ordering (separate anonymous surface with its own rate limits) |

@@ -178,3 +178,6 @@ assert round(tb["totalDebit"], 2) == round(tb["totalCredit"], 2)
 ppv = next(r for r in tb["rows"] if r["code"] == "5050")
 assert round(ppv["debit"] - ppv["credit"], 2) == 240, ppv
 print("procurement smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-hr.py"), run_name="__main__")

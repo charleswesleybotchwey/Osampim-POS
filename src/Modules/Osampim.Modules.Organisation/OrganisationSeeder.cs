@@ -106,6 +106,17 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "procurement.default_tax_percent", Value = "20", Description = "Input VAT and levies assumed on new order lines, %" },
             new Setting { Key = "procurement.budget_control", Value = "warn", Description = "Department budgets: warn, block (refuse to go over) or off" },
             new Setting { Key = "procurement.over_receipt_percent", Value = "0", Description = "Deliveries may exceed the ordered quantity by this %" },
+            new Setting { Key = "hr.ssnit_employee_percent", Value = "5.5", Description = "Employee SSNIT contribution, % of basic salary" },
+            new Setting { Key = "hr.ssnit_employer_percent", Value = "13", Description = "Employer SSNIT contribution, % of basic salary" },
+            new Setting { Key = "hr.paye_bands", Value = "490:0,110:5,130:10,3166.67:17.5,16000:25,30520:30,*:35", Description = "Monthly PAYE bands, width:rate% from the lowest (GRA table from Jan 2024); * = everything above" },
+            new Setting { Key = "hr.nonresident_paye_percent", Value = "25", Description = "Flat PAYE rate for non-resident employees, %" },
+            new Setting { Key = "hr.monthly_hours", Value = "176", Description = "Hours in a working month (basic ÷ this = hourly rate for overtime)" },
+            new Setting { Key = "hr.overtime_multiplier", Value = "1.5", Description = "Overtime is paid at the hourly rate times this" },
+            new Setting { Key = "hr.late_grace_minutes", Value = "10", Description = "Clock-ins this many minutes after the shift start are not late; also the overtime threshold" },
+            new Setting { Key = "hr.work_days", Value = "Mon,Tue,Wed,Thu,Fri", Description = "Working days for leave and unpaid-leave deductions" },
+            new Setting { Key = "hr.annual_leave_days", Value = "15", Description = "Default annual leave (working days) for new employees" },
+            new Setting { Key = "hr.staff_meals_per_day", Value = "1", Description = "Free staff meals per day; more are charged and recovered at payroll" },
+            new Setting { Key = "hr.staff_meal_value", Value = "25", Description = "Value of a staff meal, for charging and cost reports" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

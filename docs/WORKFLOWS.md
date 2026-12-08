@@ -99,6 +99,15 @@ As built (Sprint 3.1): months are **Open** or **Locked** (accounting.periods.man
 * Returns: stock from a GRN goes back to the supplier (Dr GRNI / Cr inventory). If it was already invoiced, a debit note comes back to payables (Dr AP / Cr GRNI and input tax) and is set off against the supplier's next bill.
 * Payment: request payment of a bill from a cash, bank or MoMo account → someone other than the requester approves, which pays it through payables (or rejects with a reason). Requests cannot exceed what is unpaid and not already requested.
 
+## 15. HR & payroll (Sprint 3.3)
+* Employee: record with job, pay (monthly basic or hourly for casuals), bank/MoMo details, recurring allowances and deductions (or a salary structure), a clock-in PIN and a QR badge, and optionally the login used for the self-service portal.
+* Roster → clocking: the week's shifts are set per person (or copied from last week). At the clock-in terminal staff scan their badge or type staff number + PIN; the clock-in is matched to the rostered shift, so lateness (beyond the grace) and overtime (beyond the shift end) are measured. Biometric readers' punches can be imported. Managers correct missed or wrong records with a reason, and approve overtime; only approved overtime is paid.
+* Leave: requested in the portal (or entered by HR), counted in working days without public holidays (maternity in calendar days), checked against the year's balance and refused if it overlaps; someone other than the employee approves. Unpaid leave reduces basic pay by the working days missed.
+* Loans and advances: asked for in the portal or by HR; approval by someone else pays the money out from cash, bank or MoMo; payroll recovers the instalments (never more than the balance, and never taking net pay below zero).
+* Staff meals: badge or staff number at the canteen; the daily allowance is free, extra meals are charged and recovered at payroll.
+* Payroll: prepare the month (recalculate as often as needed) → someone other than the preparer approves it, which locks that month's attendance and posts the journal → record the payment once the bank or MoMo bulk transfer is made. Exports: payroll register, SSNIT schedule (tier 1/tier 2), PAYE schedule for GRA, bank/MoMo payment list; payslips print one per page.
+* Appraisals: scored, shared with the employee, acknowledged with a comment in the portal.
+
 ## 12. Offline replay (Sprint 1.4)
 1. A sale step (save order, hold, void, pay) is sent directly. If the server cannot be reached and the terminal allows offline sales, the step goes into the IndexedDB outbox with a new `uuid`, the cashier, a label and the capture time (device clock corrected by the heartbeat). The till continues with locally computed totals and prints a receipt marked "recorded offline" with the terminal number (T01-000123).
 2. Later steps of an order that already has queued steps are queued behind them, even when the server is back, so the order of events is kept. Successive saves of the same order collapse into one.
