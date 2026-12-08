@@ -55,9 +55,13 @@ public sealed class PurchaseStock : IPurchaseStock
         Map(await _inventory.AdjustAsync(new AdjustmentRequest(documentId, locationId, MovementKind.PurchaseReturn, reason, null,
             lines.Select(l => new StockLineRequest(l.ItemId, l.Qty, null, null, l.Lot, l.Expiry)).ToList()), ct));
 
-    public async Task<Result<PurchaseStockResult>> IssueAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct) =>
-        Map(await _inventory.AdjustAsync(new AdjustmentRequest(documentId, locationId, MovementKind.Issue, reason, null,
+    /// <summary>Stock taken out for a department (e.g. maintenance spares). Value is the cost of the goods issued, as a positive amount.</summary>
+    public async Task<Result<PurchaseStockResult>> IssueAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct)
+    {
+        var r = Map(await _inventory.AdjustAsync(new AdjustmentRequest(documentId, locationId, MovementKind.Issue, reason, null,
             lines.Select(l => new StockLineRequest(l.ItemId, l.Qty, null, null, l.Lot, l.Expiry)).ToList()), ct));
+        return r.IsSuccess ? r.Value with { Value = Math.Abs(r.Value.Value) } : r;
+    }
 
     public async Task<IReadOnlyList<PurchaseLocationInfo>> LocationsAsync(Guid branchId, CancellationToken ct) =>
         await _db.Locations.AsNoTracking().Where(l => l.CompanyId == CompanyId && l.BranchId == branchId && l.IsActive).OrderByDescending(l => l.IsDefault).ThenBy(l => l.Name)
