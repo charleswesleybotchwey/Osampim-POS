@@ -37,6 +37,14 @@ for _ in range(30):
     if sales["total"] > 0: break
     time.sleep(1)
 assert sales["total"] > 0, "no sales journals were posted"
+# A goods receipt into the main store gives the stock poster something to journal (Dr inventory / Cr goods received not invoiced).
+store = next(l for l in call("GET", "/inventory/locations") if l["kind"] == "MainStore")
+item = call("POST", "/inventory/items", {"sku": "ACC-RICE", "name": "Rice 50kg (accounts test)", "group": "Dry store", "baseUnit": "bag",
+                                         "costing": "Average", "trackBatches": False, "trackExpiry": False, "productId": None, "barcode": None,
+                                         "lastCost": 600, "isActive": True, "units": None, "reorderLevels": None})
+call("POST", "/inventory/receipts", {"id": U(), "locationId": store["id"], "supplier": "Makola Wholesale", "reference": "INV-ACC-1", "notes": None,
+                                     "lines": [{"itemId": item["id"], "qty": 4, "unit": None, "unitCost": 600, "lot": None, "expiry": None}]})
+time.sleep(1)
 run = call("POST", f"{A}/auto-post")
 print("auto-post:", run)
 fo = call("GET", f"{A}/journals?source=FrontOffice")

@@ -28,12 +28,13 @@ public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainE
     private readonly IBranchDirectory _branches;
     private readonly ITaxDirectory _taxes;
     private readonly IClock _clock;
+    private readonly AutoPostOptions _options;
     private readonly ILogger<AutoPostService> _log;
 
     public AutoPostService(AccountingDbContext db, LedgerService ledger, ISalesLedger sales, IStockLedger stock, IFrontOfficeLedger frontOffice, IBranchDirectory branches,
-        ITaxDirectory taxes, IClock clock, ILogger<AutoPostService> log)
+        ITaxDirectory taxes, IClock clock, ILogger<AutoPostService> log, AutoPostOptions options)
     {
-        _db = db; _ledger = ledger; _sales = sales; _stock = stock; _frontOffice = frontOffice; _branches = branches; _taxes = taxes; _clock = clock; _log = log;
+        _db = db; _ledger = ledger; _sales = sales; _stock = stock; _frontOffice = frontOffice; _branches = branches; _taxes = taxes; _clock = clock; _log = log; _options = options;
     }
 
     private DateOnly LocalDate(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, _clock.TimeZone).DateTime);
@@ -89,7 +90,7 @@ public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainE
         return s;
     }
 
-    /// <summary>Stock value moved, posted per local day up to two minutes ago (a later run picks up the rest of the day as its own window).</summary>
+    /// <summary>Stock value moved, posted per local day up to a short lag ago (two minutes by default) (a later run picks up the rest of the day as its own window).</summary>
     private async Task<int> StockAsync(BranchInfo b, List<string> notes, CancellationToken ct)
     {
         var state = await StateAsync($"stock:{b.BranchId}", async () =>
@@ -99,7 +100,7 @@ public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainE
             var local = TimeZoneInfo.ConvertTime(first.Value, _clock.TimeZone);
             return new DateTimeOffset(local.Date, local.Offset);   // start of that day
         }, ct);
-        var end = _clock.UtcNow.AddMinutes(-2);
+        var end = _clock.UtcNow - _options.StockLag;
         var posted = 0;
         for (var i = 0; i < 400 && state.Watermark < end; i++)
         {
@@ -168,3 +169,6 @@ public sealed class AutoPostWorker : BackgroundService
         }
     }
 }
+
+/// <summary>How far behind "now" the stock poster stays, so movements still being saved are not skipped (Accounting:StockLagSeconds, default 120).</summary>
+public sealed record AutoPostOptions(TimeSpan StockLag);

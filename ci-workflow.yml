@@ -66,6 +66,7 @@ jobs:
           Jwt__Key: ci-only-key-0123456789abcdef0123456789abcdef
           ASPNETCORE_ENVIRONMENT: Development
           Backups__Enabled: "false"
+          Accounting__StockLagSeconds: "0"
         run: |
           dotnet run --project src/Osampim.Api -c Release > api.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5000/health && break; sleep 2; done
