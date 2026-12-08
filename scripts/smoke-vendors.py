@@ -1,6 +1,7 @@
 """CI smoke test for vendors and tenants (Sprint 3.4): a concessionaire with its own outlet and login, confinement of the vendor user to that
 outlet (sales, products, stock locations, reports), vendor sales held in "vendor sales" instead of hotel revenue, contract with a revenue
 share, meter readings, a one-off charge, the monthly statement (prepare, issue, journal) and settlement, the vendor portal and performance."""
+import base64
 import json, sys, time, uuid, datetime, urllib.request, urllib.error
 
 API = "http://localhost:5000/api"
@@ -53,7 +54,7 @@ call("POST", f"{V}/{vendor['id']}/contracts", {"startDate": iso(today), "endDate
                                               "minimumMonthlyCommission": 0, "commissionOnNetSales": True, "securityDeposit": 0, "notes": None}, expect=409)
 doc = call("POST", f"{V}/{vendor['id']}/documents", {"id": U(), "name": "contract.txt", "kind": "Signed contract", "contentType": "text/plain",
                                                    "data": "U2lnbmVkIGNvbmNlc3Npb24gYWdyZWVtZW50", "expiresOn": None})
-assert doc["size"] == 26, doc
+assert doc["size"] == len(base64.b64decode("U2lnbmVkIGNvbmNlc3Npb24gYWdyZWVtZW50")), doc
 
 # The vendor sells its own product, in its own outlet only
 cat = call("GET", "/catalogue/categories")[0]
