@@ -1,0 +1,68 @@
+# Osampim on a cloud server (Hetzner or any Ubuntu VPS): PostgreSQL + API/web + Caddy for automatic HTTPS.
+# Run ./setup.sh once; it writes .env (passwords, domain) and starts everything. The database is never exposed to the internet.
+name: osampim
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: osampim
+      POSTGRES_USER: osampim
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup.sh first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U osampim -d osampim"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    image: osampim-api:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=osampim;Username=osampim;Password=${POSTGRES_PASSWORD}"
+      Jwt__Key: ${JWT_KEY:?run setup.sh first}
+      Seed__CompanyName: ${COMPANY_NAME:-Osampim Hotel}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?run setup.sh first}
+      Deployment__TimeZone: ${TIME_ZONE:-Africa/Accra}
+      Proxy__Enabled: "true"
+      Swagger__Enabled: "false"
+      Backups__Enabled: "true"
+      Backups__Directory: /app/backups
+      Backups__KeepDays: ${BACKUP_KEEP_DAYS:-30}
+    expose:
+      - "5000"
+    volumes:
+      - ./backups:/app/backups
+      - logs:/app/logs
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      DOMAIN: ${DOMAIN:?run setup.sh first}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  logs:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,95 @@
+# Deploying Osampim — four ways
+
+The system is one server program (API + web app + PostgreSQL database). Every device — browser, phone, tablet,
+desktop till — opens that server. The four options below differ only in **where the server runs**. The client
+can start with one and move to another later: the data moves with a backup and restore.
+
+| | 1. On-site PC | 2. On-site + remote access | 3. Free cloud (trial) | 4. Cloud server (Hetzner/VPS) |
+|---|---|---|---|---|
+| Running cost | none (PC + power) | none | none | small monthly VPS fee (+ domain, optional) |
+| Works when the internet is down | **yes** (whole hotel keeps selling) | yes inside the hotel | no | no (tills queue sales offline up to 72 h, then sync) |
+| Reach from outside the hotel | no | yes, private (Tailscale) | yes | yes |
+| Phones install it as an app (needs https) | no — browser use only | **yes** | yes | yes |
+| Several branches on one system | no | no | demo only | **yes** |
+| Who looks after the machine | the hotel (UPS, backups to USB) | the hotel | the providers | you / the provider |
+| Speed | fastest (local network) | fast | sleeps when idle | good (depends on the hotel's internet) |
+| Best for | single hotel, unreliable internet, tight budget | single hotel whose owner checks reports from home | demos, training, trials | groups, owners who want no hardware on site |
+
+**Recommendation for most Ghanaian single properties:** option 1, adding option 2 once anyone needs remote
+access or phone installs. **For groups or hotels with dependable fibre:** option 4.
+
+---
+
+## Option 1 — On-site Windows PC
+
+What you need: a Windows 10/11 PC (or server) that stays on, 8 GB RAM, SSD, on a UPS; the hotel Wi-Fi/LAN.
+
+1. Download the **osampim-server-windows** artifact from the latest green CI run (GitHub → Actions → the run →
+   Artifacts) and unzip it on the PC.
+2. Install **PostgreSQL 16** for Windows (postgresql.org/download/windows). Keep port 5432; note the password for
+   the `postgres` user.
+3. Open **Terminal (Admin)** in the unzipped `Osampim-Server` folder and run
+   `powershell -ExecutionPolicy Bypass -File .\install-server.ps1`
+   It creates the database and its own login, writes new secret keys, installs the **OsampimPos** Windows service
+   (starts with the PC, restarts itself after a crash), opens port 5000 to the private network, turns on nightly
+   backups (`C:\Osampim\Backups`) and prints the address and first admin password.
+4. In the router, give the PC a **fixed IP** (DHCP reservation). Staff open `http://<that-ip>:5000`.
+5. Tills: install the desktop app and enter the same address.
+6. Off-site copy of backups: `backup.ps1 -Destination E:\OsampimBackups` (USB/NAS/OneDrive folder); schedule it
+   daily in Task Scheduler.
+
+Upgrade: unzip the newer package and run `install-server.ps1` again — settings and data are kept.
+
+Limits: browsers only allow installing the app and its offline mode on `https` addresses, so on plain
+`http://<ip>:5000` phones use it in the browser. The desktop app is not affected. Option 2 removes the limit.
+
+## Option 2 — On-site PC with private remote access (Tailscale)
+
+On top of option 1, free for small teams, nothing opened to the public internet.
+
+1. Install **Tailscale** on the server PC and sign in (tailscale.com/download).
+2. In the Tailscale admin console → DNS: enable **MagicDNS** and **HTTPS certificates** (once).
+3. On the server run `powershell -ExecutionPolicy Bypass -File .\enable-remote-access.ps1` — it prints an address
+   like `https://osampim-server.tail1234.ts.net`.
+4. Owner/managers install Tailscale on their phone or laptop and sign in (or are invited). They open that https
+   address from anywhere; phones can install the app from it.
+
+## Option 3 — Free cloud trial (Render + Neon)
+
+See `deploy/free-cloud/README.md`. Free web services sleep when nobody uses them and free plans change, so use
+this for demos and training, not for a live hotel.
+
+## Option 4 — Cloud server (Hetzner Cloud or any Ubuntu VPS)
+
+What you need: an Ubuntu 24.04 server with 2 vCPU / 4 GB RAM (e.g. Hetzner CX22 class), its public IP, and
+optionally a domain. Hetzner's nearest data centres to Ghana are in Germany/Finland; expect roughly 100–150 ms
+latency, which is fine for this app.
+
+1. Create the server (Ubuntu 24.04, add your SSH key). Optionally add a Hetzner firewall allowing 22, 80, 443.
+2. SSH in and get the code. The repository is private, so use a read-only deploy key or a fine-grained GitHub
+   token with read access:
+   ```
+   git clone https://<token>@github.com/<owner>/Osampim-POS.git /opt/osampim
+   cd /opt/osampim/deploy/cloud-vps
+   bash setup.sh                 # no domain yet: you get https://<ip-with-dashes>.sslip.io
+   bash setup.sh pos.myhotel.com # with a domain whose DNS A record points to the server
+   ```
+   It installs Docker and the firewall (SSH, HTTP, HTTPS only), writes `.env` with new random passwords, builds and
+   starts PostgreSQL (not reachable from the internet), the app, and Caddy, which gets and renews the HTTPS
+   certificate by itself. At the end it prints the address and the first admin password.
+3. Backups run every night at 02:30 into `deploy/cloud-vps/backups` (30 days kept). Copy them off the server,
+   e.g. to a Hetzner Storage Box with `rsync`, or enable Hetzner's server backups.
+4. Updates: `bash update.sh` (takes a backup, pulls, rebuilds, restarts; migrations run on start).
+   Restore: `bash restore.sh backups/<file>.dump`.
+5. Switching from the free sslip.io address to your own domain later: point the domain's A record at the server,
+   then run `bash setup.sh pos.myhotel.com` again (keeps passwords and data). Users then open the new address.
+
+---
+
+## For every option
+
+- First login is `admin` with the printed password; the system makes you change it. Create named users for staff;
+  do not share the admin login.
+- Keep the generated keys (`appsettings.Production.json` on Windows, `.env` on the cloud server) private and
+  backed up with the data: without the database password a backup cannot be restored onto the same install.
+- Test a restore once before going live.

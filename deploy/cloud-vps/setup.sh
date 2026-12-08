@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# One-time setup of Osampim on a fresh Ubuntu 22.04/24.04 server (Hetzner Cloud or any VPS).
+# Usage (as root, from this folder):  ./setup.sh [domain]
+#   No domain yet? Leave it out: the server gets a free https://<ip>.sslip.io address. Change DOMAIN in .env later.
+set -euo pipefail
+cd "$(dirname "$0")"
+[ "$(id -u)" -eq 0 ] || { echo "Run as root (sudo ./setup.sh)"; exit 1; }
+
+echo "==> Installing Docker, firewall and tools"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y ca-certificates curl git openssl ufw
+if ! docker compose version >/dev/null 2>&1; then
+  apt-get install -y docker.io docker-compose-v2 || curl -fsSL https://get.docker.com | sh
+fi
+systemctl enable --now docker
+
+# Building the app needs memory; small servers get a swap file.
+if [ "$(free -m | awk '/Mem:/ {print $2}')" -lt 3500 ] && ! swapon --show | grep -q /swapfile; then
+  echo "==> Adding 2 GB swap"
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  grep -q /swapfile /etc/fstab || echo "/swapfile none swap sw 0 0" >> /etc/fstab
+fi
+
+if [ ! -f .env ]; then
+  echo "==> Writing .env with new passwords"
+  ip=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}')
+  domain=${1:-${ip//./-}.sslip.io}
+  cat > .env <<ENV
+# Osampim server settings. Keep this file private; it holds the database and token keys.
+DOMAIN=$domain
+COMPANY_NAME=Osampim Hotel
+TIME_ZONE=Africa/Accra
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+JWT_KEY=$(openssl rand -hex 48)
+ADMIN_PASSWORD=Adm-$(openssl rand -hex 6)
+BACKUP_KEEP_DAYS=30
+ENV
+  chmod 600 .env
+elif [ -n "${1:-}" ]; then
+  sed -i "s/^DOMAIN=.*/DOMAIN=$1/" .env
+fi
+mkdir -p backups
+set -a; . ./.env; set +a
+
+echo "==> Firewall: SSH, HTTP and HTTPS only"
+ufw allow OpenSSH >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow 443/udp >/dev/null
+ufw --force enable >/dev/null
+
+echo "==> Building and starting (first build takes 5-10 minutes)"
+docker compose up -d --build
+
+echo "==> Waiting for https://$DOMAIN"
+for i in $(seq 1 60); do
+  if curl -fsS "https://$DOMAIN/health" >/dev/null 2>&1; then ok=1; break; fi
+  sleep 5
+done
+echo
+if [ "${ok:-0}" = 1 ]; then
+  echo "Osampim is running:  https://$DOMAIN"
+else
+  echo "Started, but https://$DOMAIN is not answering yet. Check: docker compose logs -f api caddy"
+  echo "If you used your own domain, its DNS A record must point to this server first."
+fi
+echo "First login:  admin / $ADMIN_PASSWORD   (you will be asked to change it)"
+echo "This password is also in $(pwd)/.env (ADMIN_PASSWORD). Daily backups go to $(pwd)/backups."

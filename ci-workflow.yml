@@ -108,3 +108,35 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+
+  server-package:
+    name: On-site server package (Windows)
+    needs: [backend, web]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - name: Build the web app
+        working-directory: apps/web
+        run: npm ci && npm run build
+      - name: Publish the server for Windows (self-contained, no .NET install needed)
+        run: dotnet publish src/Osampim.Api/Osampim.Api.csproj -c Release -r win-x64 --self-contained true -o pkg/Osampim-Server/server
+      - name: Assemble the package
+        run: |
+          cp -r apps/web/dist pkg/Osampim-Server/server/wwwroot
+          cp deploy/onsite-windows/* pkg/Osampim-Server/
+          cp docs/DEPLOYMENT.md pkg/Osampim-Server/
+          echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%MZ)" > pkg/Osampim-Server/VERSION.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: osampim-server-windows
+          path: pkg/
+          retention-days: 30

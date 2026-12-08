@@ -41,14 +41,16 @@ npm run dev                      # http://localhost:5173 (proxies /api and /hubs
 
 No Docker? Install PostgreSQL 16 locally, create a database `osampim` with user `osampim`/`osampim`, and skip the first step of the setup script.
 
-## Running on the hotel LAN (branch server)
+## Deploying for a client
 
-1. `dotnet publish src\Osampim.Api -c Release -r win-x64 --self-contained -o C:\Osampim\Server`
-2. `cd apps\web && npm run build` and copy `apps\web\dist\*` into `C:\Osampim\Server\wwwroot\`
-   (the API serves the web app, so every device simply opens `http://<server-ip>:5000`).
-3. As Administrator: `.\deploy\install-server.ps1 -ConnectionString "Host=localhost;Database=osampim;Username=osampim;Password=<strong>"`
-   — installs the Windows Service, writes `appsettings.Production.json` with a random JWT key, opens port 5000.
-4. Tablets/phones: open the URL in Chrome/Safari → *Add to Home Screen*. Desktop PCs: install the Tauri app from `apps/desktop` (`npm run build`) or use the browser.
+Four ways, chosen per client — full guide and comparison in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md):
+
+1. **On-site Windows PC** — free, keeps working without internet. CI builds the package (`osampim-server-windows`
+   artifact); run `install-server.ps1` from it.
+2. **On-site + remote access** — option 1 plus Tailscale (`enable-remote-access.ps1`): private https access for
+   managers and app install on phones.
+3. **Free cloud trial** — Render + Neon via `render.yaml`; for demos only (sleeps when idle).
+4. **Cloud server** — Hetzner or any Ubuntu VPS: `deploy/cloud-vps/setup.sh` (Docker, automatic HTTPS, nightly backups).
 
 Backups run nightly (`Backups` section in appsettings) and can be triggered from **Settings → System**. Copy the `backups` folder off-site.
 
@@ -69,7 +71,7 @@ src/Modules/*                    business modules, one PostgreSQL schema each
 tests/Osampim.Tests              xUnit
 apps/web                         React PWA
 apps/desktop                     Tauri shell
-deploy/                          docker-compose, Dockerfile, Windows Service installer, backup script
+deploy/                          Dockerfile, dev docker-compose; onsite-windows/, cloud-vps/, free-cloud/ (see docs/DEPLOYMENT.md)
 scripts/                         dev-setup.ps1, add-migration.ps1
 docs/                            ARCHITECTURE.md, ROADMAP.md
 ```

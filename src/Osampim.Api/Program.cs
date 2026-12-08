@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -63,6 +64,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 
 // ---- Web plumbing ----
+// Behind a reverse proxy (Caddy on the cloud server) the client's real address and https come in X-Forwarded-* headers.
+// Without this, rate limits would treat every user as the proxy and lock them all out together.
+if (builder.Configuration.GetValue("Proxy:Enabled", false))
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+        o.KnownNetworks.Clear(); o.KnownProxies.Clear(); // the API port is reachable only from the proxy's private network
+    });
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 {
     var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>();
@@ -121,6 +130,7 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
         await seeder.SeedAsync(sp, CancellationToken.None);
 }
 
+if (app.Configuration.GetValue("Proxy:Enabled", false)) app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();

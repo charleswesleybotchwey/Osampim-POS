@@ -1,0 +1,30 @@
+# Option 3 (free cloud, for demos and trials): Render runs the app; the database lives on a free PostgreSQL host
+# such as Neon. See docs/DEPLOYMENT.md. Free web services sleep when idle, so this is not for a live hotel.
+services:
+  - type: web
+    name: osampim
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ConnectionStrings__Default
+        sync: false            # paste the Npgsql connection string of the free database
+      - key: Seed__AdminPassword
+        sync: false            # first admin password (changed at first login)
+      - key: Jwt__Key
+        generateValue: true
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Kestrel__Endpoints__Http__Url
+        value: http://0.0.0.0:10000
+      - key: Proxy__Enabled
+        value: "true"
+      - key: Swagger__Enabled
+        value: "false"
+      - key: Backups__Enabled
+        value: "false"         # the database host keeps its own backups; the app's disk is wiped on every restart
+      - key: Deployment__TimeZone
+        value: Africa/Accra
