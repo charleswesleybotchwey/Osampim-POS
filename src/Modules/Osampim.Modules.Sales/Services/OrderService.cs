@@ -444,7 +444,7 @@ public sealed class OrderService
         var total = await q.LongCountAsync(ct);
         var items = await q.OrderByDescending(o => o.OpenedAt).Skip(pr.Skip).Take(pr.Take)
             .Select(o => new OrderSummaryDto(o.Id, o.Number, o.LocalNumber, o.Type, o.Status, o.CustomerName, o.TableName, o.Lines.Count(l => !l.IsVoided), o.Total, o.AmountPaid, o.OpenedAt, o.ClosedAt, o.CashierId,
-                o.TableId, o.WaiterId, o.DeliveryStatus, o.CustomerPhone))
+                o.TableId, o.WaiterId, o.DeliveryStatus, o.CustomerPhone, o.OutletId))
             .ToListAsync(ct);
         return new PagedResult<OrderSummaryDto>(items, pr.Page, pr.Take, total);
     }

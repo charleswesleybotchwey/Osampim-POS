@@ -27,7 +27,7 @@ export interface OrderDto {
   riderName?: string | null; roomNumber?: string | null; billPrintedAt?: string | null; tipTotal?: number; mergedIntoId?: string | null
   tabLimit?: number | null
 }
-export interface OrderSummary { id: string; number: string; localNumber?: string | null; type: OrderType; status: OrderStatus; customerName?: string | null; tableName?: string | null; lineCount: number; total: number; amountPaid: number; openedAt: string; closedAt?: string | null; tableId?: string | null; waiterId?: string | null; deliveryStatus?: DeliveryStatus; customerPhone?: string | null }
+export interface OrderSummary { id: string; number: string; localNumber?: string | null; type: OrderType; status: OrderStatus; customerName?: string | null; tableName?: string | null; lineCount: number; total: number; amountPaid: number; openedAt: string; closedAt?: string | null; tableId?: string | null; waiterId?: string | null; deliveryStatus?: DeliveryStatus; customerPhone?: string | null; outletId?: string | null }
 export interface ReceiptDto { order: OrderDto; header: string; footer: string; paperWidthMm: number; currency: string }
 
 export interface UpsertLine { id: string; productId: string; qty: number; modifierIds: string[]; notes?: string | null; discountType: DiscountType; discountValue: number; sortOrder: number; isVoided?: boolean; voidReason?: string | null }

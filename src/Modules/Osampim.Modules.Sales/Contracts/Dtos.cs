@@ -34,7 +34,7 @@ public sealed record VoidOrderRequest(string Reason);
 
 public sealed record OrderSummaryDto(Guid Id, string Number, string? LocalNumber, OrderType Type, OrderStatus Status, string? CustomerName, string? TableName,
     int LineCount, decimal Total, decimal AmountPaid, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, Guid? CashierId,
-    Guid? TableId = null, Guid? WaiterId = null, DeliveryStatus DeliveryStatus = DeliveryStatus.None, string? CustomerPhone = null);
+    Guid? TableId = null, Guid? WaiterId = null, DeliveryStatus DeliveryStatus = DeliveryStatus.None, string? CustomerPhone = null, Guid? OutletId = null);
 
 public sealed record ReceiptDto(OrderDto Order, string Header, string Footer, int PaperWidthMm, string Currency);
 
