@@ -21,6 +21,11 @@ import { ModifierGroupsPage } from '@/features/catalogue/ModifierGroupsPage'
 import { PosPage } from '@/features/pos/PosPage'
 import { KitchenPage } from '@/features/kitchen/KitchenPage'
 import { HousekeepingLayout } from '@/features/housekeeping/shared'
+import { AccountingLayout } from '@/features/accounting/shared'
+import { JournalsPage } from '@/features/accounting/JournalsPage'
+import { ChartPage, LedgerPage, PeriodsPage, PostingMapPage, TrialBalancePage } from '@/features/accounting/LedgerPages'
+import { PayablesPage, ReceivablesPage } from '@/features/accounting/PartiesPages'
+import { BankPage, PettyCashPage } from '@/features/accounting/TreasuryPages'
 import { BoardPage } from '@/features/housekeeping/BoardPage'
 import { MyRoomsPage } from '@/features/housekeeping/MyRoomsPage'
 import { MinibarPage } from '@/features/housekeeping/MinibarPage'
@@ -107,6 +112,28 @@ export const router = createBrowserRouter([
                   { path: 'rates', element: <RatePlansPage /> },
                   { path: 'corporates', element: <CorporatesPage /> },
                   { path: 'guests', element: <GuestsPage /> },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="accounting.view" />,
+            children: [
+              {
+                path: '/accounting',
+                element: <AccountingLayout />,
+                children: [
+                  { index: true, element: <Navigate to="journals" replace /> },
+                  { path: 'journals', element: <JournalsPage /> },
+                  { path: 'chart', element: <ChartPage /> },
+                  { path: 'ledger', element: <LedgerPage /> },
+                  { path: 'trial-balance', element: <TrialBalancePage /> },
+                  { path: 'payables', element: <PayablesPage /> },
+                  { path: 'receivables', element: <ReceivablesPage /> },
+                  { element: <RequirePermission permission="accounting.petty_cash" />, children: [{ path: 'petty-cash', element: <PettyCashPage /> }] },
+                  { element: <RequirePermission permission="accounting.bank.reconcile" />, children: [{ path: 'bank', element: <BankPage /> }] },
+                  { path: 'periods', element: <PeriodsPage /> },
+                  { path: 'posting-map', element: <PostingMapPage /> },
                 ],
               },
             ],

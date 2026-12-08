@@ -20,6 +20,7 @@ public sealed class InventoryModule : IModule
     {
         services.AddModuleDbContext<InventoryDbContext>(configuration, InventoryDbContext.SchemaName);
         services.AddScoped<StockLedger>();
+        services.AddScoped<Osampim.Modules.Inventory.Contracts.IStockLedger, StockJournalSource>();
         services.AddScoped<InventoryService>();
         services.AddScoped<StockReportService>();
         services.AddScoped<Osampim.Modules.Inventory.Contracts.IStockAvailability, StockAvailability>();

@@ -28,6 +28,7 @@ public sealed class FrontDeskModule : IModule
         services.AddScoped<HousekeepingService>();
         services.AddScoped<GuestLaundryService>();
         services.AddScoped<IRoomChargeDirectory, RoomChargeDirectory>();
+        services.AddScoped<IFrontOfficeLedger, FrontOfficeLedger>();
         services.AddScoped<IDomainEventHandler<OrderClosed>, PosRoomChargeHandler>();
         services.AddScoped<IModuleSeeder, FrontDeskSeeder>();
     }

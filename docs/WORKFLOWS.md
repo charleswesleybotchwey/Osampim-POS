@@ -80,6 +80,16 @@ Any action beyond a role's limit (`discount`, `refund`, `void after send`, `adju
 ## 11. Period locking
 Accounting periods `open → closed → locked`. Closed: only adjustments by accountant; locked: no postings at all (returns `period_locked`). Night audit closes business dates the same way.
 
+As built (Sprint 3.1): months are **Open** or **Locked** (accounting.periods.manage). A locked month refuses manual journals, bills, payments, vouchers and bank postings dated in it; automatic journals (sales, stock, front office) dated in it are posted on the first day of the next open month and show their original date. Reopening needs a reason; locking needs no drafts left in the month.
+
+## 13. Accounting (Sprint 3.1)
+* Every operational event reaches the ledger without anyone typing it: closed bills and refunds (from the outbox), drawer variances, stock movements (every ten minutes, in windows, so nothing is counted twice), and each night-audited business date (after the audit, so the day's folios are final). Accounts come from the posting map; anything unmapped lands in suspense, visibly marked, rather than blocking a sale.
+* The guest ledger carries in-house balances: POS room charges debit it at the sale, folio postings move it, payments, deposits and company billing clear it. Company billing moves the balance to accounts receivable (city ledger) with the company as the party; company payments clear it.
+* Manual journals: draft (accounting.journal.post) → post (accounting.journal.approve) → reverse with a reason. Drafts can be edited or deleted; posted journals never change.
+* Payables: supplier → bill (expense + input tax, Cr AP with the supplier as party) → payments (from cash, bank, MoMo or petty cash; part payments allowed; no overpayment) → Paid. Unpaid bills can be voided (journal reversed). Procurement (3.2) will raise bills from goods received; until then GRNI holds goods received.
+* Petty cash (imprest): voucher → approved by someone other than the requester (posts Dr expense, Cr fund; refused if the fund is short) or rejected; top-ups from the bank.
+* Bank reconciliation: paste the statement (repeats skipped) → auto-match by amount within 3 days → match the rest by hand (several book lines to one statement line) → post bank-only lines (charges, interest) → reconcile at the statement date and balance; matched lines are then locked into that reconciliation.
+
 ## 12. Offline replay (Sprint 1.4)
 1. A sale step (save order, hold, void, pay) is sent directly. If the server cannot be reached and the terminal allows offline sales, the step goes into the IndexedDB outbox with a new `uuid`, the cashier, a label and the capture time (device clock corrected by the heartbeat). The till continues with locally computed totals and prints a receipt marked "recorded offline" with the terminal number (T01-000123).
 2. Later steps of an order that already has queued steps are queued behind them, even when the server is back, so the order of events is kept. Successive saves of the same order collapse into one.

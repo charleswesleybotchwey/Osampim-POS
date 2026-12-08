@@ -160,3 +160,7 @@ r = next(r for r in call("GET", "/housekeeping/board")["rooms"] if r["roomId"] =
 assert r["housekeeping"] == "Dirty" and not r["doNotDisturb"] and r["task"]["kind"] == "Departure", r
 assert call("GET", "/housekeeping/checklists")
 print("housekeeping smoke test passed")
+
+# Accounting (Sprint 3.1) runs next with the same token.
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-accounting.py"), run_name="__main__")

@@ -18,3 +18,14 @@ public interface IWastageLedger
 {
     Task<IReadOnlyList<WastageByUser>> ByUserAsync(Guid companyId, DateTimeOffset from, DateTimeOffset to, Guid? outletId, CancellationToken ct);
 }
+
+/// <summary>Net stock value moved in a window by movement kind (Receipt, Sale, Wastage…; signed, + into stock).</summary>
+public sealed record StockValueByKind(string Kind, decimal Value);
+
+/// <summary>Accounting's read of stock movements for the inventory journal (Inventory implements it).</summary>
+public interface IStockLedger
+{
+    Task<IReadOnlyList<StockValueByKind>> ValuesAsync(Guid companyId, Guid branchId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
+    /// <summary>The first movement of the branch, so journals start there.</summary>
+    Task<DateTimeOffset?> FirstMovementAsync(Guid companyId, Guid branchId, CancellationToken ct);
+}

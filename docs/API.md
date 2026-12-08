@@ -135,6 +135,29 @@ SignalR: `kitchen.ticket` (TicketDto) to the outlet group — screens call `Subs
 
 Check-out and room moves add a departure clean for the room (`housekeeping.auto_tasks`); an unfinished stay-over becomes a departure clean. SignalR `housekeeping.room` goes to the branch whenever a room's state changes.
 
+#### Sprint 3.1 — Accounting core (`/api/accounting`)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET, POST, PUT | /accounts | accounting.view / accounting.chart.manage | chart with balances (headings total their accounts); type Asset/Liability/Equity/Revenue/Expense, kind (Cash, Bank, MobileMoney, PettyCash, Receivable, Payable, Tax, Inventory, CostOfSales); headings take no postings |
+| GET, PUT | /mappings | view / chart.manage | posting map: `{mappings: {key: accountId \| null}}`; keys `pay.{Method}`, `revenue.rooms\|sales\|minibar\|laundry\|folio_other\|fees\|allowances`, `revenue.category.{id}`, `tax.{CODE}`, `tax.default`, `tax.input`, `guest_ledger`, `ar_city`, `ap`, `grni`, `inventory`, `cogs`, `stock_loss`, `stock_variance`, `stock_issues`, `deposits`, `tips`, `service_charge`, `cash_over_short`, `rounding`, `suspense`… unmapped postings fall back (category → outlet sales, tax → other taxes) and finally to suspense, marked `[unmapped key]` |
+| GET | /journals?from=&to=&source=&status=&search=&page= · /journals/{id} | accounting.view | paged list; detail with lines, party, matched flag |
+| POST, PUT, DELETE | /journals · /journals/{id} | accounting.journal.post | manual drafts `{date, description, reference, lines[{accountId, debit, credit, description, partyType?, partyId?, partyName?}]}`; balanced, postable accounts, open month |
+| POST | /journals/{id}/post · /reverse | accounting.journal.approve | post a draft; reverse a posted journal `{date?, reason}` (mirror entry, original marked Reversed; bill/voucher journals are undone from their document) |
+| POST | /auto-post | accounting.journal.post | runs the automatic poster now (also every 10 minutes): stock movements by window, night-audited days |
+| GET, PUT | /periods · /periods/{year}/{month} | view / accounting.periods.manage | `{locked, note}`; reopening needs a note; drafts must be cleared first |
+| GET | /reports/trial-balance?from=&to= · /reports/ledger/{accountId}?from=&to= | accounting.view | TB (P&L for the range when `from` given, earlier results under retained earnings); account or heading ledger with opening, running and closing balance |
+| GET | /reports/receivables · /reports/payables?asOf= | accounting.view | ageing (Current, 1–30, 31–60, 61–90, 90+) of company invoices and supplier bills, with documents |
+| GET, POST, PUT | /suppliers | view / accounting.expense.create | code, TIN, contact, MoMo, bank details, terms, usual expense account; balance owed |
+| GET, POST | /bills?supplierId=&open= | view / expense.create | `{id, supplierId, supplierRef, billDate, dueDate?, lines[{accountId, description, amount, taxAmount}]}` → BILL- number, journal Dr expense + input tax / Cr AP (party); duplicate supplier invoice refused |
+| POST | /bills/{id}/pay · /void | accounting.expense.approve | `{id, date?, amount, paidFromAccountId, reference}` from cash/bank/MoMo/petty cash (idempotent by id, no overpayment); void (unpaid only) reverses the journal |
+| GET, POST | /petty-cash/funds · /vouchers | accounting.petty_cash | fund balances and pending; PCV- vouchers `{id, fundAccountId, date, payee, description, expenseAccountId, amount, receiptRef}` |
+| POST | /petty-cash/vouchers/{id}/decide | accounting.expense.approve | `{approve, reason}`; not by the requester; approval posts Dr expense / Cr fund and needs the money in the fund |
+| POST | /petty-cash/top-ups | accounting.petty_cash | `{id, fundAccountId, fromAccountId, amount, date?, reference}` |
+| GET | /bank/{accountId} · /bank/{accountId}/reconciliations | accounting.bank.reconcile | statement lines not yet reconciled, book lines not yet cleared, book balance, last reconciliation |
+| POST | /bank/{accountId}/statement · /match · /unmatch/{lineId} · /auto-match · /lines/{lineId}/post · /reconcile | accounting.bank.reconcile | import `{lines[{date, description, reference, amount}]}` (repeats skipped); match `{statementLineId, bookLineIds}` (must add up); auto-match same amount within 3 days (ties left); post a bank-only line against an account; reconcile `{statementDate, statementBalance}` (all lines to that date matched; books − uncredited receipts + unpresented payments = statement) |
+
+Automatic journals: `OrderClosed` (tenders with tips, tips payable, service charge, each tax, revenue by category), `OrderRefunded` (in proportion), `CashSessionClosed` (variance vs cash over/short); stock movements per window (receipts → GRNI, sales → COGS, issues, losses, count variances, opening → opening equity; transfers net out); each night-audited business date (room, extras by source, fees, taxes split by rate, allowances, folio payments/refunds, deposits applied, company billing to AR with the company as party, deposits and company payments received since the previous audit). All idempotent by source; a locked month moves the journal to the first open day. `IJournalPoster` (Accounting.Contracts) lets later modules post the same way.
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |
@@ -196,7 +219,7 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
-| 3.1 | /accounting | accounts, journals, periods, bank-accounts, statements import & reconcile, petty-cash, expenses, budgets, reports (trial-balance, income-statement, balance-sheet, cash-flow) |
+| 3.6 | /accounting (cont.) | budgets, cost centres, income statement, balance sheet, cash flow, year-end close |
 | 3.2 | /procurement | suppliers, requisitions (+approve), quotations, purchase-orders, grns, supplier-invoices (+match, approve), supplier-payments |
 | 3.3 | /hr | departments, employees, attendance (clock, device import), shifts, rosters, leave; /payroll runs, payslips, loans, statutory-rates |
 | 3.4 | /vendors | vendors, contracts, utility-readings, statements, settlements; vendor-portal endpoints scoped to the vendor |

@@ -23,6 +23,7 @@ public sealed class SalesModule : IModule
         services.AddScoped<HappyHourService>();
         services.AddScoped<IModuleSeeder, SalesSeeder>();
         services.AddScoped<SalesReportService>();
+        services.AddScoped<Osampim.Modules.Sales.Events.ISalesLedger, SalesLedger>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
