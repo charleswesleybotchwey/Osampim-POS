@@ -101,8 +101,9 @@ public static class CatalogueEndpoints
             return p is null ? Results.NotFound() : Results.Ok(ToDto(p));
         }).RequireAuthorization(Permissions.CatalogueView);
 
-        g.MapPost("/", async (SaveProductRequest req, CatalogueDbContext db, ICurrentUser user, CancellationToken ct) =>
+        g.MapPost("/", async (SaveProductRequest req, CatalogueDbContext db, ICurrentUser user, IOutletScope scope, CancellationToken ct) =>
         {
+            if (await VendorRuleAsync(scope, null, req, ct) is { } denied) return Results.Problem(denied, statusCode: 403);
             var sku = req.Sku.Trim().ToUpperInvariant();
             if (sku.Length == 0) return Results.Problem("SKU is required.", statusCode: 400);
             if (await db.Products.AnyAsync(p => p.CompanyId == Company(user) && p.Sku == sku, ct)) return Results.Problem("SKU already exists.", statusCode: 409);
@@ -118,10 +119,11 @@ public static class CatalogueEndpoints
             return Results.Created($"/api/catalogue/products/{p.Id}", ToDto(p));
         }).RequireAuthorization(Permissions.CatalogueManage);
 
-        g.MapPut("/{id:guid}", async (Guid id, SaveProductRequest req, CatalogueDbContext db, ICurrentUser user, CancellationToken ct) =>
+        g.MapPut("/{id:guid}", async (Guid id, SaveProductRequest req, CatalogueDbContext db, ICurrentUser user, IOutletScope scope, CancellationToken ct) =>
         {
             var p = await Query(db, tracking: true).FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == Company(user), ct);
             if (p is null) return Results.NotFound();
+            if (await VendorRuleAsync(scope, p, req, ct) is { } denied) return Results.Problem(denied, statusCode: 403);
             var validation = Validate(req);
             if (validation is not null) return Results.Problem(validation, statusCode: 400);
             if (p.CategoryId != req.CategoryId)
@@ -135,15 +137,26 @@ public static class CatalogueEndpoints
             return Results.Ok(ToDto(p));
         }).RequireAuthorization(Permissions.CatalogueManage);
 
-        g.MapDelete("/{id:guid}", async (Guid id, CatalogueDbContext db, ICurrentUser user, CancellationToken ct) =>
+        g.MapDelete("/{id:guid}", async (Guid id, CatalogueDbContext db, ICurrentUser user, IOutletScope scope, CancellationToken ct) =>
         {
             var p = await db.Products.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == Company(user), ct);
             if (p is null) return Results.NotFound();
+            if (await scope.RestrictedToAsync(ct) is { } only && (p.OutletIds.Count == 0 || p.OutletIds.Any(o => !only.Contains(o)))) return Results.Problem("That product is not yours to remove.", statusCode: 403);
             p.IsActive = false;
             db.Products.Remove(p); // soft delete via interceptor; sales history keeps its own copy of name/price
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         }).RequireAuthorization(Permissions.CatalogueManage);
+
+        // Vendor users manage only products sold solely in their own outlets.
+        static async Task<string?> VendorRuleAsync(IOutletScope scope, Product? existing, SaveProductRequest req, CancellationToken ct)
+        {
+            if (await scope.RestrictedToAsync(ct) is not { } only) return null;
+            if (existing is not null && (existing.OutletIds.Count == 0 || existing.OutletIds.Any(o => !only.Contains(o)))) return "That product belongs to the hotel's menu; you can change only your own products.";
+            var outlets = req.OutletIds ?? new List<Guid>();
+            if (outlets.Count == 0 || outlets.Any(o => !only.Contains(o))) return "Your products must be sold only in your own outlet(s); choose your outlet.";
+            return null;
+        }
 
         static string? Validate(SaveProductRequest req)
         {
@@ -249,20 +262,24 @@ public static class CatalogueEndpoints
     // ---------- Snapshot for terminals ----------
     private static void MapSnapshot(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/catalogue/snapshot", async (Guid? outletId, HttpContext http, CatalogueDbContext db, ICurrentUser user, CancellationToken ct) =>
+        app.MapGet("/api/catalogue/snapshot", async (Guid? outletId, HttpContext http, CatalogueDbContext db, ICurrentUser user, IOutletScope scope, CancellationToken ct) =>
         {
             var companyId = Company(user);
             var outlet = outletId ?? user.OutletId;
+            if (await scope.RestrictedToAsync(ct) is { } only && (outlet is null || !only.Contains(outlet.Value)))
+                outlet = only.Count > 0 ? only.OrderBy(x => x).First() : Guid.Empty;
+            // A vendor's outlet sells only the vendor's own products, never the hotel's all-outlet menu.
+            var vendorOutlet = outlet is { } vo && await scope.VendorForOutletAsync(vo, ct) is not null;
             var latest = await db.Products.Where(p => p.CompanyId == companyId).MaxAsync(p => (DateTimeOffset?)(p.UpdatedAt ?? p.CreatedAt), ct) ?? DateTimeOffset.MinValue;
             var latestCat = await db.Categories.Where(p => p.CompanyId == companyId).MaxAsync(p => (DateTimeOffset?)(p.UpdatedAt ?? p.CreatedAt), ct) ?? DateTimeOffset.MinValue;
             var latestMod = await db.ModifierGroups.Where(p => p.CompanyId == companyId).MaxAsync(p => (DateTimeOffset?)(p.UpdatedAt ?? p.CreatedAt), ct) ?? DateTimeOffset.MinValue;
             var version = new[] { latest, latestCat, latestMod }.Max().ToUnixTimeMilliseconds().ToString();
-            var etag = $"\"{version}\"";
+            var etag = $"\"{version}-{outlet}\"";
             if (http.Request.Headers.IfNoneMatch.ToString() == etag) return Results.StatusCode(StatusCodes.Status304NotModified);
 
             var categories = (await db.Categories.AsNoTracking().Where(c => c.CompanyId == companyId && c.IsActive).OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(ct)).Select(c => ToDto(c, 0)).ToList();
             var products = (await Query(db).Where(p => p.CompanyId == companyId && p.IsActive).OrderBy(p => p.SortOrder).ThenBy(p => p.Name).ToListAsync(ct))
-                .Where(p => outlet is null || p.OutletIds.Count == 0 || p.OutletIds.Contains(outlet.Value)).Select(x => ToDto(x)).ToList();
+                .Where(p => outlet is null || (p.OutletIds.Count == 0 && !vendorOutlet) || p.OutletIds.Contains(outlet.Value)).Select(x => ToDto(x)).ToList();
             var groups = (await db.ModifierGroups.AsNoTracking().Include(x => x.Modifiers).Where(x => x.CompanyId == companyId && x.IsActive).ToListAsync(ct)).Select(x => ToDto(x)).ToList();
             http.Response.Headers.ETag = etag;
             return Results.Ok(new CatalogueSnapshotDto(version, categories, products, groups));

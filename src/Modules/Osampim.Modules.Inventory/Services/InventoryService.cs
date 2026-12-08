@@ -18,10 +18,12 @@ public sealed class InventoryService
     private readonly ICurrentUser _user;
     private readonly IClock _clock;
 
-    public InventoryService(InventoryDbContext db, StockLedger ledger, INumberSequences numbers, ISettingsReader settings, ICurrentUser user, IClock clock)
+    public InventoryService(InventoryDbContext db, StockLedger ledger, INumberSequences numbers, ISettingsReader settings, ICurrentUser user, IClock clock, IOutletScope scope)
     {
-        _db = db; _ledger = ledger; _numbers = numbers; _settings = settings; _user = user; _clock = clock;
+        _db = db; _ledger = ledger; _numbers = numbers; _settings = settings; _user = user; _clock = clock; _scope = scope;
     }
+
+    private readonly IOutletScope _scope;
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
 
@@ -29,6 +31,7 @@ public sealed class InventoryService
     {
         "not_found" => new Error("not_found", ex.Message),
         "conflict" or "insufficient_stock" => new Error("conflict", ex.Message),
+        "forbidden" => Error.Forbidden(ex.Message),
         _ => new Error("validation", ex.Message)
     };
 
@@ -47,6 +50,7 @@ public sealed class InventoryService
         var l = await _db.Locations.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == CompanyId, ct) ?? throw InventoryException.NotFound("Location");
         if (!l.IsActive) throw InventoryException.Validation($"{l.Name} is inactive.");
         if (_user.BranchId is not null && l.BranchId != _user.BranchId) throw InventoryException.NotFound("Location");
+        if (await _scope.RestrictedToAsync(ct) is { } only && (l.OutletId is not { } o || !only.Contains(o))) throw InventoryException.NotFound("Location");
         return l;
     }
 
@@ -66,6 +70,7 @@ public sealed class InventoryService
         var q = _db.Locations.AsNoTracking().Where(l => l.CompanyId == CompanyId);
         if (_user.BranchId is not null) q = q.Where(l => l.BranchId == _user.BranchId);
         if (!includeInactive) q = q.Where(l => l.IsActive);
+        if (await _scope.RestrictedToAsync(ct) is { } only) { var ids = only.ToList(); q = q.Where(l => l.OutletId != null && ids.Contains(l.OutletId.Value)); }
         return (await q.OrderByDescending(l => l.IsDefault).ThenBy(l => l.Name).ToListAsync(ct)).Select(l => ToDto(l)).ToList();
     }
 
@@ -74,6 +79,7 @@ public sealed class InventoryService
         var branchId = req.BranchId ?? _user.BranchId ?? throw InventoryException.Validation("Choose a branch.");
         var code = req.Code.Trim().ToUpperInvariant();
         if (code.Length == 0 || string.IsNullOrWhiteSpace(req.Name)) throw InventoryException.Validation("Code and name are required.");
+        if (await _scope.RestrictedToAsync(ct) is not null) throw InventoryException.Forbidden("Vendors cannot change store locations.");
         Location loc;
         if (id is null)
         {

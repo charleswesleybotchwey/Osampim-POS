@@ -162,3 +162,6 @@ assert round(tb["totalDebit"], 2) == round(tb["totalCredit"], 2)
 sal = next((r for r in tb["rows"] if r["code"] == "2500"), None)
 assert sal is None or round(sal["credit"] - sal["debit"], 2) == 0, sal     # net pay owed was cleared by the payment
 print("hr smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-vendors.py"), run_name="__main__")

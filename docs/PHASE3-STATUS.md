@@ -60,3 +60,22 @@
 - CI: `ci-workflow.yml` now also checks and applies `HrDbContext`; copy it to `.github/workflows/ci.yml`.
 - Check the PAYE bands and SSNIT rates against GRA/SSNIT before the first live payroll, and add Easter and the Eids (and any new holidays) in People → Setup each year.
 - Existing roles: HR Manager prepares payroll data; payroll approval and payment are with the General Manager and Accountant as set in Settings → Roles. Link each employee to their login for the portal.
+
+## Sprint 3.4 — Vendors & tenants (added 8 Dec 2026)
+
+### Backend
+- New `Vendors` module (schema `vendors`, migration `20261208200000_Initial`): vendors with their outlets and logins, contracts (rent by month/quarter/year, revenue share, monthly minimum, deposit), documents kept inline (≤ 5 MB), sub-meters and readings, one-off charges/credits, statements with lines, settlements.
+- Statement rules (`VendorMath`): sales collected less refunds; commission on sales before tax or on everything collected, never below the monthly minimum × months covered; rent prorated by days per calendar month; utilities = units since the last reading × rate (meter rollover handled) plus fixed meter charges; net due to the vendor or, if negative, owed by them.
+- Vendor isolation through the new shared `IOutletScope`: enforced in Sales (orders, bills, cash sessions, sales reports), Inventory (locations) and Catalogue (product changes, POS snapshot).
+- Accounting: vendor-outlet sales go to 2610 Vendor sales held (with the vendor as party) instead of hotel revenue and output tax; issuing a statement posts commission, rent, utility and charge income and the balance due to/from the vendor; settlements post against the chosen money account. Seven new accounts and mapping keys (added to existing companies at start-up). `ISalesLedger.OutletSalesAsync` gives daily sales per outlet.
+- Tests: the SRS example (GH₵15,000 at 10% → GH₵13,500), commission before tax and refunds, monthly minimum with rent and utilities leaving the vendor owing, rent periods and proration, meter rollover, vendor sales held in the sales journal — 75 passing.
+- CI smoke (`scripts/smoke-vendors.py`, after the HR smoke): vendor with outlet and Vendor-role login (outlet clash refused), contract (overlap refused), document; vendor products confined to their outlet (hotel-menu edits refused), snapshot of the vendor outlet; two backdated bills for GH₵15,000; selling elsewhere refused; vendor sees only own bills and locations; 2610 holds the sales; meter reading (below previous refused) and a levy; statement 15,000 − 1,500 − 300 − 200 = 13,000, re-preparing keeps the draft, an unfinished period cannot be issued, issue posts and locks readings/charges, overlapping period refused, trial-balance accounts checked; over-settlement refused, idempotent part settlement and final settlement clearing 2620; portal and performance.
+
+### Frontend
+- **Vendors** area: vendors (editor with details, outlets they run and their logins; contracts with end; documents upload/download with expiry; meters), statements (prepare, recalculate, issue and post, print, pay or receive with part settlements), utilities & charges (enter readings per meter with rollover, readings history, charges and credits), performance (sales, growth, hotel income per vendor, totals).
+- **My business** (Vendor role): the vendor portal — sales for any period by day, balance, contract terms, statements with print, meter readings.
+
+### Notes
+- CI: `ci-workflow.yml` now also checks and applies `VendorsDbContext`; copy it to `.github/workflows/ci.yml`.
+- Set up a vendor: create an outlet of type Vendor (Settings → Outlets), a user with the Vendor role (Settings → Users), then the vendor in Vendors with that outlet and login. The vendor's own POS terminal (or the web POS) sells only their products.
+- Vendor sales are collected by the hotel in full (including any tax on them); the vendor accounts for its own taxes on what it is paid out. Check this arrangement against each concession agreement.

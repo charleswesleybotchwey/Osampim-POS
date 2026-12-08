@@ -209,6 +209,25 @@ Accounts payable bills (`IPayablesGateway`, Accounting.Contracts) can now be deb
 
 New accounts: 1150 Staff loans and advances (`staff_loans`), 2530 Other payroll deductions payable (`payroll_deductions`), 4210 Staff meal recoveries (`staff_meals`); payroll keys are now labelled in the posting map.
 
+#### Sprint 3.4 — Vendors & tenants (`/api/vendors`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET, POST, PUT | / · /{id} | vendors.view / vendors.manage | `{code, name, businessType, contact, phone, email, tin, bank, account, momo, isActive, notes, outletIds, userIds}`; an outlet or login belongs to one vendor; linked logins need an outlet. List shows outlets, current contract, balance (issued statements not yet settled) and last statement |
+| POST, PUT | /{id}/contracts · /{id}/contracts/{contractId} · …/terminate | vendors.manage | VC- number; rent (Monthly/Quarterly/Annual), revenue share %, minimum monthly commission, commission before tax or on everything collected, security deposit; no two active contracts overlapping; terms frozen once a statement is issued under it; end `{date, reason}` |
+| POST, GET, DELETE | /{id}/documents · /{id}/documents/{docId} | vendors.manage / vendors.view | upload `{id, name, kind, contentType, data (base64, ≤ 5 MB), expiresOn}`; GET downloads the file |
+| GET, POST, PUT | /meters?vendorId= · /meters · /meters/{id} | vendors.view / vendors.utilities | kind Electricity/Water/Gas, serial (unique), unit, rate per unit, fixed charge a month, starting reading |
+| GET, POST, DELETE | /readings?vendorId=&from=&to= · /readings · /readings/{id} | vendors.view / vendors.utilities | `{id, meterId, date, reading, rollover?, note}` (idempotent by id): units since the previous reading × rate; readings in date order; a lower reading needs the meter's rollover maximum; only the latest unbilled reading can be removed |
+| GET, POST, DELETE | /charges?vendorId=&unbilled= · /charges · /charges/{id} | vendors.view / vendors.manage | one-off charge (+) or credit (−) for the next statement; billed ones are locked |
+| GET, POST, DELETE | /statements?vendorId=&status= · /statements/{id} · /statements | vendors.view / vendors.settle | prepare `{vendorId, periodFrom, periodTo}` (re-preparing recalculates the draft): sales and refunds in the vendor's outlets (`ISalesLedger.OutletSalesAsync`), commission = max(share × base, minimum × months), rent prorated by days, unbilled readings and fixed meter charges, unbilled charges; refused over an issued period |
+| POST | /statements/{id}/issue | vendors.settle | after the period has ended; recalculates, marks readings/charges billed, posts Dr vendor sales held / Cr commission, rent, utility recoveries, other charges, and Cr due to vendor (or Dr due from vendor); a zero net is settled at once |
+| POST | /statements/{id}/settle | vendors.settle | `{id, amount, accountId, date?, reference?}` (idempotent by id) from/into a cash, bank or MoMo account: Dr due to vendor / Cr money, or Dr money / Cr due from vendor; part settlements allowed |
+| GET | /accounts | vendors.settle | money accounts for settlements |
+| GET | /performance?from=&to= | vendors.view | per vendor: bills, sales, average bill, growth on the previous period of the same length, commission, rent, utilities and other income from issued statements, balance |
+| GET | /portal?from=&to= | vendors.portal | the signed-in vendor login's own vendor: details, daily sales, statements (not drafts), readings, charges; 404 for logins not linked to a vendor |
+
+Vendor isolation (`IOutletScope`, implemented by Vendors): a login linked to a vendor (and without `*`) only sells, opens drawers and sees bills, sales reports and drawer sessions in its vendor's outlets; sees only stock locations serving those outlets and cannot change locations; creates and edits only products sold solely in its outlets. The POS snapshot of a vendor outlet leaves out the hotel's all-outlet menu. Sales journals for a vendor outlet move revenue, tax and service charge into 2610 Vendor sales held (party = vendor). New accounts: 1160 Due from vendors (`vendor_receivable`), 2610 (`vendor_sales`), 2620 Due to vendors (`vendor_payable`), 4220 Commission (`vendor_commission`), 4230 Rent (`vendor_rent`), 4240 Utility recoveries (`vendor_utilities`), 4250 Other charges (`vendor_charges`).
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |

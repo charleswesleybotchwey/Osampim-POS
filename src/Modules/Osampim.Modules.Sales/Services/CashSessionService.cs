@@ -20,10 +20,13 @@ public sealed class CashSessionService
     private readonly IClock _clock;
     private readonly IBranchDirectory _branches;
 
-    public CashSessionService(SalesDbContext db, INumberSequences numbers, ISettingsReader settings, ITerminalDirectory terminals, ICurrentUser user, IClock clock, IBranchDirectory branches)
+    public CashSessionService(SalesDbContext db, INumberSequences numbers, ISettingsReader settings, ITerminalDirectory terminals, ICurrentUser user, IClock clock, IBranchDirectory branches, IOutletScope scope)
     {
+        _scope = scope;
         _db = db; _numbers = numbers; _settings = settings; _terminals = terminals; _user = user; _clock = clock; _branches = branches;
     }
+
+    private readonly IOutletScope _scope;
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
 
@@ -52,7 +55,9 @@ public sealed class CashSessionService
         if (open is not null) return Error.Conflict($"Session {open.Number} is still open on this terminal. Close it first.");
 
         var outletId = req.OutletId ?? _user.OutletId;
+        if (outletId is null && await _scope.RestrictedToAsync(ct) is { Count: 1 } single) outletId = single.First();
         if (outletId is null) return Error.Validation("An outlet is required.");
+        if (await _scope.RestrictedToAsync(ct) is { } only && !only.Contains(outletId.Value)) return Error.Forbidden("You can open a drawer only in your own outlet.");
         var branchId = _user.BranchId ?? (_user.TerminalId is null ? null : (await _terminals.FindByIdAsync(_user.TerminalId.Value, ct))?.BranchId)
             ?? (await _branches.ListOutletsAsync(null, ct)).FirstOrDefault(o => o.OutletId == outletId)?.BranchId;
         if (branchId is null) return Error.Validation("No branch in session.");
@@ -141,6 +146,7 @@ public sealed class CashSessionService
         var q = _db.CashSessions.AsNoTracking().Include(s => s.Movements).Where(s => s.CompanyId == CompanyId);
         if (!_user.Has(Permissions.CashSessionViewAll)) q = q.Where(s => s.CashierId == _user.UserId);
         if (outletId is not null) q = q.Where(s => s.OutletId == outletId);
+        if (await _scope.RestrictedToAsync(ct) is { } only) { var mine = only.ToList(); q = q.Where(s => mine.Contains(s.OutletId)); }
         if (status is not null) q = q.Where(s => s.Status == status);
         if (from is not null) q = q.Where(s => s.OpenedAt >= from);
         if (to is not null) q = q.Where(s => s.OpenedAt <= to);

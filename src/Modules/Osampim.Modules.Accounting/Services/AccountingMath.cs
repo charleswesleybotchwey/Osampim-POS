@@ -213,4 +213,19 @@ public static class AccountingMath
         }
         return b.Done();
     }
+
+    /// <summary>
+    /// A sale or refund in a vendor's outlet is the vendor's turnover, not the hotel's: its revenue, taxes and service charge go to one line on
+    /// "vendor_sales" (held for the vendor, party = vendor) until the vendor's statement takes the commission, rent and utilities out of it.
+    /// </summary>
+    public static IReadOnlyList<JournalPostLine> ForVendor(IReadOnlyList<JournalPostLine> lines, Osampim.Shared.Abstractions.VendorRef? vendor)
+    {
+        if (vendor is null) return lines;
+        static bool Theirs(JournalPostLine l) => l.AccountKey is { } k && (k.StartsWith("revenue.") || k.StartsWith("tax.") || k == "service_charge");
+        var net = lines.Where(Theirs).Sum(l => l.Credit - l.Debit);
+        var rest = lines.Where(l => !Theirs(l)).ToList();
+        if (net != 0)
+            rest.Add(new JournalPostLine("vendor_sales", null, net < 0 ? -net : 0, net > 0 ? net : 0, $"Sales for {vendor.Name}", lines.FirstOrDefault()?.OutletId, "Vendor", vendor.Id, vendor.Name));
+        return rest;
+    }
 }

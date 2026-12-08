@@ -38,6 +38,9 @@ import { AttendancePage, RosterPage } from '@/features/hr/TimePages'
 import { LoansPage, PayrollPage } from '@/features/hr/PayPages'
 import { AppraisalsPage, LeavePage, MealsPage, SetupPage as HrSetupPage } from '@/features/hr/PeoplePages'
 import { ClockPage, MePage } from '@/features/hr/SelfPages'
+import { VendorsLayout } from '@/features/vendors/shared'
+import { VendorsPage } from '@/features/vendors/VendorsPage'
+import { PerformancePage as VendorPerformancePage, StatementsPage as VendorStatementsPage, UtilitiesPage as VendorUtilitiesPage, VendorPortalPage } from '@/features/vendors/StatementPages'
 import { BoardPage } from '@/features/housekeeping/BoardPage'
 import { MyRoomsPage } from '@/features/housekeeping/MyRoomsPage'
 import { MinibarPage } from '@/features/housekeeping/MinibarPage'
@@ -193,6 +196,23 @@ export const router = createBrowserRouter([
           },
           { element: <RequirePermission permission="hr.attendance.clock" />, children: [{ path: '/clock', element: <ClockPage /> }] },
           { element: <RequirePermission permission="hr.self" />, children: [{ path: '/me', element: <MePage /> }] },
+          {
+            element: <RequirePermission permission="vendors.view" />,
+            children: [
+              {
+                path: '/vendors',
+                element: <VendorsLayout />,
+                children: [
+                  { index: true, element: <Navigate to="list" replace /> },
+                  { path: 'list', element: <VendorsPage /> },
+                  { path: 'statements', element: <VendorStatementsPage /> },
+                  { path: 'utilities', element: <VendorUtilitiesPage /> },
+                  { path: 'performance', element: <VendorPerformancePage /> },
+                ],
+              },
+            ],
+          },
+          { element: <RequirePermission permission="vendors.portal" />, children: [{ path: '/my-business', element: <VendorPortalPage /> }] },
           {
             element: <RequirePermission permission="housekeeping.view" />,
             children: [

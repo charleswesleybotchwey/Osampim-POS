@@ -12,6 +12,7 @@ public sealed class InventoryException : Exception
     public static InventoryException Validation(string m) => new("validation", m);
     public static InventoryException NotFound(string what) => new("not_found", $"{what} was not found.");
     public static InventoryException Conflict(string m) => new("conflict", m);
+    public static InventoryException Forbidden(string m) => new("forbidden", m);
 }
 
 /// <summary>Where a movement comes from: a document, transfer, count, sale or refund. At dates the movement (e.g. when an offline sale really closed); default now.</summary>

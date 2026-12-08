@@ -28,5 +28,6 @@
     <ProjectReference Include="..\Modules\Osampim.Modules.Accounting\Osampim.Modules.Accounting.csproj" />
     <ProjectReference Include="..\Modules\Osampim.Modules.Procurement\Osampim.Modules.Procurement.csproj" />
     <ProjectReference Include="..\Modules\Osampim.Modules.Hr\Osampim.Modules.Hr.csproj" />
+    <ProjectReference Include="..\Modules\Osampim.Modules.Vendors\Osampim.Modules.Vendors.csproj" />
   </ItemGroup>
 </Project>

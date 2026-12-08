@@ -28,6 +28,7 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("1110", "Guest ledger (in-house folios)", AccountType.Asset, AccountSubType.Receivable, "1000", false, new[] { "guest_ledger", "pay.RoomCharge" }),
         ("1120", "Customer accounts", AccountType.Asset, AccountSubType.Receivable, "1000", false, new[] { "pay.CustomerCredit" }),
         ("1150", "Staff loans and advances", AccountType.Asset, AccountSubType.Receivable, "1000", false, new[] { "staff_loans" }),
+        ("1160", "Due from vendors and tenants", AccountType.Asset, AccountSubType.Receivable, "1000", false, new[] { "vendor_receivable" }),
         ("1200", "Inventory – food, beverage and stores", AccountType.Asset, AccountSubType.Inventory, "1000", false, new[] { "inventory" }),
         ("1300", "Input VAT and levies recoverable", AccountType.Asset, AccountSubType.Tax, "1000", false, new[] { "tax.input" }),
         ("1400", "Prepayments", AccountType.Asset, AccountSubType.None, "1000", false, Array.Empty<string>()),
@@ -50,6 +51,8 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("2500", "Salaries payable", AccountType.Liability, AccountSubType.Payable, "2000", false, new[] { "salaries_payable" }),
         ("2510", "SSNIT payable", AccountType.Liability, AccountSubType.Payable, "2000", false, new[] { "ssnit_payable" }),
         ("2520", "PAYE payable", AccountType.Liability, AccountSubType.Tax, "2000", false, new[] { "paye_payable" }),
+        ("2610", "Vendor sales held for vendors", AccountType.Liability, AccountSubType.Payable, "2000", false, new[] { "vendor_sales" }),
+        ("2620", "Due to vendors", AccountType.Liability, AccountSubType.Payable, "2000", false, new[] { "vendor_payable" }),
         ("2530", "Other payroll deductions payable", AccountType.Liability, AccountSubType.Payable, "2000", false, new[] { "payroll_deductions" }),
 
         ("3000", "Equity", AccountType.Equity, AccountSubType.None, null, true, Array.Empty<string>()),
@@ -66,6 +69,10 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("4060", "Cancellation and no-show fees", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "revenue.fees" }),
         ("4090", "Allowances and rebates", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "revenue.allowances" }),
         ("4200", "Other income", AccountType.Revenue, AccountSubType.None, "4000", false, Array.Empty<string>()),
+        ("4220", "Commission from vendors", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "vendor_commission" }),
+        ("4230", "Rent from tenants", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "vendor_rent" }),
+        ("4240", "Utility recoveries from tenants", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "vendor_utilities" }),
+        ("4250", "Other charges to vendors", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "vendor_charges" }),
         ("4210", "Staff meal recoveries", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "staff_meals" }),
 
         ("5000", "Cost of sales", AccountType.Expense, AccountSubType.None, null, true, Array.Empty<string>()),

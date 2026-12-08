@@ -95,7 +95,7 @@ public sealed class LedgerService : IJournalPoster
         var resolver = await ResolverAsync(r.CompanyId, ct);
         var entry = new JournalEntry
         {
-            CompanyId = r.CompanyId, BranchId = r.BranchId, Source = r.Source, SourceKey = r.SourceKey, Description = Cut(r.Description, 256), Reference = r.Reference,
+            CompanyId = r.CompanyId, BranchId = r.BranchId, Source = r.Source, SourceKey = r.SourceKey, Description = Cut(r.Description, 256) ?? string.Empty, Reference = r.Reference,
             Status = JournalStatus.Posted, CreatedAt = _clock.UtcNow, CreatedBy = _user.UserId, PostedAt = _clock.UtcNow, PostedBy = _user.UserId
         };
         var i = 0;

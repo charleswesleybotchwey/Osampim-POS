@@ -30,11 +30,13 @@ public sealed class OrderService
     private readonly IBranchDirectory _branches;
     private readonly IStockAvailability _stock;
     private readonly KitchenService _kitchen;
+    private readonly IOutletScope _scope;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
         ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op,
-        IRoomChargeDirectory rooms, IBranchDirectory branches, IStockAvailability stock, KitchenService kitchen)
+        IRoomChargeDirectory rooms, IBranchDirectory branches, IStockAvailability stock, KitchenService kitchen, IOutletScope scope)
     {
+        _scope = scope;
         _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op; _rooms = rooms; _branches = branches; _stock = stock; _kitchen = kitchen;
     }
 
@@ -43,8 +45,10 @@ public sealed class OrderService
     public async Task<Result<OrderDto>> UpsertAsync(Guid id, UpsertOrderRequest req, CancellationToken ct)
     {
         var outletId = req.OutletId ?? _user.OutletId;
+        if (outletId is null && await _scope.RestrictedToAsync(ct) is { Count: 1 } single) outletId = single.First();   // a vendor's own outlet
         if (outletId is null) return Error.Validation("An outlet is required (register this device as a terminal or pass outletId).");
         if (_user.OutletId is not null && outletId != _user.OutletId) return Error.Forbidden("This terminal sells only in its own outlet.");
+        if (await _scope.RestrictedToAsync(ct) is { } only && !only.Contains(outletId.Value)) return Error.Forbidden("You can sell only in your own outlet.");
         if (req.Lines is null || req.Lines.Count == 0) return Error.Validation("An order needs at least one line.");
         if (req.PriceLevel != PriceLevel.Regular && !_user.Has(Permissions.PosPriceLevel)) return Error.Forbidden("You are not allowed to change the price level.");
         if (req.IsQuotation && !_user.Has(Permissions.PosQuotations)) return Error.Forbidden("You are not allowed to create quotations.");
@@ -428,6 +432,7 @@ public sealed class OrderService
         var outlet = outletId ?? _user.OutletId;
         if (outlet is not null) q = q.Where(o => o.OutletId == outlet);
         else if (_user.BranchId is not null) q = q.Where(o => o.BranchId == _user.BranchId);
+        if (await _scope.RestrictedToAsync(ct) is { } only) { var mine = only.ToList(); q = q.Where(o => mine.Contains(o.OutletId)); }
         if (status is not null) q = q.Where(o => o.Status == status);
         if (from is not null) q = q.Where(o => o.OpenedAt >= from);
         if (to is not null) q = q.Where(o => o.OpenedAt <= to);
@@ -446,10 +451,12 @@ public sealed class OrderService
 
     // ---- helpers ----
 
-    internal Task<Order?> LoadAsync(Guid id, CancellationToken ct, bool tracking = true)
+    internal async Task<Order?> LoadAsync(Guid id, CancellationToken ct, bool tracking = true)
     {
         var q = _db.Orders.Include(o => o.Lines).ThenInclude(l => l.Modifiers).Include(o => o.Payments).Include(o => o.Refunds).ThenInclude(r => r.Lines).Where(o => o.Id == id && o.CompanyId == CompanyId);
-        return (tracking ? q : q.AsNoTracking()).FirstOrDefaultAsync(ct);
+        var order = await (tracking ? q : q.AsNoTracking()).FirstOrDefaultAsync(ct);
+        // Vendor users see only their own outlets' bills.
+        return order is not null && await _scope.RestrictedToAsync(ct) is { } only && !only.Contains(order.OutletId) ? null : order;
     }
 
     internal async Task RecalculateAsync(Order order, CancellationToken ct)

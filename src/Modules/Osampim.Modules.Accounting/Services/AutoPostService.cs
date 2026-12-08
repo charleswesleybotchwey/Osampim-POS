@@ -29,12 +29,13 @@ public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainE
     private readonly ITaxDirectory _taxes;
     private readonly IClock _clock;
     private readonly AutoPostOptions _options;
+    private readonly IOutletScope _outlets;
     private readonly ILogger<AutoPostService> _log;
 
     public AutoPostService(AccountingDbContext db, LedgerService ledger, ISalesLedger sales, IStockLedger stock, IFrontOfficeLedger frontOffice, IBranchDirectory branches,
-        ITaxDirectory taxes, IClock clock, ILogger<AutoPostService> log, AutoPostOptions options)
+        ITaxDirectory taxes, IClock clock, ILogger<AutoPostService> log, AutoPostOptions options, IOutletScope outlets)
     {
-        _db = db; _ledger = ledger; _sales = sales; _stock = stock; _frontOffice = frontOffice; _branches = branches; _taxes = taxes; _clock = clock; _log = log; _options = options;
+        _outlets = outlets; _db = db; _ledger = ledger; _sales = sales; _stock = stock; _frontOffice = frontOffice; _branches = branches; _taxes = taxes; _clock = clock; _log = log; _options = options;
     }
 
     private DateOnly LocalDate(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, _clock.TimeZone).DateTime);
@@ -46,7 +47,8 @@ public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainE
         if (!await ReadyAsync(e.CompanyId, ct)) return;
         var data = await _sales.OrderAsync(e.OrderId, ct);
         if (data is null || data.Total == 0 && data.Payments.Count == 0) return;
-        await _ledger.PostAsync(new JournalPostRequest(e.CompanyId, e.BranchId, LocalDate(data.ClosedAt), "Sales", e.OrderId.ToString(), $"Sale {data.Number}", AccountingMath.Sale(data), data.Number), ct);
+        await _ledger.PostAsync(new JournalPostRequest(e.CompanyId, e.BranchId, LocalDate(data.ClosedAt), "Sales", e.OrderId.ToString(), $"Sale {data.Number}",
+            AccountingMath.ForVendor(AccountingMath.Sale(data), await _outlets.VendorForOutletAsync(data.OutletId, ct)), data.Number), ct);
     }
 
     public async Task HandleAsync(OrderRefunded e, CancellationToken ct)
@@ -55,7 +57,7 @@ public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainE
         var data = await _sales.RefundAsync(e.RefundId, ct);
         if (data is null || data.Amount == 0) return;
         await _ledger.PostAsync(new JournalPostRequest(e.CompanyId, e.BranchId, LocalDate(data.RefundedAt), "Refund", e.RefundId.ToString(), $"Refund {data.Number} on {data.OrderNumber}",
-            AccountingMath.Refund(data), data.Number), ct);
+            AccountingMath.ForVendor(AccountingMath.Refund(data), await _outlets.VendorForOutletAsync(data.OutletId, ct)), data.Number), ct);
     }
 
     public async Task HandleAsync(CashSessionClosed e, CancellationToken ct)

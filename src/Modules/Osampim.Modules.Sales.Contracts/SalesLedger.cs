@@ -17,4 +17,8 @@ public interface ISalesLedger
 {
     Task<SaleLedgerData?> OrderAsync(Guid orderId, CancellationToken ct);
     Task<RefundLedgerData?> RefundAsync(Guid refundId, CancellationToken ct);
+    /// <summary>Closed bills and refunds per outlet and local day (for vendor statements). Totals exclude tips.</summary>
+    Task<IReadOnlyList<OutletSalesDay>> OutletSalesAsync(IReadOnlyCollection<Guid> outletIds, DateOnly from, DateOnly to, CancellationToken ct);
 }
+
+public sealed record OutletSalesDay(Guid OutletId, DateOnly Date, int Bills, decimal Total, decimal TaxTotal, decimal ServiceCharge, decimal Refunds, decimal RefundedTax);

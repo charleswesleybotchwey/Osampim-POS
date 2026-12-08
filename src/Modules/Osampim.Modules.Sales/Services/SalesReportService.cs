@@ -24,9 +24,19 @@ public sealed class SalesReportService
     private readonly IBranchDirectory _branches;
     private readonly IUserDirectory _users;
     private readonly IWastageLedger _wastage;
+    private readonly IOutletScope _scope;
 
-    public SalesReportService(SalesDbContext db, ICurrentUser user, ICatalogueReader catalogue, IBranchDirectory branches, IUserDirectory users, IWastageLedger wastage)
+    /// <summary>Vendor users report only on their own outlets: an outlet outside their scope (or none) becomes their first outlet.</summary>
+    private async Task<Guid?> ScopeAsync(Guid? outletId, CancellationToken ct)
     {
+        if (await _scope.RestrictedToAsync(ct) is not { } only) return outletId;
+        if (outletId is { } o && only.Contains(o)) return o;
+        return only.Count > 0 ? only.OrderBy(x => x).First() : Guid.Empty;
+    }
+
+    public SalesReportService(SalesDbContext db, ICurrentUser user, ICatalogueReader catalogue, IBranchDirectory branches, IUserDirectory users, IWastageLedger wastage, IOutletScope scope)
+    {
+        _scope = scope;
         _db = db; _user = user; _catalogue = catalogue; _branches = branches; _users = users; _wastage = wastage;
     }
 
@@ -72,6 +82,7 @@ public sealed class SalesReportService
 
     public async Task<SalesSummaryDto> SummaryAsync(ReportPeriod p, Guid? outletId, CancellationToken ct)
     {
+        outletId = await ScopeAsync(outletId, ct);
         var (bills, lines) = await LoadBillsAsync(p, outletId, ct);
         var allocated = Allocate(bills, lines).ToList();
 
@@ -139,6 +150,7 @@ public sealed class SalesReportService
 
     public async Task<ProductSalesDto> ProductsAsync(ReportPeriod p, Guid? outletId, CancellationToken ct)
     {
+        outletId = await ScopeAsync(outletId, ct);
         var (bills, lines) = await LoadBillsAsync(p, outletId, ct);
         var sold = Allocate(bills, lines).GroupBy(x => x.Line.ProductId).ToDictionary(g => g.Key, g => g.ToList());
 
@@ -166,6 +178,7 @@ public sealed class SalesReportService
 
     public async Task<CashierReportDto> CashiersAsync(ReportPeriod p, Guid? outletId, CancellationToken ct)
     {
+        outletId = await ScopeAsync(outletId, ct);
         var (bills, lines) = await LoadBillsAsync(p, outletId, ct);
         var lineDiscounts = lines.GroupBy(l => l.OrderId).ToDictionary(g => g.Key, g => g.Sum(l => l.DiscountAmount));
 
@@ -217,6 +230,7 @@ public sealed class SalesReportService
     /// </summary>
     public async Task<IReadOnlyList<StaffPerformanceDto>> StaffAsync(ReportPeriod p, Guid? outletId, CancellationToken ct)
     {
+        outletId = await ScopeAsync(outletId, ct);
         var bills = await Orders(outletId).Where(o => o.Status == OrderStatus.Closed && o.ClosedAt >= p.StartUtc && o.ClosedAt < p.EndUtc)
             .Select(o => new { o.Id, User = o.WaiterId ?? o.CashierId, o.Total, o.TipTotal }).ToListAsync(ct);
         var ids = bills.Select(b => b.Id).ToList();
