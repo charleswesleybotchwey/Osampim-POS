@@ -5,18 +5,22 @@ import { cn } from '@/lib/utils'
 import { formatMoney } from '@/lib/money'
 import { useSession } from '@/stores/session'
 import { Select } from '@/components/ui/input'
-import type { Account, AccountSubType, AccountType } from './types'
+import type { Account, AccountSubType, AccountType, CostCentre } from './types'
 
 const TABS = [
   { to: 'journals', label: 'Journals', permission: 'accounting.view' },
   { to: 'chart', label: 'Chart of accounts', permission: 'accounting.view' },
   { to: 'ledger', label: 'Ledger', permission: 'accounting.view' },
   { to: 'trial-balance', label: 'Trial balance', permission: 'accounting.view' },
+  { to: 'statements', label: 'Statements', permission: 'accounting.statements.view' },
+  { to: 'budgets', label: 'Budgets', permission: 'accounting.statements.view' },
   { to: 'payables', label: 'Payables', permission: 'accounting.view' },
   { to: 'receivables', label: 'Receivables', permission: 'accounting.view' },
   { to: 'petty-cash', label: 'Petty cash', permission: 'accounting.petty_cash' },
   { to: 'bank', label: 'Bank', permission: 'accounting.bank.reconcile' },
   { to: 'periods', label: 'Periods', permission: 'accounting.view' },
+  { to: 'year-end', label: 'Year end', permission: 'accounting.periods.manage' },
+  { to: 'cost-centres', label: 'Cost centres', permission: 'accounting.view' },
   { to: 'posting-map', label: 'Posting map', permission: 'accounting.view' },
 ]
 
@@ -57,3 +61,15 @@ export const money = (v: number) => (v === 0 ? '—' : formatMoney(v))
 export const signed = (v: number) => (v < 0 ? `(${formatMoney(-v)})` : formatMoney(v))
 export const todayIso = () => new Date().toLocaleDateString('en-CA')
 export const monthStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('en-CA') }
+
+export const useCostCentres = () => useQuery({ queryKey: ['acc-centres'], queryFn: () => get<CostCentre[]>('/api/accounting/cost-centres'), staleTime: 60_000 })
+
+export function CostCentreSelect({ value, onChange, className, all = 'No cost centre' }: { value: string; onChange: (id: string) => void; className?: string; all?: string }) {
+  const c = useCostCentres()
+  return (
+    <Select className={className} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{all}</option>
+      {(c.data ?? []).filter((x) => x.isActive || x.id === value).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
+    </Select>
+  )
+}

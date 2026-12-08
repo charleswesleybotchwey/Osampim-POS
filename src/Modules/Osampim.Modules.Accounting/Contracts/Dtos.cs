@@ -11,11 +11,11 @@ public sealed record SaveMappingsRequest(Dictionary<string, Guid?> Mappings);
 
 // ---- journals ----
 public sealed record JournalLineDto(Guid Id, Guid AccountId, string AccountCode, string AccountName, decimal Debit, decimal Credit, string? Description, Guid? OutletId,
-    string? PartyType, Guid? PartyId, string? PartyName, bool Matched);
+    string? PartyType, Guid? PartyId, string? PartyName, bool Matched, Guid? CostCentreId = null);
 public sealed record JournalDto(Guid Id, string Number, DateOnly Date, DateOnly? OriginalDate, string Source, string? SourceKey, string Description, string? Reference, JournalStatus Status,
     decimal Total, DateTimeOffset CreatedAt, string? CreatedByName, DateTimeOffset? PostedAt, string? PostedByName, Guid? ReversalOfId, Guid? ReversedById, IReadOnlyList<JournalLineDto> Lines);
 public sealed record JournalSummaryDto(Guid Id, string Number, DateOnly Date, string Source, string Description, string? Reference, JournalStatus Status, decimal Total, DateTimeOffset CreatedAt);
-public sealed record ManualLineRequest(Guid AccountId, decimal Debit, decimal Credit, string? Description, string? PartyType = null, Guid? PartyId = null, string? PartyName = null);
+public sealed record ManualLineRequest(Guid AccountId, decimal Debit, decimal Credit, string? Description, string? PartyType = null, Guid? PartyId = null, string? PartyName = null, Guid? CostCentreId = null);
 public sealed record SaveJournalRequest(DateOnly Date, string Description, string? Reference, List<ManualLineRequest> Lines);
 public sealed record ReverseRequest(DateOnly? Date, string Reason);
 public sealed record Paged<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
@@ -67,3 +67,30 @@ public sealed record ReconcileRequest(DateOnly StatementDate, decimal StatementB
 public sealed record ReconciliationDto(Guid Id, DateOnly StatementDate, decimal StatementBalance, decimal BookBalance, decimal UnpresentedPayments, decimal UncreditedReceipts,
     DateTimeOffset CompletedAt, string? CompletedByName);
 public sealed record AutoPostResult(int Journals, IReadOnlyList<string> Notes);
+
+// ---- statements (Sprint 3.6) ----
+public sealed record StatementLine(Guid? AccountId, string Code, string Name, decimal Amount, decimal? Compare, decimal? Budget);
+public sealed record StatementSection(string Key, string Title, IReadOnlyList<StatementLine> Lines, decimal Total, decimal? CompareTotal, decimal? BudgetTotal);
+public sealed record IncomeStatementDto(DateOnly From, DateOnly To, DateOnly? CompareFrom, DateOnly? CompareTo, Guid? CostCentreId, string? CostCentre, bool HasBudget,
+    StatementSection Revenue, StatementSection CostOfSales, StatementSection Expenses, decimal GrossProfit, decimal? GrossProfitCompare, decimal? GrossProfitBudget,
+    decimal NetProfit, decimal? NetProfitCompare, decimal? NetProfitBudget, decimal? GrossMarginPercent, decimal? NetMarginPercent);
+public sealed record BalanceSheetDto(DateOnly AsOf, DateOnly? CompareAsOf, StatementSection CurrentAssets, StatementSection NonCurrentAssets, StatementSection Liabilities, StatementSection Equity,
+    decimal TotalAssets, decimal? TotalAssetsCompare, decimal TotalLiabilitiesAndEquity, decimal? TotalLiabilitiesAndEquityCompare, bool Balanced);
+public sealed record CashFlowDto(DateOnly From, DateOnly To, StatementSection Operating, StatementSection Investing, StatementSection Financing, decimal NetChange, decimal OpeningCash,
+    decimal ClosingCash, IReadOnlyList<StatementLine> CashAccounts, decimal NetProfit);
+public sealed record DepartmentRow(Guid? CostCentreId, string Code, string Name, decimal Revenue, decimal CostOfSales, decimal Expenses, decimal Profit, decimal? Budget, decimal? MarginPercent);
+public sealed record DepartmentsDto(DateOnly From, DateOnly To, IReadOnlyList<DepartmentRow> Rows, decimal Revenue, decimal Profit);
+
+public sealed record CostCentreDto(Guid Id, string Code, string Name, Guid? OutletId, IReadOnlyList<string> Sources, bool IsActive, string? Notes);
+public sealed record SaveCostCentreRequest(string Code, string Name, Guid? OutletId, IReadOnlyList<string>? Sources, bool IsActive, string? Notes);
+
+public sealed record BudgetRow(Guid AccountId, string Code, string Name, AccountType Type, IReadOnlyList<decimal> Months, decimal Total, decimal LastYearActual);
+public sealed record BudgetDto(int Year, Guid? CostCentreId, IReadOnlyList<BudgetRow> Rows);
+public sealed record BudgetLineRequest(Guid AccountId, IReadOnlyList<decimal> Months);
+public sealed record SaveBudgetRequest(int Year, Guid? CostCentreId, IReadOnlyList<BudgetLineRequest> Lines);
+public sealed record SeedBudgetRequest(int Year, Guid? CostCentreId, int FromYear, decimal UpliftPercent);
+
+public sealed record YearStatusDto(int Year, bool Closed, decimal Revenue, decimal Expenses, decimal NetProfit, int LockedMonths, int Drafts, DateTimeOffset? ClosedAt, string? ClosedByName,
+    bool CanClose, string? Blocker, IReadOnlyList<YearClosingDto> History);
+public sealed record YearClosingDto(Guid Id, int Year, ClosingStatus Status, decimal NetProfit, DateTimeOffset ClosedAt, string ClosedByName, DateTimeOffset? ReopenedAt, string? ReopenedByName, string? ReopenReason);
+public sealed record ReopenYearRequest(string Reason);

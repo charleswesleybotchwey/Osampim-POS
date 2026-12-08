@@ -45,6 +45,23 @@ public static class AccountingEndpoints
             (await s.AccountLedgerAsync(accountId, from ?? new DateOnly(l.Today.Year, l.Today.Month, 1), to ?? l.Today, ct)).ToHttp()).RequireAuthorization(V);
         g.MapGet("/reports/receivables", async (DateOnly? asOf, ChartService s, CancellationToken ct) => Results.Ok(await s.ReceivablesAsync(asOf, ct))).RequireAuthorization(V);
         g.MapGet("/reports/payables", async (DateOnly? asOf, ChartService s, CancellationToken ct) => Results.Ok(await s.PayablesAsync(asOf, ct))).RequireAuthorization(V);
+        // Financial statements, cost centres, budgets, year-end (Sprint 3.6)
+        string SV = Permissions.StatementsView;
+        g.MapGet("/statements/income", async (DateOnly from, DateOnly to, string? compare, Guid? costCentreId, bool? budget, StatementService s, CancellationToken ct) =>
+            Results.Ok(await s.IncomeStatementAsync(from, to, compare, costCentreId, budget ?? false, ct))).RequireAuthorization(SV);
+        g.MapGet("/statements/balance-sheet", async (DateOnly asOf, DateOnly? compareAsOf, StatementService s, CancellationToken ct) =>
+            Results.Ok(await s.BalanceSheetAsync(asOf, compareAsOf, ct))).RequireAuthorization(SV);
+        g.MapGet("/statements/cash-flow", async (DateOnly from, DateOnly to, StatementService s, CancellationToken ct) => Results.Ok(await s.CashFlowAsync(from, to, ct))).RequireAuthorization(SV);
+        g.MapGet("/statements/departments", async (DateOnly from, DateOnly to, StatementService s, CancellationToken ct) => Results.Ok(await s.DepartmentsAsync(from, to, ct))).RequireAuthorization(SV);
+        g.MapGet("/cost-centres", async (BudgetService s, CancellationToken ct) => Results.Ok(await s.CentresAsync(ct))).RequireAuthorization(V);
+        g.MapPost("/cost-centres", async (SaveCostCentreRequest r, BudgetService s, CancellationToken ct) => (await s.SaveCentreAsync(null, r, ct)).ToHttp()).RequireAuthorization(Permissions.ChartManage);
+        g.MapPut("/cost-centres/{id:guid}", async (Guid id, SaveCostCentreRequest r, BudgetService s, CancellationToken ct) => (await s.SaveCentreAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.ChartManage);
+        g.MapGet("/budgets", async (int year, Guid? costCentreId, BudgetService s, CancellationToken ct) => Results.Ok(await s.BudgetAsync(year, costCentreId, ct))).RequireAuthorization(SV);
+        g.MapPut("/budgets", async (SaveBudgetRequest r, BudgetService s, CancellationToken ct) => (await s.SaveBudgetAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.BudgetsManage);
+        g.MapPost("/budgets/seed", async (SeedBudgetRequest r, BudgetService s, CancellationToken ct) => (await s.SeedAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.BudgetsManage);
+        g.MapGet("/year-end", async (YearEndService s, CancellationToken ct) => Results.Ok(await s.YearsAsync(ct))).RequireAuthorization(Permissions.PeriodsManage);
+        g.MapPost("/year-end/{year:int}/close", async (int year, YearEndService s, CancellationToken ct) => (await s.CloseAsync(year, ct)).ToHttp()).RequireAuthorization(Permissions.PeriodsManage);
+        g.MapPost("/year-end/{year:int}/reopen", async (int year, ReopenYearRequest r, YearEndService s, CancellationToken ct) => (await s.ReopenAsync(year, r, ct)).ToHttp()).RequireAuthorization(Permissions.PeriodsManage);
 
         // Payables
         g.MapGet("/suppliers", async (PayablesService s, CancellationToken ct) => Results.Ok(await s.SuppliersAsync(ct))).RequireAuthorization(V);

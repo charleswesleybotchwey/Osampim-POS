@@ -26,6 +26,7 @@ import { JournalsPage } from '@/features/accounting/JournalsPage'
 import { ChartPage, LedgerPage, PeriodsPage, PostingMapPage, TrialBalancePage } from '@/features/accounting/LedgerPages'
 import { PayablesPage, ReceivablesPage } from '@/features/accounting/PartiesPages'
 import { BankPage, PettyCashPage } from '@/features/accounting/TreasuryPages'
+import { BudgetsPage as AccountingBudgetsPage, CostCentresPage, StatementsPage, YearEndPage } from '@/features/accounting/StatementPages'
 import { ProcurementLayout } from '@/features/procurement/shared'
 import { RequisitionsPage } from '@/features/procurement/RequisitionsPage'
 import { OrdersPage } from '@/features/procurement/OrdersPage'
@@ -157,6 +158,9 @@ export const router = createBrowserRouter([
                   { element: <RequirePermission permission="accounting.bank.reconcile" />, children: [{ path: 'bank', element: <BankPage /> }] },
                   { path: 'periods', element: <PeriodsPage /> },
                   { path: 'posting-map', element: <PostingMapPage /> },
+                  { path: 'cost-centres', element: <CostCentresPage /> },
+                  { element: <RequirePermission permission="accounting.statements.view" />, children: [{ path: 'statements', element: <StatementsPage /> }, { path: 'budgets', element: <AccountingBudgetsPage /> }] },
+                  { element: <RequirePermission permission="accounting.periods.manage" />, children: [{ path: 'year-end', element: <YearEndPage /> }] },
                 ],
               },
             ],

@@ -23,6 +23,9 @@ public sealed class AccountingDbContext : ModuleDbContext
     public DbSet<BankStatementLine> StatementLines => Set<BankStatementLine>();
     public DbSet<BankReconciliation> Reconciliations => Set<BankReconciliation>();
     public DbSet<AutoPostState> AutoPostStates => Set<AutoPostState>();
+    public DbSet<CostCentre> CostCentres => Set<CostCentre>();
+    public DbSet<Budget> Budgets => Set<Budget>();
+    public DbSet<YearClosing> YearClosings => Set<YearClosing>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -73,6 +76,7 @@ public sealed class AccountingDbContext : ModuleDbContext
             b.HasIndex(x => x.AccountId);
             b.HasIndex(x => new { x.PartyType, x.PartyId });
             b.HasIndex(x => x.BankLineId);
+            b.HasIndex(x => x.CostCentreId);
         });
         mb.Entity<Supplier>(b =>
         {
@@ -143,6 +147,25 @@ public sealed class AccountingDbContext : ModuleDbContext
         {
             b.ToTable("auto_post_states"); b.HasKey(x => x.Key);
             b.Property(x => x.Key).HasMaxLength(128);
+        });
+        mb.Entity<CostCentre>(b =>
+        {
+            b.ToTable("cost_centres"); b.HasKey(x => x.Id);
+            b.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Sources).HasMaxLength(256);
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        });
+        mb.Entity<Budget>(b => { b.ToTable("budgets"); b.HasKey(x => x.Id); b.HasIndex(x => new { x.CompanyId, x.Year, x.AccountId }); });
+        mb.Entity<YearClosing>(b =>
+        {
+            b.ToTable("year_closings"); b.HasKey(x => x.Id);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.ClosedByName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.ReopenedByName).HasMaxLength(128);
+            b.Property(x => x.ReopenReason).HasMaxLength(256);
+            b.HasIndex(x => new { x.CompanyId, x.Year });
         });
     }
 }

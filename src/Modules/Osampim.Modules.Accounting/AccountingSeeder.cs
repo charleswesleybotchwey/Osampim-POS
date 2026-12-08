@@ -145,6 +145,14 @@ public sealed class AccountingSeeder : IModuleSeeder
                 foreach (var key in c.Keys.Where(k => !mapped.Contains(k)))
                     db.Mappings.Add(new AccountMapping { CompanyId = companyId, Key = key, AccountId = account.Id });
             }
+            // Standard departments for management accounts (Sprint 3.6); edit them or tie outlets to them in Accounts → Cost centres.
+            if (!await db.CostCentres.IgnoreQueryFilters().AnyAsync(c => c.CompanyId == companyId, ct))
+                foreach (var (code, name, sources) in new[]
+                {
+                    ("ROOMS", "Rooms division", "FrontOffice"), ("FNB", "Food and beverage", "Sales,Refund,CashSession,Stock"), ("EVENTS", "Events and banquets", "EventInvoice,EventExpense,EventCancellation"),
+                    ("MAINT", "Maintenance and engineering", "MaintenanceCost,Fuel,Depreciation"), ("VENDORS", "Concessions and tenants", "VendorStatement"), ("ADMIN", "Administration and general", "Payroll,PettyCash,Bank"),
+                })
+                    db.CostCentres.Add(new CostCentre { CompanyId = companyId, Code = code, Name = name, Sources = sources });
             await db.SaveChangesAsync(ct);
         }
     }

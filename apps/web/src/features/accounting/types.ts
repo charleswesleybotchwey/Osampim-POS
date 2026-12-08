@@ -6,7 +6,7 @@ export type VoucherStatus = 'Pending' | 'Approved' | 'Rejected'
 
 export interface Account { id: string; code: string; name: string; type: AccountType; subType: AccountSubType; parentId?: string | null; isGroup: boolean; isActive: boolean; isSystem: boolean; description?: string | null; balance: number }
 export interface Mapping { key: string; label: string; group: string; accountId?: string | null; accountCode?: string | null; accountName?: string | null }
-export interface JournalLine { id: string; accountId: string; accountCode: string; accountName: string; debit: number; credit: number; description?: string | null; outletId?: string | null; partyType?: string | null; partyId?: string | null; partyName?: string | null; matched: boolean }
+export interface JournalLine { id: string; accountId: string; accountCode: string; accountName: string; debit: number; credit: number; description?: string | null; outletId?: string | null; partyType?: string | null; partyId?: string | null; partyName?: string | null; matched: boolean; costCentreId?: string | null }
 export interface Journal { id: string; number: string; date: string; originalDate?: string | null; source: string; sourceKey?: string | null; description: string; reference?: string | null; status: JournalStatus; total: number; createdAt: string; createdByName?: string | null; postedAt?: string | null; postedByName?: string | null; reversalOfId?: string | null; reversedById?: string | null; lines: JournalLine[] }
 export interface JournalSummary { id: string; number: string; date: string; source: string; description: string; reference?: string | null; status: JournalStatus; total: number; createdAt: string }
 export interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
@@ -36,3 +36,25 @@ export const SOURCE_LABEL: Record<string, string> = {
   BillVoid: 'Bill void', PettyCash: 'Petty cash', PettyCashTopUp: 'Petty cash top-up', Bank: 'Bank', Reversal: 'Reversal',
 }
 export const MONEY_SUBTYPES: AccountSubType[] = ['Cash', 'Bank', 'MobileMoney', 'PettyCash']
+
+// ---- statements (Sprint 3.6) ----
+export interface StatementLine { accountId: string | null; code: string; name: string; amount: number; compare: number | null; budget: number | null }
+export interface StatementSection { key: string; title: string; lines: StatementLine[]; total: number; compareTotal: number | null; budgetTotal: number | null }
+export interface IncomeStatement {
+  from: string; to: string; compareFrom: string | null; compareTo: string | null; costCentreId: string | null; costCentre: string | null; hasBudget: boolean
+  revenue: StatementSection; costOfSales: StatementSection; expenses: StatementSection
+  grossProfit: number; grossProfitCompare: number | null; grossProfitBudget: number | null; netProfit: number; netProfitCompare: number | null; netProfitBudget: number | null
+  grossMarginPercent: number | null; netMarginPercent: number | null
+}
+export interface BalanceSheet {
+  asOf: string; compareAsOf: string | null; currentAssets: StatementSection; nonCurrentAssets: StatementSection; liabilities: StatementSection; equity: StatementSection
+  totalAssets: number; totalAssetsCompare: number | null; totalLiabilitiesAndEquity: number; totalLiabilitiesAndEquityCompare: number | null; balanced: boolean
+}
+export interface CashFlow { from: string; to: string; operating: StatementSection; investing: StatementSection; financing: StatementSection; netChange: number; openingCash: number; closingCash: number; cashAccounts: StatementLine[]; netProfit: number }
+export interface DepartmentRow { costCentreId: string | null; code: string; name: string; revenue: number; costOfSales: number; expenses: number; profit: number; budget: number | null; marginPercent: number | null }
+export interface Departments { from: string; to: string; rows: DepartmentRow[]; revenue: number; profit: number }
+export interface CostCentre { id: string; code: string; name: string; outletId: string | null; sources: string[]; isActive: boolean; notes: string | null }
+export interface BudgetRow { accountId: string; code: string; name: string; type: AccountType; months: number[]; total: number; lastYearActual: number }
+export interface Budget { year: number; costCentreId: string | null; rows: BudgetRow[] }
+export interface YearClosing { id: string; year: number; status: 'Closed' | 'Reopened'; netProfit: number; closedAt: string; closedByName: string; reopenedAt: string | null; reopenedByName: string | null; reopenReason: string | null }
+export interface YearStatus { year: number; closed: boolean; revenue: number; expenses: number; netProfit: number; lockedMonths: number; drafts: number; closedAt: string | null; closedByName: string | null; canClose: boolean; blocker: string | null; history: YearClosing[] }

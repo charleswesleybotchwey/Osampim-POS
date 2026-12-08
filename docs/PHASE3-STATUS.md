@@ -103,3 +103,25 @@
 ### Notes
 - CI: `ci-workflow.yml` now also checks and applies `MaintenanceDbContext` and `EventsDbContext`; copy it to `.github/workflows/ci.yml`.
 - Set the categories, response hours, deposit % and whether event prices include tax under Settings → System (`maintenance.*`, `events.*`). Register existing assets with "Already owned" so their cost goes to opening balances, and post depreciation month by month from the first month they should be depreciated.
+
+## Sprint 3.6 — Financial statements (added 8 Dec 2026)
+
+### Backend
+- Accounting migration `20261209090000_StatementsAndCostCentres`: cost centres, budgets, year closings; `journal_lines.cost_centre_id`.
+- Statements straight from posted journals: income statement (comparison with the previous period or the same period last year, cost-centre filter, budget and variance), balance sheet (current/non-current split, unclosed earlier results and this year's profit in equity, balance check), cash flow by the direct method (reconciles exactly to the change in cash and bank), and results by department.
+- Cost centres: manual journal lines can name one; otherwise lines go to the outlet's centre, then to the centre owning the journal source. Six are seeded (Rooms, F&B, Events, Maintenance, Vendors, Admin).
+- Budgets: monthly per income/expense account, whole business or per cost centre, seeded from last year with an uplift; prorated by days in the statements.
+- Year end: close a finished year (in order, no drafts) — a closing journal per branch dated 31 December moves profit to retained earnings and locks all twelve months; reopen with a reason reverses it and unlocks December. Month-end closing remains period locking (3.1).
+- Tests: cash-flow classification, cost-centre attribution, comparison periods, budget proration, closing lines — 91 passing.
+- CI smoke (`scripts/smoke-statements.py`, after maintenance/events): income statement, balance sheet and cash flow agree with the trial balance; departments add up to net profit; budgets save, validate and seed; year-end blocked for the current year, then a past year closed (12 months locked, retained earnings = profit, statements unaffected), reopened, changed and closed again.
+
+### Frontend
+- Accounts → **Statements** (income statement, balance sheet, cash flow, by department; Excel and PDF export, ledger drill-down), **Budgets** (12-month grid, "from last year"), **Cost centres**, **Year end**; a cost-centre column in the journal editor.
+
+### Notes
+- No CI workflow change this sprint (the accounting context is already checked).
+- Check each cost centre's outlet and sources under Accounts → Cost centres before relying on the departmental report.
+
+## Phase 3 complete
+Accounting, procurement, HR & payroll, vendors, maintenance & events and financial statements are in place, each posting to one general ledger. Phase 4 (digital expansion) starts with 4.1 CRM & loyalty.
+

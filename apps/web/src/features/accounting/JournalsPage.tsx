@@ -13,7 +13,7 @@ import { Input, Select } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
-import { AccountSelect, money, todayIso } from './shared'
+import { AccountSelect, CostCentreSelect, money, todayIso } from './shared'
 import type { Journal, JournalStatus, JournalSummary, Paged } from './types'
 import { SOURCE_LABEL } from './types'
 
@@ -136,18 +136,18 @@ function JournalDialog({ id, onClose, onEdit, onOpen }: { id: string; onClose: (
   )
 }
 
-type Line = { key: number; accountId: string; debit: string; credit: string; description: string }
+type Line = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string }
 
 function JournalEditor({ journal, onClose, onSaved }: { journal: Journal | null; onClose: () => void; onSaved: (j: Journal) => void }) {
   const qc = useQueryClient()
   const [date, setDate] = useState(journal?.date ?? todayIso()); const [description, setDescription] = useState(journal?.description ?? ''); const [reference, setReference] = useState(journal?.reference ?? '')
-  const [lines, setLines] = useState<Line[]>(() => journal ? journal.lines.map((l, i) => ({ key: i, accountId: l.accountId, debit: l.debit ? String(l.debit) : '', credit: l.credit ? String(l.credit) : '', description: l.description ?? '' }))
-    : [0, 1].map((k) => ({ key: k, accountId: '', debit: '', credit: '', description: '' })))
+  const [lines, setLines] = useState<Line[]>(() => journal ? journal.lines.map((l, i) => ({ key: i, accountId: l.accountId, debit: l.debit ? String(l.debit) : '', credit: l.credit ? String(l.credit) : '', description: l.description ?? '', costCentreId: l.costCentreId ?? '' }))
+    : [0, 1].map((k) => ({ key: k, accountId: '', debit: '', credit: '', description: '', costCentreId: '' })))
   const dr = useMemo(() => lines.reduce((s, l) => s + (Number(l.debit) || 0), 0), [lines]); const cr = useMemo(() => lines.reduce((s, l) => s + (Number(l.credit) || 0), 0), [lines])
   const diff = Math.round((dr - cr) * 100) / 100
   const save = useMutation({
     mutationFn: () => {
-      const body = { date, description, reference: reference || null, lines: lines.filter((l) => l.accountId && (Number(l.debit) || Number(l.credit))).map((l) => ({ accountId: l.accountId, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, description: l.description || null })) }
+      const body = { date, description, reference: reference || null, lines: lines.filter((l) => l.accountId && (Number(l.debit) || Number(l.credit))).map((l) => ({ accountId: l.accountId, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, description: l.description || null, costCentreId: l.costCentreId || null })) }
       return journal ? put<Journal>(`/api/accounting/journals/${journal.id}`, body) : post<Journal>('/api/accounting/journals', body)
     },
     onSuccess: (j) => { toast.success(`${j.number} saved as a draft`); qc.invalidateQueries({ queryKey: ['acc-journals'] }); qc.invalidateQueries({ queryKey: ['acc-journal'] }); onSaved(j) },
@@ -164,17 +164,18 @@ function JournalEditor({ journal, onClose, onSaved }: { journal: Journal | null;
             <Field label="Reference"><Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={64} /></Field>
           </div>
           <div className="space-y-1.5">
-            <div className="hidden grid-cols-[1fr_7rem_7rem_1fr_2.25rem] gap-2 text-xs font-medium text-muted-foreground md:grid"><span>Account</span><span className="text-right">Debit</span><span className="text-right">Credit</span><span>Line note</span><span /></div>
+            <div className="hidden grid-cols-[1fr_7rem_7rem_1fr_10rem_2.25rem] gap-2 text-xs font-medium text-muted-foreground md:grid"><span>Account</span><span className="text-right">Debit</span><span className="text-right">Credit</span><span>Line note</span><span>Cost centre</span><span /></div>
             {lines.map((l) => (
-              <div key={l.key} className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_7rem_7rem_1fr_2.25rem]">
+              <div key={l.key} className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_7rem_7rem_1fr_10rem_2.25rem]">
                 <AccountSelect className="col-span-2 md:col-span-1" value={l.accountId} onChange={(v) => set(l.key, { accountId: v })} />
                 <Input type="number" step="0.01" min={0} className="text-right" placeholder="Debit" value={l.debit} onChange={(e) => set(l.key, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} />
                 <Input type="number" step="0.01" min={0} className="text-right" placeholder="Credit" value={l.credit} onChange={(e) => set(l.key, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} />
                 <Input className="col-span-2 md:col-span-1" placeholder="Note" value={l.description} onChange={(e) => set(l.key, { description: e.target.value })} />
+                <CostCentreSelect className="col-span-2 md:col-span-1" all="—" value={l.costCentreId} onChange={(v) => set(l.key, { costCentreId: v })} />
                 <Button type="button" variant="ghost" size="icon" className="hidden md:inline-flex" disabled={lines.length <= 2} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}><Trash2 /></Button>
               </div>
             ))}
-            <Button type="button" variant="outline" size="sm" onClick={() => setLines([...lines, { key: Math.max(...lines.map((x) => x.key)) + 1, accountId: '', debit: diff < 0 ? String(-diff) : '', credit: diff > 0 ? String(diff) : '', description: '' }])}><Plus /> Line</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setLines([...lines, { key: Math.max(...lines.map((x) => x.key)) + 1, accountId: '', debit: diff < 0 ? String(-diff) : '', credit: diff > 0 ? String(diff) : '', description: '', costCentreId: '' }])}><Plus /> Line</Button>
           </div>
           <DialogFooter className="items-center sm:justify-between">
             <span className={cn('text-sm tabular-nums', diff !== 0 ? 'font-medium text-destructive' : 'text-muted-foreground')}>Debits {formatMoney(dr)} · Credits {formatMoney(cr)}{diff !== 0 && ` · out by ${formatMoney(Math.abs(diff))}`}</span>

@@ -87,7 +87,10 @@ public sealed class LedgerService : IJournalPoster
     // ================= automatic / system posting =================
 
     /// <summary>Posts a journal from another module or an automatic source; returns the existing one if this source was posted before.</summary>
-    public async Task<Guid> PostAsync(JournalPostRequest r, CancellationToken ct)
+    public Task<Guid> PostAsync(JournalPostRequest r, CancellationToken ct) => PostCoreAsync(r, false, ct);
+
+    /// <summary>Year-end closing posts into its own (locked) date; everything else moves to the first open period.</summary>
+    internal async Task<Guid> PostCoreAsync(JournalPostRequest r, bool keepDate, CancellationToken ct)
     {
         var existing = await _db.Journals.AsNoTracking().Where(j => j.CompanyId == r.CompanyId && j.Source == r.Source && j.SourceKey == r.SourceKey).Select(j => (Guid?)j.Id).FirstOrDefaultAsync(ct);
         if (existing is { } id) return id;
@@ -109,7 +112,7 @@ public sealed class LedgerService : IJournalPoster
         Merge(entry);
         if (!AccountingMath.IsBalanced(entry.Lines.Select(l => (l.Debit, l.Credit))))
             throw new InvalidOperationException($"Journal from {r.Source} {r.SourceKey} does not balance.");
-        var date = AccountingMath.EffectiveDate(r.Date, await LockedAsync(r.CompanyId, ct));
+        var date = keepDate ? r.Date : AccountingMath.EffectiveDate(r.Date, await LockedAsync(r.CompanyId, ct));
         entry.Date = date; if (date != r.Date) entry.OriginalDate = r.Date;
         entry.Total = entry.Lines.Sum(l => l.Debit);
         entry.Number = await _numbers.NextAsync(r.BranchId, "JV", "JV", ct);
@@ -158,6 +161,8 @@ public sealed class LedgerService : IJournalPoster
         var accounts = await _db.Accounts.AsNoTracking().Where(a => a.CompanyId == CompanyId && ids.Contains(a.Id)).ToListAsync(ct);
         if (accounts.Count != ids.Count) return Error.Validation("Unknown account.");
         if (accounts.FirstOrDefault(a => a.IsGroup || !a.IsActive) is { } bad) return Error.Validation($"{bad.Code} {bad.Name} is a heading or inactive; post to an account under it.");
+        var centres = lines.Where(l => l.CostCentreId is not null).Select(l => l.CostCentreId!.Value).Distinct().ToList();
+        if (centres.Count > 0 && await _db.CostCentres.CountAsync(c => c.CompanyId == CompanyId && c.IsActive && centres.Contains(c.Id), ct) != centres.Count) return Error.Validation("Unknown or inactive cost centre.");
         return null;
     }
 
@@ -185,7 +190,7 @@ public sealed class LedgerService : IJournalPoster
         foreach (var l in r.Lines)
         {
             var line = new JournalLine { Entry = e, EntryId = e.Id, AccountId = l.AccountId, Debit = AccountingMath.R2(l.Debit), Credit = AccountingMath.R2(l.Credit), Description = Cut(l.Description?.Trim(), 256),
-                PartyType = l.PartyType, PartyId = l.PartyId, PartyName = Cut(l.PartyName, 128), SortOrder = i++ };
+                PartyType = l.PartyType, PartyId = l.PartyId, PartyName = Cut(l.PartyName, 128), CostCentreId = l.CostCentreId, SortOrder = i++ };
             e.Lines.Add(line);
             if (id is not null) _db.JournalLines.Add(line);
         }
@@ -235,7 +240,7 @@ public sealed class LedgerService : IJournalPoster
         };
         foreach (var l in e.Lines)
             rev.Lines.Add(new JournalLine { Entry = rev, EntryId = rev.Id, AccountId = l.AccountId, Debit = l.Credit, Credit = l.Debit, Description = l.Description, OutletId = l.OutletId,
-                PartyType = l.PartyType, PartyId = l.PartyId, PartyName = l.PartyName, SortOrder = l.SortOrder });
+                PartyType = l.PartyType, PartyId = l.PartyId, PartyName = l.PartyName, CostCentreId = l.CostCentreId, SortOrder = l.SortOrder });
         _db.Journals.Add(rev);
         e.Status = JournalStatus.Reversed; e.ReversedById = rev.Id;
         await _db.SaveChangesAsync(ct);
@@ -255,7 +260,7 @@ public sealed class LedgerService : IJournalPoster
             e.CreatedBy is { } c ? names.GetValueOrDefault(c) : "System", e.PostedAt, e.PostedBy is { } p ? names.GetValueOrDefault(p) : e.PostedAt is null ? null : "System",
             e.ReversalOfId, e.ReversedById,
             e.Lines.OrderBy(l => l.SortOrder).Select(l => new JournalLineDto(l.Id, l.AccountId, accounts.GetValueOrDefault(l.AccountId)?.Code ?? "?", accounts.GetValueOrDefault(l.AccountId)?.Name ?? "?",
-                l.Debit, l.Credit, l.Description, l.OutletId, l.PartyType, l.PartyId, l.PartyName, l.BankLineId != null)).ToList());
+                l.Debit, l.Credit, l.Description, l.OutletId, l.PartyType, l.PartyId, l.PartyName, l.BankLineId != null, l.CostCentreId)).ToList());
     }
 
     public async Task<Paged<JournalSummaryDto>> ListAsync(DateOnly? from, DateOnly? to, string? source, JournalStatus? status, string? search, int page, int pageSize, CancellationToken ct)

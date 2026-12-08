@@ -259,6 +259,22 @@ Vendor isolation (`IOutletScope`, implemented by Vendors): a login linked to a v
 
 New accounts: 1130 Event receivables (`event_receivable`), 1510 Accumulated depreciation, 2320 Event deposits, 4070 Events revenue (`revenue.events`), 4260 Gain or loss on disposal, 5060 Event direct costs, 6150 Depreciation; keys added to existing accounts: 1500 `fixed_assets`, 6020 `utilities`, 6030 `fuel`, 6040 `repairs`. FrontDesk.Contracts gained `IRoomBlocks`; Inventory.Contracts' `IPurchaseStock` gained `IssueAsync` and `LocationsAsync`.
 
+#### Sprint 3.6 — Financial statements (`/api/accounting`, continued)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /statements/income?from=&to=&compare=previous\|year&costCentreId=&budget= | accounting.statements.view | revenue, cost of sales (expense accounts with sub-type cost of sales), operating expenses, gross and net profit with margins; optional comparison period, cost-centre filter and prorated budget; closing journals are excluded |
+| GET | /statements/balance-sheet?asOf=&compareAsOf= | accounting.statements.view | current / non-current assets (fixed assets and accumulated depreciation), liabilities, equity with "results of earlier years not yet closed" and "profit for {year} to date"; `balanced` flag |
+| GET | /statements/cash-flow?from=&to= | accounting.statements.view | direct method: each journal's net cash under operating (by source), investing (asset purchases and disposals, manual journals touching fixed assets) or financing (manual journals touching equity); opening + change = closing; per cash account start and end |
+| GET | /statements/departments?from=&to= | accounting.statements.view | profit by cost centre plus "not assigned", with budget; a line belongs to the centre named on it, else its outlet's, else its journal source's |
+| GET, POST, PUT | /cost-centres · /cost-centres/{id} | accounting.view / accounting.chart.manage | `{code, name, outletId?, sources[], isActive, notes}`; an outlet or source belongs to one active centre; journal lines (manual and reversals) carry `costCentreId` |
+| GET | /budgets?year=&costCentreId= | accounting.statements.view | 12 months per income/expense account with last year's actual |
+| PUT | /budgets | accounting.budgets.manage | `{year, costCentreId?, lines[{accountId, months[12]}]}` replaces those accounts' budget |
+| POST | /budgets/seed | accounting.budgets.manage | `{year, costCentreId?, fromYear, upliftPercent}` from another year's monthly actuals |
+| GET | /year-end | accounting.periods.manage | per year: revenue, expenses, profit, locked months, drafts, closings, whether it can close and why not |
+| POST | /year-end/{year}/close | accounting.periods.manage | after the year has ended, with no drafts and earlier years closed: per-branch closing journal (source YearEnd, 31 Dec, YE{year}) moving income and expenses to retained earnings, all 12 months locked |
+| POST | /year-end/{year}/reopen | accounting.periods.manage | `{reason}`; refused while a later year is closed; reverses the closing journals (YearEndReopen) and reopens December |
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |
@@ -320,8 +336,5 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
-| 3.6 | /accounting (cont.) | budgets, cost centres, income statement, balance sheet, cash flow, year-end close |
-| 3.4 | /vendors | vendors, contracts, utility-readings, statements, settlements; vendor-portal endpoints scoped to the vendor |
-| 3.5 | /maintenance, /assets, /events | tickets, worklogs, meters, PM schedules; venues, bookings, packages, event-payments |
 | 4.x | /crm, /public | guests, loyalty, vouchers, campaigns; public booking & QR ordering (separate anonymous surface with its own rate limits) |
 | 5.x | /intelligence, /branches/consolidated | assistant queries, forecasts; consolidated reports; public API keys |

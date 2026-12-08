@@ -20,9 +20,9 @@ placeholder: a module is either absent from the navigation or fully functional.
 | **3 Business administration** | 3.1 ✅ Accounting core | Chart of accounts, GL, auto-journals from sales/purchases/payroll, AR/AP, petty cash, bank reconciliation, period locking | 12 |
 | | 3.2 ✅ Procurement | Requisition → approval → quotations → PO → GRN → invoice verification → payment approval; supplier profiles, returns, price history, budgets | 09 |
 | | 3.3 ✅ HR & payroll | Employees, attendance (PIN/QR/biometric), rosters, leave, salary structures, SSNIT/PAYE (configurable), loans/advances, appraisals, employee portal, staff meals | 11 |
-| | 3.4 Vendors & tenants | Vendor registration, contracts, rent & revenue share, isolated vendor POS/inventory, utility billing, settlements & statements, vendor portal | 10 |
-| | 3.5 Maintenance & events | Tickets with photos, technicians, preventive schedules, meters & fuel, asset register & depreciation, room blocking; venue calendar, packages, quotations, deposits/instalments, event P&L | 14, 15 |
-| | 3.6 Financial statements | Trial balance, income statement, balance sheet, cash flow, cost centres, month/year-end closing | 12, 20 |
+| | 3.4 ✅ Vendors & tenants | Vendor registration, contracts, rent & revenue share, isolated vendor POS/inventory, utility billing, settlements & statements, vendor portal | 10 |
+| | 3.5 ✅ Maintenance & events | Tickets with photos, technicians, preventive schedules, meters & fuel, asset register & depreciation, room blocking; venue calendar, packages, quotations, deposits/instalments, event P&L | 14, 15 |
+| | 3.6 ✅ Financial statements | Trial balance, income statement, balance sheet, cash flow, cost centres, month/year-end closing | 12, 20 |
 | **4 Digital expansion** | 4.1 CRM & loyalty | Guest profiles across departments, VIP tiers, points, vouchers/coupons, birthdays, complaints/feedback, consent-based SMS/email/WhatsApp | 16 |
 | | 4.2 Online booking & QR | Public booking site, QR menus & customer ordering, channel-manager hooks | 04, 05 |
 | | 4.3 Payment gateways | MTN MoMo / Telecel Cash / AT Money via gateway (Paystack/Hubtel), provider-side verification, reversals, GRA e-invoicing where applicable | 17, 12 |

@@ -258,3 +258,6 @@ assert any(c["eventId"] == wid and c["venue"] == "Grand Hall" for c in cal) and 
 d = call("GET", f"{E}/dashboard")
 assert d["depositsHeld"] >= 0, d
 print("maintenance and events smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-statements.py"), run_name="__main__")
