@@ -240,7 +240,9 @@ public sealed class PayrollService
         }
         var meals = run.Payslips.SelectMany(p => p.Lines).Where(l => l.Code == "MEALS").Sum(l => l.Amount);
         var other = run.OtherDeductions - meals;
+        // Dated at month end, or today when approved before the month is out (so the payment that follows never comes before it).
         var monthEnd = new DateOnly(run.Year, run.Month, 1).AddMonths(1).AddDays(-1);
+        if (monthEnd > _ctx.Today) monthEnd = _ctx.Today;
         var label = new DateOnly(run.Year, run.Month, 1).ToString("MMMM yyyy");
         var lines = new List<JournalPostLine>
         {
@@ -274,7 +276,10 @@ public sealed class PayrollService
         if (run.Status != PayrollStatus.Approved) return Error.Conflict("Approve the payroll before paying it.");
         if (await MoneyAccountAsync(r.PaidFromAccountId, ct) is { } err) return err;
         var label = new DateOnly(run.Year, run.Month, 1).ToString("MMMM yyyy");
-        run.PaymentJournalId = await _journals.PostAsync(new JournalPostRequest(run.CompanyId, run.BranchId, r.Date ?? _ctx.Today, "PayrollPayment", run.Id.ToString(), $"Salaries paid {label}", new[]
+        var payDate = r.Date ?? _ctx.Today;
+        if (run.ApprovedAt is { } approved && payDate < DateOnly.FromDateTime(approved.UtcDateTime) && payDate < new DateOnly(run.Year, run.Month, 1))
+            return Error.Validation("The payment date is before the payroll month.");
+        run.PaymentJournalId = await _journals.PostAsync(new JournalPostRequest(run.CompanyId, run.BranchId, payDate, "PayrollPayment", run.Id.ToString(), $"Salaries paid {label}", new[]
         {
             new JournalPostLine("salaries_payable", null, run.Net, 0, $"Net pay {label}"),
             new JournalPostLine(null, r.PaidFromAccountId, 0, run.Net, $"Salaries {label}"),
