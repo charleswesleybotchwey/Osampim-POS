@@ -228,6 +228,37 @@ New accounts: 1150 Staff loans and advances (`staff_loans`), 2530 Other payroll 
 
 Vendor isolation (`IOutletScope`, implemented by Vendors): a login linked to a vendor (and without `*`) only sells, opens drawers and sees bills, sales reports and drawer sessions in its vendor's outlets; sees only stock locations serving those outlets and cannot change locations; creates and edits only products sold solely in its outlets. The POS snapshot of a vendor outlet leaves out the hotel's all-outlet menu. Sales journals for a vendor outlet move revenue, tax and service charge into 2610 Vendor sales held (party = vendor). New accounts: 1160 Due from vendors (`vendor_receivable`), 2610 (`vendor_sales`), 2620 Due to vendors (`vendor_payable`), 4220 Commission (`vendor_commission`), 4230 Rent (`vendor_rent`), 4240 Utility recoveries (`vendor_utilities`), 4250 Other charges (`vendor_charges`).
 
+#### Sprint 3.5 — Maintenance & assets (`/api/maintenance`, `/api/assets`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /maintenance/settings · /rooms · /technicians · /accounts · /dashboard | ticket.create (technicians: maintenance.view; accounts: maintenance.manage) | categories, response hours by priority, schedule lead days; rooms from the front desk; users holding maintenance.manage; dashboard raises due preventive tickets first |
+| GET, POST | /maintenance/tickets?status=&includeDone=&assetId=&assignedTo=&category=&mine=&overdue=&search= · /tickets/{id} · /tickets | maintenance.ticket.create | create `{id, title, description, category, priority, location?, roomId?, assetId?, blockRoom, blockUntil?, assignTo?, photos[{name, contentType, data}]}` (idempotent; ≤ 6 photos of ≤ 3 MB); due = reported + response hours; blocking a room (managers only) takes it out of order through the front desk and is refused over a booking; without maintenance.view a user sees only tickets they reported or hold |
+| GET, POST | /tickets/{id}/photos/{photoId} · /tickets/{id}/photos · /notes · /close | ticket.create | close `{reopen, note}` by the reporter or a manager once resolved |
+| PUT, POST | /tickets/{id} · /assign · /status · /work · /parts · /costs · /block · /resolve | maintenance.manage | status InProgress/OnHold (reason)/Cancelled (reason; not with parts or costs)/Open; work `{minutes, labourCost, note}`; parts `{id, locationId, itemId, qty}` issue stores (Issue movement, ISS- number, posted as stores issued); costs `{id, description, amount, paidFromAccountId?}` paid ones post Dr repairs / Cr money; block `{block, until}` extends or releases; resolve `{resolution}` gives the room back, returns the asset to service and moves a preventive schedule on |
+| GET | /maintenance/stock/items?search= · /stock/locations | maintenance.manage | stores for parts |
+| GET, POST, PUT | /maintenance/schedules · /schedules/{id} · POST /schedules/generate | maintenance.view / manage | every N days and/or N meter units of an asset with a meter; due when the date (less lead days) comes or the meter has run the interval; generate raises one preventive ticket per due schedule |
+| GET, POST, PUT | /maintenance/meters · /readings?meterId=&from=&to= · /fuel?assetId= | view / manage (readings and fuel: maintenance.meters) | property meters (Electricity/Water/Gas/GeneratorHours/Other) with rate; readings in order with rollover, units × rate, per-day use; fuel `{id, assetId, date, litres, unitPrice, meter, supplier, paidFromAccountId?}` moves the asset meter on, consumption = litres / units since the previous fill; paid ones post Dr fuel / Cr money |
+| GET, POST, PUT | /assets?search=&category=&includeDisposed= · /assets/{id} (with history) · /assets | ticket.create / assets.view / assets.manage | register with cost posted Dr fixed assets / Cr the paying account (or opening equity for existing assets); cost fixed afterwards; salvage, life and start locked once depreciated |
+| POST | /assets/{id}/meter · /assets/{id}/dispose | maintenance.meters / assets.manage | dispose `{date, proceeds, accountId?, reason}`: catches up depreciation to the previous month, then Dr accumulated depreciation, Dr money, Cr fixed assets, gain/loss to 4260; refused while tickets are open |
+| GET, POST | /assets/depreciation · /assets/depreciation/preview?year=&month= · /assets/depreciation | assets.view / assets.manage | straight line (cost − salvage) / life, catching up missed months, last month takes the remainder; one run per branch and month, in order; Dr depreciation / Cr accumulated depreciation |
+
+#### Sprint 3.5 — Events & banquets (`/api/events`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /settings · /dashboard · /calendar?from=&to= · /availability?start=&end=&eventId= · /accounts | events.view | deposit %, quote validity, prices incl. tax, balance due days, active taxes; availability per venue with the clash and the cheapest of hourly / half-day (≤ 5 h) / full-day rates |
+| GET, POST, PUT | /venues · /venues/{id} · /packages · /packages/{id} | events.view / events.manage | venues with seated/standing capacity, rates and set-up buffer; packages of items priced per guest or fixed, minimum guests |
+| GET, PUT | /?status=&from=&to=&search= · /{id} | events.view / events.quote | upsert `{id, title, kind, client…, guests, startAt, endAt, notes, packageId, discount, venues[{venueId, startAt, endAt, layout}], lines?[{category, description, qty, unitPrice, perGuest}], staff?, instalments?}`: lines default to the package's; capacity checked; quoted/confirmed bookings must stay clear of other held bookings (with the venue buffer); custom instalments must add up to the total |
+| POST | /{id}/quote | events.quote | Enquiry/Quoted → Quoted; holds the venues (clash refused); valid for the configured days |
+| POST | /{id}/confirm | events.manage | `{waiveDeposit, note}`: needs the deposit paid unless an events.settle user waives it with a reason; expired quotes must be re-issued |
+| POST | /{id}/payments | events.settle | `{id, amount, accountId, date?, reference?}` idempotent; before the invoice Dr money / Cr event deposits; after it Cr event receivables up to the balance; negative = refund (of a cancelled event's money beyond the fee, or an overpayment) |
+| POST | /{id}/expenses | events.manage | `{id, date, category, description, amount, paidFromAccountId?}`; paid ones post Dr event direct costs / Cr money |
+| POST | /{id}/invoice | events.settle | confirmed events from their start date; `{finalGuests?}` reprices per-guest items; EVI- number; Dr event deposits (applied) + Dr event receivables (rest) / Cr events revenue and each tax |
+| POST | /{id}/cancel | events.manage | `{reason, fee}` before the invoice; the fee (≤ paid) moves from deposits to cancellation fees |
+
+New accounts: 1130 Event receivables (`event_receivable`), 1510 Accumulated depreciation, 2320 Event deposits, 4070 Events revenue (`revenue.events`), 4260 Gain or loss on disposal, 5060 Event direct costs, 6150 Depreciation; keys added to existing accounts: 1500 `fixed_assets`, 6020 `utilities`, 6030 `fuel`, 6040 `repairs`. FrontDesk.Contracts gained `IRoomBlocks`; Inventory.Contracts' `IPurchaseStock` gained `IssueAsync` and `LocationsAsync`.
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |

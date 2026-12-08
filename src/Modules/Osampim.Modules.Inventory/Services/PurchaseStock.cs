@@ -54,4 +54,12 @@ public sealed class PurchaseStock : IPurchaseStock
     public async Task<Result<PurchaseStockResult>> ReturnAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct) =>
         Map(await _inventory.AdjustAsync(new AdjustmentRequest(documentId, locationId, MovementKind.PurchaseReturn, reason, null,
             lines.Select(l => new StockLineRequest(l.ItemId, l.Qty, null, null, l.Lot, l.Expiry)).ToList()), ct));
+
+    public async Task<Result<PurchaseStockResult>> IssueAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct) =>
+        Map(await _inventory.AdjustAsync(new AdjustmentRequest(documentId, locationId, MovementKind.Issue, reason, null,
+            lines.Select(l => new StockLineRequest(l.ItemId, l.Qty, null, null, l.Lot, l.Expiry)).ToList()), ct));
+
+    public async Task<IReadOnlyList<PurchaseLocationInfo>> LocationsAsync(Guid branchId, CancellationToken ct) =>
+        await _db.Locations.AsNoTracking().Where(l => l.CompanyId == CompanyId && l.BranchId == branchId && l.IsActive).OrderByDescending(l => l.IsDefault).ThenBy(l => l.Name)
+            .Select(l => new PurchaseLocationInfo(l.Id, l.BranchId, l.Code, l.Name, l.Kind.ToString(), l.IsDefault)).ToListAsync(ct);
 }

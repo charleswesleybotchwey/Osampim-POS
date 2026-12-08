@@ -45,4 +45,7 @@ public interface IPurchaseStock
     Task<PurchaseLocationInfo?> LocationAsync(Guid id, CancellationToken ct);
     Task<Osampim.Shared.Results.Result<PurchaseStockResult>> ReceiveAsync(Guid documentId, Guid locationId, string supplier, string reference, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct);
     Task<Osampim.Shared.Results.Result<PurchaseStockResult>> ReturnAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct);
+    /// <summary>Issues stores to a department (maintenance parts, event supplies): an Issue movement at average cost. Idempotent by document id.</summary>
+    Task<Osampim.Shared.Results.Result<PurchaseStockResult>> IssueAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct);
+    Task<IReadOnlyList<PurchaseLocationInfo>> LocationsAsync(Guid branchId, CancellationToken ct);
 }

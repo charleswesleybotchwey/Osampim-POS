@@ -39,6 +39,14 @@ import { LoansPage, PayrollPage } from '@/features/hr/PayPages'
 import { AppraisalsPage, LeavePage, MealsPage, SetupPage as HrSetupPage } from '@/features/hr/PeoplePages'
 import { ClockPage, MePage } from '@/features/hr/SelfPages'
 import { VendorsLayout } from '@/features/vendors/shared'
+import { MaintenanceLayout } from '@/features/maintenance/shared'
+import { TicketsPage } from '@/features/maintenance/TicketsPage'
+import { AssetsPage } from '@/features/maintenance/AssetPages'
+import { MetersPage, OverviewPage as MaintenanceOverviewPage, PreventivePage } from '@/features/maintenance/PlanningPages'
+import { EventsLayout } from '@/features/events/shared'
+import { BookingsPage, EventsOverviewPage } from '@/features/events/BookingPages'
+import { EventCalendarPage, EventSetupPage } from '@/features/events/CalendarSetupPages'
+import { MaintenanceHome } from '@/features/maintenance/Home'
 import { VendorsPage } from '@/features/vendors/VendorsPage'
 import { PerformancePage as VendorPerformancePage, StatementsPage as VendorStatementsPage, UtilitiesPage as VendorUtilitiesPage, VendorPortalPage } from '@/features/vendors/StatementPages'
 import { BoardPage } from '@/features/housekeeping/BoardPage'
@@ -213,6 +221,41 @@ export const router = createBrowserRouter([
             ],
           },
           { element: <RequirePermission permission="vendors.portal" />, children: [{ path: '/my-business', element: <VendorPortalPage /> }] },
+          {
+            element: <RequirePermission permission="maintenance.ticket.create" />,
+            children: [
+              {
+                path: '/maintenance',
+                element: <MaintenanceLayout />,
+                children: [
+                  { index: true, element: <MaintenanceHome /> },
+                  { path: 'tickets', element: <TicketsPage /> },
+                  { element: <RequirePermission permission="maintenance.view" />, children: [
+                    { path: 'overview', element: <MaintenanceOverviewPage /> },
+                    { path: 'preventive', element: <PreventivePage /> },
+                    { path: 'meters', element: <MetersPage /> },
+                  ] },
+                  { element: <RequirePermission permission="assets.view" />, children: [{ path: 'assets', element: <AssetsPage /> }] },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="events.view" />,
+            children: [
+              {
+                path: '/events',
+                element: <EventsLayout />,
+                children: [
+                  { index: true, element: <Navigate to="overview" replace /> },
+                  { path: 'overview', element: <EventsOverviewPage /> },
+                  { path: 'bookings', element: <BookingsPage /> },
+                  { path: 'calendar', element: <EventCalendarPage /> },
+                  { path: 'setup', element: <EventSetupPage /> },
+                ],
+              },
+            ],
+          },
           {
             element: <RequirePermission permission="housekeeping.view" />,
             children: [

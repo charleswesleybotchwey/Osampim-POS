@@ -117,6 +117,13 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "hr.annual_leave_days", Value = "15", Description = "Default annual leave (working days) for new employees" },
             new Setting { Key = "hr.staff_meals_per_day", Value = "1", Description = "Free staff meals per day; more are charged and recovered at payroll" },
             new Setting { Key = "hr.staff_meal_value", Value = "25", Description = "Value of a staff meal, for charging and cost reports" },
+            new Setting { Key = "maintenance.categories", Value = "Electrical,Plumbing,Air conditioning,Carpentry,Painting,Generator,Kitchen equipment,Pool,IT and AV,Vehicles,Grounds,Other", Description = "Ticket and asset categories (comma-separated)" },
+            new Setting { Key = "maintenance.response_hours", Value = "Urgent:4,High:24,Normal:72,Low:168", Description = "Hours to resolve a ticket by priority (Priority:hours); overdue tickets are flagged" },
+            new Setting { Key = "maintenance.schedule_lead_days", Value = "3", Description = "Preventive tickets are raised this many days before they fall due" },
+            new Setting { Key = "events.deposit_percent", Value = "50", Description = "Share of the quoted total paid before an event is confirmed (%)" },
+            new Setting { Key = "events.quote_valid_days", Value = "14", Description = "Days a quotation stays valid" },
+            new Setting { Key = "events.prices_include_tax", Value = "false", Description = "Event prices include VAT and levies (true) or taxes are added on top (false)" },
+            new Setting { Key = "events.balance_due_days", Value = "7", Description = "Days before the event by which the balance should be paid (instalment plan default)" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

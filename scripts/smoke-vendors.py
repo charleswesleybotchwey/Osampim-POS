@@ -148,3 +148,6 @@ perf = call("GET", f"{V}/performance?from={iso(pfrom)}&to={iso(pto)}")
 glow = next(p for p in perf if p["vendorId"] == vendor["id"])
 assert glow["sales"] == 15000 and glow["bills"] == 2 and glow["hotelIncome"] == 2000, glow
 print("vendors smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-maintenance-events.py"), run_name="__main__")
