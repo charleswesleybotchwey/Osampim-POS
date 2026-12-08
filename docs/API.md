@@ -109,6 +109,32 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 
 SignalR: `kitchen.ticket` (TicketDto) to the outlet group — screens call `SubscribeOutlet(outletId)` — and `kitchen.ready` to the waiter. `PUT /orders/{id}` takes `tabLimit` for type `Tab` (needs sales.bar.tabs and a guest name; refused when the bill would pass the limit, except offline replays). Lines take `isVoided`/`voidReason`; a sent line cannot be dropped (void it), going below what was sent needs sales.void, and the kitchen gets a void ticket on save. Paying sends anything unsent when `kitchen.send_on_pay` is on (default). New lines rung up inside a happy hour carry its name (`promoName`) and discount.
 
+#### Sprint 2.5 — Housekeeping & laundry
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /housekeeping/board | housekeeping.view | every room: Dirty/Clean/Inspected, occupied, DND, block, arrival/departure today, guest, live task |
+| GET | /housekeeping/tasks?assignedTo=&mine= | housekeeping.view | open tasks and today's finished ones, in working order (in progress, arrivals first, floor) |
+| POST | /housekeeping/tasks · /tasks/generate | housekeeping.assign | add a job `{id, roomId, kind: Departure \| Stayover \| Touchup \| Deep \| Turndown, priority, notes, assignedTo?}` (one open job per room); build the day's list (carry over unfinished, departure cleans for dirty empty rooms, stay-overs for occupied rooms) |
+| POST | /housekeeping/tasks/assign · /auto-assign | housekeeping.assign | `{taskIds, userId}`; `{userIds}` shares unassigned jobs by workload points, arrivals first, consecutive rooms per attendant; pushes `housekeeping.assigned` |
+| POST | /housekeeping/tasks/{id}/start · /items/{itemId}/toggle · /cleaned · /skip | housekeeping.tasks | the assignee (or housekeeping.assign); DND rooms cannot be started (skip them); cleaned needs every checklist step; `{reason}` to skip |
+| POST | /housekeeping/tasks/{id}/inspect | housekeeping.inspect | `{passed, note}`: pass → room Inspected; fail (note required) → job back to the attendant, checklist reset, push `housekeeping.failed` |
+| GET | /housekeeping/staff | housekeeping.view | people with housekeeping.tasks and today's jobs/points/done |
+| PUT | /housekeeping/rooms/{id}/dnd | housekeeping.tasks | `{on}` occupied rooms only; cleared at check-out |
+| GET, PUT | /housekeeping/checklists | view / assign | steps per job kind (defaults until saved) |
+| GET, POST, PUT | /housekeeping/minibar/items | view / assign | name, price (tax inclusive), par |
+| POST | /housekeeping/minibar/charges | housekeeping.minibar | `{id, roomId, lines[{itemId, qty}]}` one folio posting on the in-house guest (source `minibar`); idempotent by id |
+| GET | /housekeeping/minibar/charges · /consumption?from=&to= | housekeeping.view | charges, and quantities used per item (restock list) |
+| GET, POST, PUT | /housekeeping/lost-found | view / housekeeping.lost_found | LF- numbers; found in a room → last guest suggested as owner; `?status=&search=` |
+| POST | /housekeeping/lost-found/{id}/return · /dispose | housekeeping.lost_found | `{returnedTo, contactPhone}` · `{note}` |
+| GET, POST, PUT | /laundry/prices | view / laundry.manage | per garment: wash, dry clean, press |
+| GET, POST | /laundry/orders?active= | view / laundry.manage | `{id, roomId, express, lines[{itemName, service, qty, unitPrice, note}], notes}`: LDR- order for the in-house guest, charged to the folio at once (source `laundry`), due by `laundry.turnaround_hours`/`laundry.express_hours`, express surcharge `laundry.express_percent` |
+| POST | /laundry/orders/{id}/status | laundry.manage | Received → Processing → Ready → Delivered; Cancelled (before Ready) reverses the folio charge |
+| GET, POST, PUT | /laundry/linen/types | view / laundry.manage | par per room |
+| GET | /laundry/linen/summary · /movements?typeId= | housekeeping.view | store / floors / laundry / written off, in circulation vs par × rooms × 3 |
+| POST | /laundry/linen/movements | laundry.manage | `{id, linenTypeId, kind: Purchase \| Issue \| Soiled \| Laundered \| Discard, qty, fromState?, note}`; refused if the source pile is short; write-offs need a note |
+
+Check-out and room moves add a departure clean for the room (`housekeeping.auto_tasks`); an unfinished stay-over becomes a departure clean. SignalR `housekeeping.room` goes to the branch whenever a room's state changes.
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |

@@ -44,6 +44,9 @@ public sealed class Room : AuditableEntity, IBranchScoped
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
     public string? Notes { get; set; }
+    /// <summary>Guest asked not to be disturbed (Sprint 2.5): housekeeping skips the room.</summary>
+    public bool DoNotDisturb { get; set; }
+    public DateTimeOffset? DndSince { get; set; }
 }
 
 /// <summary>Takes a room out of inventory for a date range (To exclusive): repairs, house use.</summary>

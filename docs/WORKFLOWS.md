@@ -51,6 +51,17 @@ tentative ──confirm (deposit?)──▶ confirmed ──check-in──▶ ch
 ## 5. Housekeeping
 `dirty` → task assigned (auto by zone/roster) → `in_progress` → `cleaned` → inspection (checklist) → room *vacant-clean*. Failed inspection returns to `in_progress`. Minibar restock posts to the folio. Lost & found logged with room, finder, storage, return.
 
+As built (Sprint 2.5):
+* Jobs: check-out and room moves create a **departure clean** (`housekeeping.auto_tasks`); "Build today's list" carries over unfinished jobs, adds departure cleans for dirty empty rooms and **stay-overs** for occupied rooms (marking them dirty); rooms with an arrival today are priority. Touch-up, deep clean and turndown are added by hand. One open job per room.
+* Assignment by hand or **auto-assign**: workload points (departure 3, stay-over 2, touch-up 1, deep 5), arrivals first, then consecutive rooms floor by floor in equal shares; attendants get a push.
+* Job: **To do** → Start (refused on DND; skip with a reason instead) → tick every checklist step → **Cleaned** (room Clean) → supervisor **Pass** (room Inspected) or **Fail** with a note (job back to To do, checklist reset, attendant notified). With `housekeeping.inspection_required=false` cleaned is final. Someone without housekeeping.assign cannot inspect their own room.
+* DND set on occupied rooms only, cleared at check-out. Check-in refuses only Dirty rooms (Clean and Inspected can be sold).
+* Minibar: counted items post one charge on the in-house guest's folio (tax inclusive); consumption per item is the restock list. Lost & found: LF- number, room (owner suggested from the last stay) or place, storage, return to a named person or dispose with a reason.
+
+### Guest laundry and linen
+* A bag from an in-house room (charges allowed) is logged with garments and services from the price list, optional express (surcharge %, shorter due time) and **charged to the folio at once**; Received → Processing → Ready → Delivered; overdue orders are flagged; cancelling before Ready reverses the folio charge.
+* Linen is counted in three piles: store → (issue) floors → (soiled) laundry → (laundered) store, plus new stock and write-offs (with a reason) from any pile. A move larger than its source pile is refused. Par = pieces per room × active rooms × 3.
+
 ## 6. Inventory transfer and count
 Transfer: `requested` (any outlet user) → `approved` (storekeeper/manager) → `issued` (movement out, in-transit) → `received` (movement in; shortfall → adjustment with reason). Count: `open` → counted quantities → `submitted` → variance report → `approved` (inventory.count, limits) → `posted` (adjustment movements, journal to stock variance account).
 

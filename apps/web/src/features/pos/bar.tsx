@@ -8,11 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { cn, uuid } from '@/lib/utils'
 import type { Product } from '@/features/catalogue/types'
 
 const KINDS = [{ v: 'Breakage', l: 'Breakage' }, { v: 'Wastage', l: 'Wastage / spillage' }, { v: 'Damage', l: 'Damaged' }, { v: 'Expiry', l: 'Expired' }]
-const uuid = () => crypto.randomUUID()
+
 
 /** Write off a sellable item (dropped cocktail, broken bottle, burnt plate): its recipe comes out of this outlet's stock with a reason. */
 export function WastageDialog({ open, outletId, products, onClose }: { open: boolean; outletId: string | null; products: Product[]; onClose: () => void }) {

@@ -20,6 +20,14 @@ import { CategoriesPage } from '@/features/catalogue/CategoriesPage'
 import { ModifierGroupsPage } from '@/features/catalogue/ModifierGroupsPage'
 import { PosPage } from '@/features/pos/PosPage'
 import { KitchenPage } from '@/features/kitchen/KitchenPage'
+import { HousekeepingLayout } from '@/features/housekeeping/shared'
+import { BoardPage } from '@/features/housekeeping/BoardPage'
+import { MyRoomsPage } from '@/features/housekeeping/MyRoomsPage'
+import { MinibarPage } from '@/features/housekeeping/MinibarPage'
+import { LaundryPage } from '@/features/housekeeping/LaundryPage'
+import { LinenPage } from '@/features/housekeeping/LinenPage'
+import { LostFoundPage } from '@/features/housekeeping/LostFoundPage'
+import { SetupPage as HousekeepingSetupPage } from '@/features/housekeeping/SetupPage'
 import { HappyHoursPage } from '@/features/catalogue/HappyHoursPage'
 import { KitchenReportPage, StaffReportPage } from '@/features/reports/StaffPage'
 import { InventoryLayout } from '@/features/inventory/InventoryLayout'
@@ -99,6 +107,25 @@ export const router = createBrowserRouter([
                   { path: 'rates', element: <RatePlansPage /> },
                   { path: 'corporates', element: <CorporatesPage /> },
                   { path: 'guests', element: <GuestsPage /> },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="housekeeping.view" />,
+            children: [
+              {
+                path: '/housekeeping',
+                element: <HousekeepingLayout />,
+                children: [
+                  { index: true, element: <Navigate to="rooms" replace /> },
+                  { path: 'rooms', element: <BoardPage /> },
+                  { path: 'my', element: <MyRoomsPage /> },
+                  { path: 'minibar', element: <MinibarPage /> },
+                  { path: 'laundry', element: <LaundryPage /> },
+                  { path: 'linen', element: <LinenPage /> },
+                  { path: 'lost-found', element: <LostFoundPage /> },
+                  { path: 'setup', element: <HousekeepingSetupPage /> },
                 ],
               },
             ],

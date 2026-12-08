@@ -83,3 +83,25 @@
 ### Notes
 - Bar measures and cocktails use Inventory items with units (bottle → ml) and recipes from Sprint 1.3; no separate setup is needed.
 - Existing databases keep their roles' permissions; new installations give Chef and Bartender the kitchen permissions and Bartender the tab and wastage permissions.
+
+## Sprint 2.5 — Housekeeping & laundry (added 8 Dec 2026)
+
+### Backend
+- In the FrontDesk module (rooms, stays and folios live there): housekeeping tasks with checklists copied from per-kind templates (defaults built in, editable), daily list generation, manual jobs, assignment and workload-based auto-assignment, start / tick / cleaned / skip, supervisor inspection with fail-and-return, DND on rooms; check-out and room moves create departure cleans (`housekeeping.auto_tasks`), an unfinished stay-over turns into a departure clean.
+- Minibar items and charges (one folio posting per count, idempotent, source `minibar`), consumption report.
+- Lost & found register (LF- numbering, owner suggested from the room's last stay, return / dispose).
+- Guest laundry: price list, LDR- orders for in-house rooms charged to the folio on receipt (source `laundry`), express surcharge and due times from settings, status flow, cancel reverses the charge.
+- Linen: types with par per room, movements between store / floors / laundry, write-offs, balances and shortages vs par.
+- `FrontOfficeService.PostChargeAsync` gained an internal overload that tags the posting's source. Live pushes: `housekeeping.room` (branch), `housekeeping.assigned` and `housekeeping.failed` (user).
+- Settings added: `housekeeping.auto_tasks`, `housekeeping.inspection_required`, `laundry.turnaround_hours`, `laundry.express_hours`, `laundry.express_percent`. Sample minibar items, laundry prices and linen opening stock with `Seed:SampleRooms`.
+- Migration FrontDesk `20261208120000_Housekeeping` (rooms.do_not_disturb, dnd_since; housekeeping_tasks + items, housekeeping_checklists, minibar_items, minibar_charges + lines, lost_items, laundry_prices, laundry_orders + lines, linen_types, linen_movements).
+- Tests: `HousekeepingMath` (task and laundry moves, room state, auto-assign balance and floors, priority and existing load, linen piles, laundry totals) — 46 passing. CI smoke (`scripts/smoke-housekeeping.py`, after the kitchen smoke): departure job from check-out, list build and no duplicates, auto-assign, checklist gate, failed then passed inspection, duplicate job refused, DND blocking start then skip and resume, minibar charge and replay and vacant-room refusal, express laundry on the folio, delivery flow, cancel reversal, lost & found return/dispose/search, linen moves and guards, check-out putting the room back on the list.
+
+### Frontend
+- **Housekeeping** area (also in the phone bottom bar): room board by floor with filters (dirty, ready to sell, occupied, to inspect, unassigned), arrival/departure/DND/out-of-order markers, room dialog (attendant, DND, checklist and actions, add a job), build today's list, assign rooms by shift.
+- **My rooms** for attendants on phones: rooms in working order, big Start / Room cleaned / Skip buttons, checklist ticks, redo notes; inspectors see rooms waiting for inspection with Pass / Fail.
+- Minibar counter with steppers and charge to room, restock list and charges by period; Guest laundry board (received / in the laundry / ready) with new-bag dialog from the price list, express, overdue flags, cancel; Linen piles vs par with a movement dialog; Lost & found register; Setup for checklists, minibar items, laundry prices and linen types.
+
+### Notes
+- Phase 2 (hotel operations) is complete. Existing databases keep their roles: give Housekeeper and supervisors the housekeeping permissions in Settings → Roles if they were changed.
+- POS-style offline queueing is not used for housekeeping actions; they need the server (the board is live).

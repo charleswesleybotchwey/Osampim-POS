@@ -251,7 +251,10 @@ public sealed class FrontOfficeService
         return (await FolioDtoAsync(folioId, ct))!;
     }
 
-    public Task<Result<FolioDto>> PostChargeAsync(Guid folioId, PostChargeRequest r, CancellationToken ct) => OnFolioAsync(folioId, true, async (f, biz) =>
+    public Task<Result<FolioDto>> PostChargeAsync(Guid folioId, PostChargeRequest r, CancellationToken ct) => PostChargeAsync(folioId, r, null, null, ct);
+
+    /// <summary>A charge raised by another department (minibar, laundry) and traceable to its source document.</summary>
+    internal Task<Result<FolioDto>> PostChargeAsync(Guid folioId, PostChargeRequest r, string? sourceType, Guid? sourceId, CancellationToken ct) => OnFolioAsync(folioId, true, async (f, biz) =>
     {
         if (f.Postings.Any(p => p.Id == r.Id)) return null; // replay
         if (r.Kind is not (PostingKind.Extra or PostingKind.Fee)) return Error.Validation("Post extras or fees here; rooms are posted by the night audit.");
@@ -259,7 +262,7 @@ public sealed class FrontOfficeService
         if (r.Quantity <= 0 || r.UnitPrice <= 0) return Error.Validation("Quantity and price must be positive.");
         var amount = StayMath.R2(r.Quantity * r.UnitPrice);
         var t = TaxCalculator.Compute(amount, await _taxes.GetActiveAsync(CompanyId, ct), r.TaxInclusive);
-        Post(f, biz, r.Kind, r.Description.Trim(), amount, r.TaxInclusive ? t.TotalTax : 0m, r.Quantity, reference: r.Reference, id: r.Id);
+        Post(f, biz, r.Kind, r.Description.Trim(), amount, r.TaxInclusive ? t.TotalTax : 0m, r.Quantity, reference: r.Reference, id: r.Id, sourceType: sourceType, sourceId: sourceId);
         if (!r.TaxInclusive && t.TotalTax > 0) Post(f, biz, PostingKind.Tax, $"Taxes on {r.Description.Trim()}", t.TotalTax, t.TotalTax, sourceType: "tax", sourceId: r.Id);
         return null;
     }, ct);
@@ -363,6 +366,7 @@ public sealed class FrontOfficeService
             }
             var from = await _db.Rooms.FirstAsync(x => x.Id == stay.RoomId, ct);
             from.IsOccupied = false; from.Housekeeping = HousekeepingStatus.Dirty;
+            if (await SettingAsync(branch, "housekeeping.auto_tasks", true, ct)) await HousekeepingService.EnsureTaskAsync(_db, CompanyId, from, Today, HkTaskKind.Departure, ct);
             target.IsOccupied = true;
             _db.RoomMoves.Add(new RoomMove { StayId = stay.Id, FromRoomId = from.Id, ToRoomId = target.Id, Reason = req.Reason.Trim(), MovedAt = _clock.UtcNow, MovedBy = _user.UserId });
             stay.RoomId = target.Id; line.RoomId = target.Id;
@@ -467,7 +471,8 @@ public sealed class FrontOfficeService
 
             folio.Status = FolioStatus.Closed; folio.ClosedAt = _clock.UtcNow;
             stay.Status = StayStatus.CheckedOut; stay.CheckedOutAt = _clock.UtcNow; stay.CheckedOutBy = _user.UserId;
-            room.IsOccupied = false; room.Housekeeping = HousekeepingStatus.Dirty;
+            room.IsOccupied = false; room.Housekeeping = HousekeepingStatus.Dirty; room.DoNotDisturb = false; room.DndSince = null;
+            if (await SettingAsync(branch, "housekeeping.auto_tasks", true, ct)) await HousekeepingService.EnsureTaskAsync(_db, CompanyId, room, Today, HkTaskKind.Departure, ct);
             var stays = await _db.Stays.Where(s => s.ReservationId == res.Id).ToListAsync(ct);
             var open = res.Rooms.Where(r => !r.IsCancelled).Any(r => stays.All(s => s.ReservationRoomId != r.Id) || stays.Any(s => s.ReservationRoomId == r.Id && s.Status == StayStatus.InHouse));
             if (!open) res.Status = ReservationStatus.CheckedOut;

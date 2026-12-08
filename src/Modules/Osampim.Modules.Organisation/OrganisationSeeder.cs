@@ -93,6 +93,11 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "kitchen.send_on_pay", Value = "true", Description = "Anything not yet sent to the kitchen or bar goes when the bill is paid" },
             new Setting { Key = "kitchen.warn_minutes", Value = "10", Description = "Kitchen screen turns a ticket amber after this many minutes" },
             new Setting { Key = "kitchen.late_minutes", Value = "20", Description = "Kitchen screen turns a ticket red, and reports count it late, after this many minutes" },
+            new Setting { Key = "housekeeping.auto_tasks", Value = "true", Description = "Check-out and room moves put the room on the cleaning list" },
+            new Setting { Key = "housekeeping.inspection_required", Value = "true", Description = "A cleaned room is inspected by a supervisor before it counts as ready" },
+            new Setting { Key = "laundry.turnaround_hours", Value = "24", Description = "Guest laundry is due back after this many hours" },
+            new Setting { Key = "laundry.express_hours", Value = "6", Description = "Express laundry is due back after this many hours" },
+            new Setting { Key = "laundry.express_percent", Value = "50", Description = "Surcharge on express laundry, % of the items" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

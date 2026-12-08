@@ -124,3 +124,7 @@ times = call("GET", "/reports/sales/kitchen")
 assert any(t["station"] == "kitchen" and t["tickets"] >= 1 for t in times), times
 print("staff rows", len(staff), "| kitchen stations", [t["station"] for t in times])
 print("kitchen smoke test passed")
+
+# Housekeeping & laundry (Sprint 2.5) run next with the same token.
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-housekeeping.py"), run_name="__main__")

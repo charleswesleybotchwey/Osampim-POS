@@ -25,10 +25,16 @@ public sealed class FrontDeskModule : IModule
         services.AddScoped<FrontOfficeService>();
         services.AddScoped<NightAuditService>();
         services.AddScoped<InvoiceService>();
+        services.AddScoped<HousekeepingService>();
+        services.AddScoped<GuestLaundryService>();
         services.AddScoped<IRoomChargeDirectory, RoomChargeDirectory>();
         services.AddScoped<IDomainEventHandler<OrderClosed>, PosRoomChargeHandler>();
         services.AddScoped<IModuleSeeder, FrontDeskSeeder>();
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder endpoints) => FrontDeskEndpoints.Map(endpoints);
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        FrontDeskEndpoints.Map(endpoints);
+        HousekeepingEndpoints.Map(endpoints);
+    }
 }

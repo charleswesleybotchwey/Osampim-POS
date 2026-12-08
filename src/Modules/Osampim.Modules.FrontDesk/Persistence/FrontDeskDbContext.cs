@@ -31,6 +31,17 @@ public sealed class FrontDeskDbContext : ModuleDbContext
     public DbSet<CorporateInvoice> CorporateInvoices => Set<CorporateInvoice>();
     public DbSet<CorporateInvoiceLine> CorporateInvoiceLines => Set<CorporateInvoiceLine>();
     public DbSet<InvoicePayment> InvoicePayments => Set<InvoicePayment>();
+    public DbSet<HousekeepingTask> HousekeepingTasks => Set<HousekeepingTask>();
+    public DbSet<HousekeepingTaskItem> HousekeepingTaskItems => Set<HousekeepingTaskItem>();
+    public DbSet<HousekeepingChecklist> HousekeepingChecklists => Set<HousekeepingChecklist>();
+    public DbSet<MinibarItem> MinibarItems => Set<MinibarItem>();
+    public DbSet<MinibarCharge> MinibarCharges => Set<MinibarCharge>();
+    public DbSet<LostItem> LostItems => Set<LostItem>();
+    public DbSet<LaundryPrice> LaundryPrices => Set<LaundryPrice>();
+    public DbSet<LaundryOrder> LaundryOrders => Set<LaundryOrder>();
+    public DbSet<LaundryOrderLine> LaundryOrderLines => Set<LaundryOrderLine>();
+    public DbSet<LinenType> LinenTypes => Set<LinenType>();
+    public DbSet<LinenMovement> LinenMovements => Set<LinenMovement>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -223,6 +234,114 @@ public sealed class FrontDeskDbContext : ModuleDbContext
             b.Property(x => x.Method).HasConversion<string>().HasMaxLength(16);
             b.Property(x => x.Reference).HasMaxLength(64);
             b.HasIndex(x => x.InvoiceId);
+        });
+
+        // ---- Sprint 2.5: housekeeping & laundry ----
+        mb.Entity<HousekeepingTask>(b =>
+        {
+            b.ToTable("housekeeping_tasks"); b.HasKey(x => x.Id);
+            b.Property(x => x.RoomNumber).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.AssignedName).HasMaxLength(128);
+            b.Property(x => x.InspectorName).HasMaxLength(128);
+            b.Property(x => x.InspectionNote).HasMaxLength(256);
+            b.Property(x => x.SkipReason).HasMaxLength(128);
+            b.Property(x => x.Notes).HasMaxLength(256);
+            b.HasIndex(x => new { x.BranchId, x.Date });
+            b.HasIndex(x => x.RoomId);
+            b.HasIndex(x => x.AssignedTo);
+            b.HasMany(x => x.Items).WithOne(i => i.Task).HasForeignKey(i => i.TaskId).OnDelete(DeleteBehavior.Cascade);
+        });
+        mb.Entity<HousekeepingTaskItem>(b =>
+        {
+            b.ToTable("housekeeping_task_items"); b.HasKey(x => x.Id);
+            b.Property(x => x.Label).HasMaxLength(128).IsRequired();
+            b.HasIndex(x => x.TaskId);
+        });
+        mb.Entity<HousekeepingChecklist>(b =>
+        {
+            b.ToTable("housekeeping_checklists"); b.HasKey(x => x.Id);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            b.HasIndex(x => new { x.CompanyId, x.Kind }).IsUnique();
+        });
+        mb.Entity<MinibarItem>(b =>
+        {
+            b.ToTable("minibar_items"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => x.CompanyId);
+        });
+        mb.Entity<MinibarCharge>(b =>
+        {
+            b.ToTable("minibar_charges"); b.HasKey(x => x.Id);
+            b.Property(x => x.RoomNumber).HasMaxLength(16).IsRequired();
+            b.HasIndex(x => new { x.BranchId, x.PostedAt });
+            b.HasMany(x => x.Lines).WithOne(l => l.Charge).HasForeignKey(l => l.ChargeId).OnDelete(DeleteBehavior.Cascade);
+        });
+        mb.Entity<MinibarChargeLine>(b =>
+        {
+            b.ToTable("minibar_charge_lines"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => x.ChargeId);
+        });
+        mb.Entity<LostItem>(b =>
+        {
+            b.ToTable("lost_items"); b.HasKey(x => x.Id);
+            b.Property(x => x.Number).HasMaxLength(24).IsRequired();
+            b.HasIndex(x => new { x.BranchId, x.Number }).IsUnique();
+            b.Property(x => x.RoomNumber).HasMaxLength(16);
+            b.Property(x => x.Place).HasMaxLength(128);
+            b.Property(x => x.Description).HasMaxLength(256).IsRequired();
+            b.Property(x => x.Category).HasMaxLength(32).IsRequired();
+            b.Property(x => x.FoundBy).HasMaxLength(128).IsRequired();
+            b.Property(x => x.StoredAt).HasMaxLength(128);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.GuestName).HasMaxLength(128);
+            b.Property(x => x.ContactPhone).HasMaxLength(32);
+            b.Property(x => x.ReturnedTo).HasMaxLength(128);
+            b.Property(x => x.Notes).HasMaxLength(512);
+        });
+        mb.Entity<LaundryPrice>(b =>
+        {
+            b.ToTable("laundry_prices"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => x.CompanyId);
+        });
+        mb.Entity<LaundryOrder>(b =>
+        {
+            b.ToTable("laundry_orders"); b.HasKey(x => x.Id);
+            b.Property(x => x.Number).HasMaxLength(24).IsRequired();
+            b.HasIndex(x => new { x.BranchId, x.Number }).IsUnique();
+            b.Property(x => x.RoomNumber).HasMaxLength(16).IsRequired();
+            b.Property(x => x.GuestName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Notes).HasMaxLength(256);
+            b.HasIndex(x => new { x.BranchId, x.Status });
+            b.HasIndex(x => x.StayId);
+            b.HasMany(x => x.Lines).WithOne(l => l.Order).HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+        mb.Entity<LaundryOrderLine>(b =>
+        {
+            b.ToTable("laundry_order_lines"); b.HasKey(x => x.Id);
+            b.Property(x => x.ItemName).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Service).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Note).HasMaxLength(128);
+            b.HasIndex(x => x.OrderId);
+        });
+        mb.Entity<LinenType>(b =>
+        {
+            b.ToTable("linen_types"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => x.CompanyId);
+        });
+        mb.Entity<LinenMovement>(b =>
+        {
+            b.ToTable("linen_movements"); b.HasKey(x => x.Id);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.FromState).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Note).HasMaxLength(256);
+            b.Property(x => x.ByName).HasMaxLength(128);
+            b.HasIndex(x => new { x.BranchId, x.LinenTypeId });
         });
     }
 }
