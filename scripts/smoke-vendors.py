@@ -84,7 +84,7 @@ assert o1["total"] + o2["total"] == 15000, (o1["total"], o2["total"])
 call("PUT", f"/orders/{U()}", {"outletId": hotel_outlet["id"], "type": "Takeaway", "priceLevel": "Regular", "covers": 1, "discountType": "None", "discountValue": 0,
                                "customerName": "x", "lines": [{"id": U(), "productId": braids["id"], "qty": 1}]}, token=vend_token, expect=403)
 mine = call("GET", "/orders?pageSize=200", token=vend_token)
-assert mine["total"] == 2 and all(x["outletId"] == outlet["id"] for x in mine["items"]), mine["total"]
+assert mine["totalCount"] == 2 and all(x["outletId"] == outlet["id"] for x in mine["items"]), mine["totalCount"]
 hotel_bill = call("GET", "/orders?pageSize=1")["items"][0]
 if hotel_bill["outletId"] != outlet["id"]:
     call("GET", f"/orders/{hotel_bill['id']}", token=vend_token, expect=404)
