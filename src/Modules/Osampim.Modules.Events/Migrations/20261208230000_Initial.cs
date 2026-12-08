@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Osampim.Modules.Vendors.Migrations
+namespace Osampim.Modules.Events.Migrations
 {
     /// <inheritdoc />
     public partial class Initial : Migration
