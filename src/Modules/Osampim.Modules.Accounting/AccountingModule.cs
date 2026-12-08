@@ -23,6 +23,7 @@ public sealed class AccountingModule : IModule
         services.AddScoped<IJournalPoster>(sp => sp.GetRequiredService<LedgerService>());
         services.AddScoped<ChartService>();
         services.AddScoped<PayablesService>();
+        services.AddScoped<IPayablesGateway, PayablesGateway>();
         services.AddScoped<TreasuryService>();
         services.AddSingleton(new AutoPostOptions(TimeSpan.FromSeconds(Math.Max(0, configuration.GetValue<int?>("Accounting:StockLagSeconds") ?? 120))));
         services.AddScoped<AutoPostService>();

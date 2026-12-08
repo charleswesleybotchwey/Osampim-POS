@@ -98,6 +98,14 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "laundry.turnaround_hours", Value = "24", Description = "Guest laundry is due back after this many hours" },
             new Setting { Key = "laundry.express_hours", Value = "6", Description = "Express laundry is due back after this many hours" },
             new Setting { Key = "laundry.express_percent", Value = "50", Description = "Surcharge on express laundry, % of the items" },
+            new Setting { Key = "procurement.departments", Value = "Kitchen,Bar,Housekeeping,Front Office,Maintenance,Administration", Description = "Departments that raise requisitions and hold budgets (comma-separated)" },
+            new Setting { Key = "procurement.po_approval_limit", Value = "5000", Description = "Purchase orders up to this total are approved on submission; above it a second person approves" },
+            new Setting { Key = "procurement.quotes_required_above", Value = "10000", Description = "Orders above this total need competing quotations or a single-source reason" },
+            new Setting { Key = "procurement.min_quotes", Value = "3", Description = "How many quotations count as competing" },
+            new Setting { Key = "procurement.invoice_tolerance_percent", Value = "2", Description = "Supplier invoice prices may differ from the order by this % before the invoice is held" },
+            new Setting { Key = "procurement.default_tax_percent", Value = "20", Description = "Input VAT and levies assumed on new order lines, %" },
+            new Setting { Key = "procurement.budget_control", Value = "warn", Description = "Department budgets: warn, block (refuse to go over) or off" },
+            new Setting { Key = "procurement.over_receipt_percent", Value = "0", Description = "Deliveries may exceed the ordered quantity by this %" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

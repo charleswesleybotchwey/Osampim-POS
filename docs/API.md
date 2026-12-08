@@ -158,6 +158,32 @@ Check-out and room moves add a departure clean for the room (`housekeeping.auto_
 
 Automatic journals: `OrderClosed` (tenders with tips, tips payable, service charge, each tax, revenue by category), `OrderRefunded` (in proportion), `CashSessionClosed` (variance vs cash over/short); stock movements per window (receipts → GRNI, sales → COGS, issues, losses, count variances, opening → opening equity; transfers net out); each night-audited business date (room, extras by source, fees, taxes split by rate, allowances, folio payments/refunds, deposits applied, company billing to AR with the company as party, deposits and company payments received since the previous audit). All idempotent by source; a locked month moves the journal to the first open day. `IJournalPoster` (Accounting.Contracts) lets later modules post the same way.
 
+#### Sprint 3.2 — Procurement (`/api/procurement`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /settings · /dashboard · /items?search= · /accounts · /budget-check?department=&date=&amount= | procurement.view | departments and rules (approval limit, quotation threshold and count, invoice tolerance, default input tax, budget control warn/block/off, over-receipt %); counts to act on; stock items; posting accounts |
+| GET, POST | /requisitions?status=&department=&mine= · /requisitions/{id} | view / procurement.requisition.create | `{id, department, purpose, neededBy?, deliverToLocationId?, lines[{itemId?, description, unit?, qty, estimatedUnitCost, accountId?}]}` → REQ- draft (stock lines take name, unit and last cost from the item; others need a description); saving again edits a draft or rejected one; detail shows the budget check and the RFQs/orders raised |
+| POST | /requisitions/{id}/submit · /decide · /cancel | requisition.create / requisition.approve / requisition.create | decide `{approve, note}` not by the requester (note required to reject); budget control "block" refuses going over; cancel `{reason}` unless an order was raised |
+| GET, POST | /rfqs?status= · /rfqs/{id} | view / procurement.po.create | `{id, requisitionId}` copies an approved requisition's lines (one open RFQ each), or `{id, title, department, closesOn?, deliverToLocationId?, lines[…]}` |
+| PUT, DELETE | /rfqs/{id}/quotes · /rfqs/{id}/quotes/{quoteId} | po.create | `{supplierId, reference, validUntil?, deliveryDays, taxRate, notes, lines[{rfqLineId, unitPrice?}]}` (blank price = cannot supply; one quote per supplier, re-entering replaces it); cheapest complete quote compared before recoverable tax |
+| POST | /rfqs/{id}/award · /cancel | po.create | `{quoteId, orderId, note}` → draft PO at the quoted prices; choosing other than the cheapest complete quote needs a note; expired quotes refused |
+| GET, POST | /orders?status=&supplierId=&search= · /orders/{id} | view / po.create | `{id, supplierId, department, requisitionId?, orderDate?, expectedDate?, deliverToLocationId?, terms, notes, lines[{itemId?, requisitionLineId?, description, unit?, qty, unitPrice, taxRate?, accountId?}]}` → PO- draft; non-stock lines need an expense account; inactive or blocked suppliers refused |
+| POST | /orders/{id}/submit | po.create | `{singleSourceReason?}`; above the quotation threshold needs an RFQ with the minimum number of quotes or a reason; total ≤ approval limit → Approved at once, else PendingApproval |
+| POST | /orders/{id}/decide · /cancel · /close | po.approve / po.create / po.create | decide `{approve, note}` not by the buyer; approval marks the requisition Ordered; cancel `{reason}` only before anything is received; close `{reason}` short-closes a part-received order |
+| GET, POST | /receipts?orderId= · /receipts/{id} | view / procurement.grn | `{id, orderId, locationId?, deliveryNote, notes, lines[{orderLineId, qtyAccepted, qtyRejected, rejectReason, lot?, expiry?}]}` → GRN (number shared with stock receipts); accepted stock into the store at order price (Dr inventory / Cr GRNI via the stock journal), accepted services Dr expense / Cr GRNI (journal source GRN); no more than outstanding + over-receipt %; rejections need a reason |
+| GET, POST | /returns?orderId= | view / procurement.grn | `{id, receiptId, reason, lines[{orderLineId, qty}]}` stock lines only, up to what that GRN brought in less earlier returns; stock out as PurchaseReturn (Dr GRNI / Cr inventory); the already-invoiced part raises a debit note (DN-, Dr AP / Cr GRNI and input tax) |
+| GET, POST | /invoices?status=&orderId= · /invoices/{id} | view / procurement.invoice.verify | `{id, orderId, supplierRef, invoiceDate, dueDate?, lines[{orderLineId, qty, unitPrice, taxAmount}]}` → PINV-; qty ≤ received − returned − invoiced; duplicate supplier invoice refused; price or tax outside tolerance → OnHold with reasons, else a bill is raised: Dr GRNI at order price, price difference to purchase price variance, input tax; Cr AP |
+| POST | /invoices/{id}/release · /reject | procurement.payment.approve | release `{note}` (not the person who entered it) raises the bill; reject `{reason}` frees the quantities |
+| GET | /payables?supplierId= | view | open bills and debit notes (from payables) |
+| GET, POST | /payments?status= | view / invoice.verify | `{id, billId, amount, paidFromAccountId, reference, note}` → PRQ-; up to the bill balance less pending requests |
+| POST | /payments/{id}/decide · /debit-notes/apply | procurement.payment.approve | decide `{approve, note}` not by the requester; approval pays the bill through payables; apply `{debitNoteId, billId, amount}` sets a debit note off against the same supplier's bill |
+| GET, POST, PUT | /suppliers · /suppliers/{id} · /suppliers/{id}/profile | view / procurement.suppliers.manage | suppliers live in payables; profile `{categories, leadTimeDays, rating 0–5, isPreferred, isBlocked, blockReason, notes}`; list adds orders, spend this year (matched invoices before tax), on-time %, average days to first delivery, return rate, amount owed |
+| GET | /price-history?itemId=&supplierId=&search= | view | order, invoice and quote prices, newest first |
+| GET, POST, PUT, DELETE | /budgets?year= · /budgets/{id} | view / accounting.budgets.manage | `{department, year, month?, amount, notes}` one per department and period; committed = approved requisitions not ordered + open orders not yet invoiced; spent = matched invoices (before tax) |
+
+Accounts payable bills (`IPayablesGateway`, Accounting.Contracts) can now be debit notes (negative, numbered DN-), which cannot be paid but are set off against bills. Purchase returns (`MovementKind.PurchaseReturn`, numbered RTN-) post against GRNI. New account 5050 Purchase price variance (mapping `purchase_variance`) is added to existing charts at start-up.
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |
@@ -220,7 +246,6 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
 | 3.6 | /accounting (cont.) | budgets, cost centres, income statement, balance sheet, cash flow, year-end close |
-| 3.2 | /procurement | suppliers, requisitions (+approve), quotations, purchase-orders, grns, supplier-invoices (+match, approve), supplier-payments |
 | 3.3 | /hr | departments, employees, attendance (clock, device import), shifts, rosters, leave; /payroll runs, payslips, loans, statutory-rates |
 | 3.4 | /vendors | vendors, contracts, utility-readings, statements, settlements; vendor-portal endpoints scoped to the vendor |
 | 3.5 | /maintenance, /assets, /events | tickets, worklogs, meters, PM schedules; venues, bookings, packages, event-payments |

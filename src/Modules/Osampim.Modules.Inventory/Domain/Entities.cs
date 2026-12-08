@@ -4,7 +4,7 @@ namespace Osampim.Modules.Inventory.Domain;
 
 public enum CostingMethod { Average = 1, Fifo = 2 }
 public enum LocationKind { MainStore = 1, OutletStore = 2, Kitchen = 3, Bar = 4, Housekeeping = 5, Vendor = 6, Other = 9 }
-public enum MovementKind { Opening = 1, Receipt = 2, Issue = 3, TransferOut = 4, TransferIn = 5, Sale = 6, SaleReturn = 7, Adjustment = 8, Wastage = 9, Damage = 10, Expiry = 11, Breakage = 12, CountVariance = 13 }
+public enum MovementKind { Opening = 1, Receipt = 2, Issue = 3, TransferOut = 4, TransferIn = 5, Sale = 6, SaleReturn = 7, Adjustment = 8, Wastage = 9, Damage = 10, Expiry = 11, Breakage = 12, CountVariance = 13, PurchaseReturn = 14 }
 public enum DocumentType { Receipt = 1, Adjustment = 2 }
 public enum TransferStatus { Requested = 1, Approved = 2, Issued = 3, Received = 4, Rejected = 5, Cancelled = 6 }
 public enum CountStatus { Open = 1, Submitted = 2, Posted = 3, Cancelled = 4 }

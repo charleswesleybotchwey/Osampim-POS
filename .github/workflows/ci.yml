@@ -41,7 +41,7 @@ jobs:
           dotnet tool install --global dotnet-ef --version 8.0.11
           export PATH="$PATH:$HOME/.dotnet/tools"
           drift=0
-          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory FrontDeskDbContext:src/Modules/Osampim.Modules.FrontDesk AccountingDbContext:src/Modules/Osampim.Modules.Accounting; do
+          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory FrontDeskDbContext:src/Modules/Osampim.Modules.FrontDesk AccountingDbContext:src/Modules/Osampim.Modules.Accounting ProcurementDbContext:src/Modules/Osampim.Modules.Procurement; do
             name=${ctx%%:*}; proj=${ctx#*:}
             if ! ls $proj/Migrations/*.cs >/dev/null 2>&1; then
               # A new module: create its first migration here and hand it back in the ef-migrations artifact.

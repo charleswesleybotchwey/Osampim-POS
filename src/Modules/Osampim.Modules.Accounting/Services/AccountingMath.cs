@@ -151,7 +151,7 @@ public static class AccountingMath
     public static string? StockCounterKey(string kind) => kind switch
     {
         "Opening" => "opening_equity",
-        "Receipt" => "grni",
+        "Receipt" or "PurchaseReturn" => "grni",
         "Sale" or "SaleReturn" => "cogs",
         "Issue" => "stock_issues",
         "Wastage" or "Damage" or "Expiry" or "Breakage" => "stock_loss",

@@ -26,6 +26,12 @@ import { JournalsPage } from '@/features/accounting/JournalsPage'
 import { ChartPage, LedgerPage, PeriodsPage, PostingMapPage, TrialBalancePage } from '@/features/accounting/LedgerPages'
 import { PayablesPage, ReceivablesPage } from '@/features/accounting/PartiesPages'
 import { BankPage, PettyCashPage } from '@/features/accounting/TreasuryPages'
+import { ProcurementLayout } from '@/features/procurement/shared'
+import { RequisitionsPage } from '@/features/procurement/RequisitionsPage'
+import { OrdersPage } from '@/features/procurement/OrdersPage'
+import { OverviewPage as ProcurementOverviewPage, QuotationsPage } from '@/features/procurement/SourcingPages'
+import { InvoicesPage as SupplierInvoicesPage, PaymentsPage as SupplierPaymentsPage, ReceivingPage } from '@/features/procurement/SettlementPages'
+import { BudgetsPage, SuppliersPage } from '@/features/procurement/SupplierPages'
 import { BoardPage } from '@/features/housekeeping/BoardPage'
 import { MyRoomsPage } from '@/features/housekeeping/MyRoomsPage'
 import { MinibarPage } from '@/features/housekeeping/MinibarPage'
@@ -134,6 +140,27 @@ export const router = createBrowserRouter([
                   { element: <RequirePermission permission="accounting.bank.reconcile" />, children: [{ path: 'bank', element: <BankPage /> }] },
                   { path: 'periods', element: <PeriodsPage /> },
                   { path: 'posting-map', element: <PostingMapPage /> },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="procurement.view" />,
+            children: [
+              {
+                path: '/procurement',
+                element: <ProcurementLayout />,
+                children: [
+                  { index: true, element: <Navigate to="overview" replace /> },
+                  { path: 'overview', element: <ProcurementOverviewPage /> },
+                  { path: 'requisitions', element: <RequisitionsPage /> },
+                  { path: 'quotations', element: <QuotationsPage /> },
+                  { path: 'orders', element: <OrdersPage /> },
+                  { path: 'receiving', element: <ReceivingPage /> },
+                  { path: 'invoices', element: <SupplierInvoicesPage /> },
+                  { path: 'payments', element: <SupplierPaymentsPage /> },
+                  { path: 'suppliers', element: <SuppliersPage /> },
+                  { path: 'budgets', element: <BudgetsPage /> },
                 ],
               },
             ],

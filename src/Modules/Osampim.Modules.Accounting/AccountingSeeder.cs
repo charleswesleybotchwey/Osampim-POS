@@ -70,6 +70,7 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("5020", "Stock losses and wastage", AccountType.Expense, AccountSubType.CostOfSales, "5000", false, new[] { "stock_loss" }),
         ("5030", "Stock count variance", AccountType.Expense, AccountSubType.CostOfSales, "5000", false, new[] { "stock_variance" }),
         ("5040", "Stores issued to departments", AccountType.Expense, AccountSubType.CostOfSales, "5000", false, new[] { "stock_issues" }),
+        ("5050", "Purchase price variance", AccountType.Expense, AccountSubType.CostOfSales, "5000", false, new[] { "purchase_variance" }),
 
         ("6000", "Operating expenses", AccountType.Expense, AccountSubType.None, null, true, Array.Empty<string>()),
         ("6010", "Salaries and wages", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "salaries" }),
@@ -107,6 +108,17 @@ public sealed class AccountingSeeder : IModuleSeeder
                     byCode[c.Code] = a; db.Accounts.Add(a);
                 }
                 existing = byCode.Values.ToList();
+            }
+            else
+            {
+                // Accounts added to the standard chart after the company was set up (e.g. purchase price variance in 3.2).
+                foreach (var c in Chart.Where(c => existing.All(a => a.Code != c.Code)))
+                {
+                    var parent = c.Parent is { } p ? existing.FirstOrDefault(a => a.Code == p) : null;
+                    if (c.Parent is not null && parent is null) continue;
+                    var a = new Account { CompanyId = companyId, Code = c.Code, Name = c.Name, Type = c.Type, SubType = c.Sub, IsGroup = c.Group, IsSystem = true, ParentId = parent?.Id };
+                    db.Accounts.Add(a); existing.Add(a);
+                }
             }
             var mapped = await db.Mappings.Where(m => m.CompanyId == companyId).Select(m => m.Key).ToListAsync(ct);
             foreach (var c in Chart)

@@ -165,3 +165,6 @@ call("GET", f"{A}/reports/receivables")
 tb = call("GET", f"{A}/reports/trial-balance")
 assert round(tb["totalDebit"], 2) == round(tb["totalCredit"], 2)
 print("accounting smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-procurement.py"), run_name="__main__")

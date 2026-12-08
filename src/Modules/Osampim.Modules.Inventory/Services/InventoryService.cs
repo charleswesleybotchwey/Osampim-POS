@@ -300,14 +300,14 @@ public sealed class InventoryService
         {
             if (req.Lines is null || req.Lines.Count == 0) throw InventoryException.Validation("Add at least one line.");
             if (string.IsNullOrWhiteSpace(req.Reason)) throw InventoryException.Validation("A reason is required.");
-            if (req.Kind != MovementKind.Adjustment && req.Kind != MovementKind.Opening && !LossKinds.Contains(req.Kind)) throw InventoryException.Validation("Use Adjustment, Opening, Wastage, Damage, Expiry or Breakage.");
+            if (req.Kind != MovementKind.Adjustment && req.Kind != MovementKind.Opening && req.Kind != MovementKind.PurchaseReturn && !LossKinds.Contains(req.Kind)) throw InventoryException.Validation("Use Adjustment, Opening, Wastage, Damage, Expiry or Breakage.");
             var location = await LocationAsync(req.LocationId, ct);
             var items = await ItemsAsync(req.Lines.Select(l => l.ItemId), ct);
             var allowNegative = await AllowNegativeAsync(location.BranchId, ct);
             var doc = new StockDocument(req.Id)
             {
                 CompanyId = CompanyId, BranchId = location.BranchId, Type = DocumentType.Adjustment, Kind = req.Kind, LocationId = location.Id,
-                Number = await _numbers.NextAsync(location.BranchId, "ADJ", "ADJ", ct), Reason = req.Reason.Trim(), Notes = req.Notes, PostedAt = _clock.UtcNow, PostedBy = _user.UserId
+                Number = req.Kind == MovementKind.PurchaseReturn ? await _numbers.NextAsync(location.BranchId, "RTN", "RTN", ct) : await _numbers.NextAsync(location.BranchId, "ADJ", "ADJ", ct), Reason = req.Reason.Trim(), Notes = req.Notes, PostedAt = _clock.UtcNow, PostedBy = _user.UserId
             };
             _db.Documents.Add(doc);
             var r = new PostRef(CompanyId, location.BranchId, "doc", doc.Id, doc.Number, doc.Reason);
@@ -316,7 +316,7 @@ public sealed class InventoryService
                 var item = items[line.ItemId];
                 var (qty, factor) = StockLedger.ToBase(item, line.Qty, line.Unit);
                 if (qty == 0) continue;
-                if (LossKinds.Contains(req.Kind) && qty < 0) throw InventoryException.Validation("Enter losses as positive quantities.");
+                if ((LossKinds.Contains(req.Kind) || req.Kind == MovementKind.PurchaseReturn) && qty < 0) throw InventoryException.Validation("Enter losses as positive quantities.");
                 StockMovement m;
                 if (req.Kind == MovementKind.Opening || (req.Kind == MovementKind.Adjustment && qty > 0))
                 {

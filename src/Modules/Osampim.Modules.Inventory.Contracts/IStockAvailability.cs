@@ -29,3 +29,20 @@ public interface IStockLedger
     /// <summary>The first movement of the branch, so journals start there.</summary>
     Task<DateTimeOffset?> FirstMovementAsync(Guid companyId, Guid branchId, CancellationToken ct);
 }
+
+/// <summary>A stock item as procurement sees it.</summary>
+public sealed record PurchaseItemInfo(Guid Id, string Sku, string Name, string BaseUnit, decimal LastCost, string? Group, bool TrackBatches, bool TrackExpiry, bool IsActive);
+public sealed record PurchaseLocationInfo(Guid Id, Guid BranchId, string Code, string Name, string Kind, bool IsDefault);
+/// <summary>Quantities are in the item's base unit; cost is per base unit.</summary>
+public sealed record PurchaseStockLine(Guid ItemId, decimal Qty, decimal UnitCost, string? Lot = null, DateOnly? Expiry = null);
+public sealed record PurchaseStockResult(Guid DocumentId, string Number, decimal Value);
+
+/// <summary>Goods received from and returned to suppliers (procurement GRNs and returns). Inventory implements it; both calls are idempotent by document id.</summary>
+public interface IPurchaseStock
+{
+    Task<IReadOnlyDictionary<Guid, PurchaseItemInfo>> ItemsAsync(IEnumerable<Guid> ids, CancellationToken ct);
+    Task<IReadOnlyList<PurchaseItemInfo>> SearchAsync(string? search, int take, CancellationToken ct);
+    Task<PurchaseLocationInfo?> LocationAsync(Guid id, CancellationToken ct);
+    Task<Osampim.Shared.Results.Result<PurchaseStockResult>> ReceiveAsync(Guid documentId, Guid locationId, string supplier, string reference, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct);
+    Task<Osampim.Shared.Results.Result<PurchaseStockResult>> ReturnAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct);
+}
