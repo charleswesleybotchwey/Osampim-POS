@@ -87,5 +87,33 @@ public static class OrderEndpoints
             if (Math.Abs(e.DayNumber - f.DayNumber) > 400) return Results.BadRequest(new { error = "Choose at most 400 days." });
             return Results.Ok(await t.TipsAsync(f, e, outletId, ct));
         }).WithTags("Reports").RequireAuthorization(Permissions.ReportsView);
+
+        // Sprint 2.4: kitchen and bar
+        g.MapPost("/{id:guid}/send", async (Guid id, SendToKitchenRequest? r, OrderService svc, CancellationToken ct) => (await svc.SendAsync(id, r?.Rush ?? false, ct)).ToHttp()).RequireAuthorization(Permissions.PosSell);
+        g.MapGet("/{id:guid}/tickets", async (Guid id, KitchenService k, CancellationToken ct) => Results.Ok(await k.ForOrderAsync(id, ct))).RequireAuthorization(Permissions.PosSell);
+        g.MapPost("/{id:guid}/lines/{lineId:guid}/comp", async (Guid id, Guid lineId, CompLineRequest r, OrderService svc, CancellationToken ct) =>
+            (await svc.CompAsync(id, lineId, r.Reason, ct)).ToHttp()).RequireAuthorization(Permissions.PosComplimentary);
+
+        var kitchen = app.MapGroup("/api/kitchen").WithTags("Kitchen");
+        kitchen.MapGet("/tickets", async (Guid outletId, string? stations, KitchenService k, CancellationToken ct) =>
+            Results.Ok(await k.BoardAsync(outletId, string.IsNullOrWhiteSpace(stations) ? null : stations.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), ct)))
+            .RequireAuthorization(Permissions.KitchenView);
+        kitchen.MapGet("/config", async (ISettingsReader settings, ICurrentUser user, CancellationToken ct) =>
+        {
+            async Task<int> Minutes(string key, int fallback) => int.TryParse(user.BranchId is { } b ? await settings.GetAsync(b, key, ct) : null, out var m) && m > 0 ? m : fallback;
+            return Results.Ok(new { warnMinutes = await Minutes("kitchen.warn_minutes", 10), lateMinutes = await Minutes("kitchen.late_minutes", 20) });
+        }).RequireAuthorization(Permissions.KitchenView);
+        kitchen.MapGet("/stations", async (Guid outletId, KitchenService k, CancellationToken ct) => Results.Ok(await k.StationsAsync(outletId, ct))).RequireAuthorization(Permissions.KitchenView);
+        kitchen.MapPost("/tickets/{id:guid}/status", async (Guid id, TicketStatusRequest r, KitchenService k, CancellationToken ct) => (await k.SetStatusAsync(id, r.Status, ct)).ToHttp())
+            .RequireAuthorization(Permissions.KitchenBump);
+        kitchen.MapPost("/tickets/{id:guid}/items/{itemId:guid}/toggle", async (Guid id, Guid itemId, KitchenService k, CancellationToken ct) => (await k.ToggleItemAsync(id, itemId, ct)).ToHttp())
+            .RequireAuthorization(Permissions.KitchenBump);
+        kitchen.MapPost("/tickets/{id:guid}/rush", async (Guid id, KitchenService k, CancellationToken ct) => (await k.RushAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.PosSell);
+
+        var hh = app.MapGroup("/api/happy-hours").WithTags("Sales");
+        hh.MapGet("/", async (HappyHourService s, CancellationToken ct) => Results.Ok(await s.ListAsync(ct))).RequireAuthorization(Permissions.PosSell);
+        hh.MapPost("/", async (SaveHappyHourRequest r, HappyHourService s, CancellationToken ct) => (await s.CreateAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.PricesManage);
+        hh.MapPut("/{id:guid}", async (Guid id, SaveHappyHourRequest r, HappyHourService s, CancellationToken ct) => (await s.UpdateAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.PricesManage);
+        hh.MapDelete("/{id:guid}", async (Guid id, HappyHourService s, CancellationToken ct) => (await s.DeleteAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.PricesManage);
     }
 }

@@ -60,4 +60,26 @@
 - Reports → Tips.
 
 ### Notes
-- Kitchen tickets, stations and the kitchen display come with Sprint 2.4.
+- Kitchen tickets, stations and the kitchen display arrived with Sprint 2.4.
+
+## Sprint 2.4 — Kitchen & bar (added 8 Dec 2026)
+
+### Backend
+- Kitchen tickets (KOT- numbering per branch): `KitchenService` sends the unsent part of a bill as one ticket per station, tracking `sent_qty` per line so nothing is sent twice; rush flag; statuses New → Preparing → Ready → Served with recall/undo; items ticked done; void tickets for anything taken off after sending, created on the save itself. Paying sends anything left (`kitchen.send_on_pay`, default on).
+- Live pushes through the shared `INotifier` (moved to `Osampim.Shared.Abstractions`): `kitchen.ticket` to the outlet, `kitchen.ready` to the waiter. Kitchen screen config endpoint (warn/late minutes).
+- Bills: sent lines cannot be dropped (void with reason, sales.void), quantities below what was sent need sales.void; voided lines stay on the bill for audit. Comps per line (sales.complimentary, reason, approver). Bar tabs (order type Tab, guest name, optional limit, sales.bar.tabs).
+- Happy hours (`sales.happy_hours`): category discounts by day bitmask and time window (crossing midnight), per outlet or all; applied to new lines in local time; the promotion name shows on the line.
+- Product wastage from the POS (`POST /api/inventory/wastage`, sales.bar.wastage): recipe or linked item written off the outlet's stock as a loss document; `IWastageLedger` gives losses per person to Sales reports.
+- Reports: staff performance (bills, items, net sales, average bill, comps, voids, tips, wastage) and kitchen times per station (to start, to ready, slowest, late).
+- Settings `kitchen.send_on_pay`, `kitchen.warn_minutes`, `kitchen.late_minutes` added to existing databases.
+- Migration Sales `20261208100000_KitchenBar` (kitchen_tickets, kitchen_ticket_items, happy_hours; orders.tab_limit; order_lines sent_qty, promo_name, comp_reason, comp_by). Lines already on bills when it runs are marked as sent so kitchens are not flooded.
+- Tests: `KitchenMath` (deltas, status moves, happy-hour windows) — 41 passing. CI smoke (`scripts/smoke-kitchen.py`, run after the restaurant smoke): send, no duplicate send, kitchen board and stations, rush, start → item done → ready → served and a refused move, removing a sent line refused, void with reason producing a kitchen void ticket, rush send of the extra, comp, pay-time send, tab name rule and limit, happy-hour pricing, wastage, staff and kitchen reports.
+
+### Frontend
+- **Kitchen** screen (`/kitchen`, full screen): tickets per station with live timers (amber/red), rush first, tap items done, Start / Ready, void tickets to acknowledge, ready and recently served column with Served / Recall / undo, station filter, sound on new tickets, auto-print to a station printer (ESC/POS via the desktop app, or the browser), outlet choice for screens not on a till.
+- POS: "Send N to kitchen / bar" and rush; sent / not sent / +n new markers; void of sent items with a reason; "On the house" comps; happy-hour price labels; Bar tab type with guest name and limit gauge; record wastage; toast when the kitchen marks a waiter's order ready.
+- Catalogue → Happy hours; Reports → Staff and Kitchen times; Settings → System → Business rules (edit company-wide settings, e.g. kitchen minutes, send-on-pay, service charge).
+
+### Notes
+- Bar measures and cocktails use Inventory items with units (bottle → ml) and recipes from Sprint 1.3; no separate setup is needed.
+- Existing databases keep their roles' permissions; new installations give Chef and Bartender the kitchen permissions and Bartender the tab and wastage permissions.

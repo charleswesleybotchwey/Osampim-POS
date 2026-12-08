@@ -19,6 +19,8 @@ public sealed class SalesModule : IModule
         services.AddScoped<CashSessionService>();
         services.AddScoped<OrderService>();
         services.AddScoped<TableService>();
+        services.AddScoped<KitchenService>();
+        services.AddScoped<HappyHourService>();
         services.AddScoped<IModuleSeeder, SalesSeeder>();
         services.AddScoped<SalesReportService>();
     }

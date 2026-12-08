@@ -15,7 +15,7 @@ placeholder: a module is either absent from the navigation or fully functional.
 | **2 Hotel operations** | 2.1 ✅ Rooms & reservations | Room types, floors, rates (seasonal/weekend/corporate), reservation calendar, individual/group/corporate bookings, deposits, cancellations/no-shows | 04 |
 | | 2.2 ✅ Front desk & billing | Check-in/out, walk-ins, room transfers, folios, extra services, room charges from POS, night audit, corporate invoices | 04 |
 | | 2.3 ✅ Restaurant & tables | Floor plans, table status, waiter assignment, dine-in/takeaway/delivery/room service, transfers/merges, service charge & tips, stock-based availability | 05 |
-| | 2.4 Kitchen & bar | Kitchen Display System with stations, timers, priorities; kitchen printers; bar measures (bottle/shot/ml), cocktail recipes, open tabs, happy hour, complimentary drinks, wastage, bartender performance | 06, 07 |
+| | 2.4 ✅ Kitchen & bar | Kitchen Display System with stations, timers, priorities; kitchen printers; bar measures (bottle/shot/ml), cocktail recipes, open tabs, happy hour, complimentary drinks, wastage, bartender performance | 06, 07 |
 | | 2.5 Housekeeping & laundry | Auto-dirty on checkout, assignments, checklists, inspections, minibar, lost & found, DND; guest laundry orders and linen flow | 13 |
 | **3 Business administration** | 3.1 Accounting core | Chart of accounts, GL, auto-journals from sales/purchases/payroll, AR/AP, petty cash, bank reconciliation, period locking | 12 |
 | | 3.2 Procurement | Requisition → approval → quotations → PO → GRN → invoice verification → payment approval; supplier profiles, returns, price history, budgets | 09 |

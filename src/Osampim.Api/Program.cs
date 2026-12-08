@@ -87,7 +87,7 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 builder.Services.AddSignalR();
-builder.Services.AddSingleton<INotifier, SignalRNotifier>();
+builder.Services.AddSingleton<Osampim.Shared.Abstractions.INotifier, SignalRNotifier>();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<InfrastructureDbContext>("database");

@@ -18,6 +18,9 @@ public sealed class SalesDbContext : ModuleDbContext
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     public DbSet<DiningArea> DiningAreas => Set<DiningArea>();
     public DbSet<DiningTable> DiningTables => Set<DiningTable>();
+    public DbSet<KitchenTicket> KitchenTickets => Set<KitchenTicket>();
+    public DbSet<KitchenTicketItem> KitchenTicketItems => Set<KitchenTicketItem>();
+    public DbSet<HappyHour> HappyHours => Set<HappyHour>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -45,6 +48,7 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Property(x => x.RiderName).HasMaxLength(64);
             b.Property(x => x.RoomNumber).HasMaxLength(16);
             b.HasIndex(x => x.TableId);
+            b.Property(x => x.TabLimit).HasColumnType("numeric(18,4)");
             b.Ignore(x => x.Balance);
             b.HasMany(x => x.Lines).WithOne(l => l.Order).HasForeignKey(l => l.OrderId);
             b.HasMany(x => x.Payments).WithOne(p => p.Order).HasForeignKey(p => p.OrderId);
@@ -60,6 +64,8 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Property(x => x.DiscountType).HasConversion<string>().HasMaxLength(16);
             b.Property(x => x.Notes).HasMaxLength(256);
             b.Property(x => x.VoidReason).HasMaxLength(256);
+            b.Property(x => x.PromoName).HasMaxLength(64);
+            b.Property(x => x.CompReason).HasMaxLength(256);
             b.HasIndex(x => x.ProductId);
             b.HasMany(x => x.Modifiers).WithOne(m => m.OrderLine).HasForeignKey(m => m.OrderLineId);
         });
@@ -114,6 +120,36 @@ public sealed class SalesDbContext : ModuleDbContext
             b.ToTable("cash_movements"); b.HasKey(x => x.Id);
             b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
             b.Property(x => x.Reason).HasMaxLength(256).IsRequired();
+        });
+        mb.Entity<KitchenTicket>(b =>
+        {
+            b.ToTable("kitchen_tickets"); b.HasKey(x => x.Id);
+            b.Property(x => x.OrderNumber).HasMaxLength(32).IsRequired();
+            b.Property(x => x.Number).HasMaxLength(32).IsRequired();
+            b.Property(x => x.Station).HasMaxLength(32).IsRequired();
+            b.Property(x => x.OrderType).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.TableName).HasMaxLength(64);
+            b.Property(x => x.CustomerName).HasMaxLength(128);
+            b.Property(x => x.WaiterName).HasMaxLength(128);
+            b.HasIndex(x => new { x.OutletId, x.Status });
+            b.HasIndex(x => x.OrderId);
+            b.HasMany(x => x.Items).WithOne(i => i.Ticket).HasForeignKey(i => i.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
+        mb.Entity<KitchenTicketItem>(b =>
+        {
+            b.ToTable("kitchen_ticket_items"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Modifiers).HasMaxLength(512);
+            b.Property(x => x.Notes).HasMaxLength(256);
+            b.HasIndex(x => x.TicketId);
+        });
+        mb.Entity<HappyHour>(b =>
+        {
+            b.ToTable("happy_hours"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.Property(x => x.DiscountPct).HasColumnType("numeric(9,4)");
+            b.HasIndex(x => x.CompanyId);
         });
         mb.Entity<DiningArea>(b =>
         {

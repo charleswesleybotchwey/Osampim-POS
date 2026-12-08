@@ -10,3 +10,11 @@ public interface IStockAvailability
     Task<IReadOnlyDictionary<Guid, decimal>> PortionsAsync(Guid companyId, Guid branchId, Guid outletId, IReadOnlyList<Guid> productIds,
         IReadOnlyList<PendingSale> pending, CancellationToken ct);
 }
+
+/// <summary>Losses recorded per user (wastage, breakage, spillage) for staff performance reports.</summary>
+public sealed record WastageByUser(Guid? UserId, int Entries, decimal Value);
+
+public interface IWastageLedger
+{
+    Task<IReadOnlyList<WastageByUser>> ByUserAsync(Guid companyId, DateTimeOffset from, DateTimeOffset to, Guid? outletId, CancellationToken ct);
+}

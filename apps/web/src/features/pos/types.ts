@@ -1,8 +1,8 @@
 import type { PriceLevel } from '@/features/catalogue/types'
 
-export type OrderType = 'Retail' | 'DineIn' | 'Takeaway' | 'Delivery' | 'RoomService'
+export type OrderType = 'Retail' | 'DineIn' | 'Takeaway' | 'Delivery' | 'RoomService' | 'Tab'
 export const ORDER_TYPES: { value: OrderType; label: string }[] = [
-  { value: 'Retail', label: 'Counter' }, { value: 'DineIn', label: 'Dine-in' }, { value: 'Takeaway', label: 'Takeaway' }, { value: 'Delivery', label: 'Delivery' }, { value: 'RoomService', label: 'Room service' },
+  { value: 'Retail', label: 'Counter' }, { value: 'DineIn', label: 'Dine-in' }, { value: 'Takeaway', label: 'Takeaway' }, { value: 'Delivery', label: 'Delivery' }, { value: 'RoomService', label: 'Room service' }, { value: 'Tab', label: 'Bar tab' },
 ]
 export type OrderStatus = 'Open' | 'Held' | 'Closed' | 'Void' | 'Quotation' | 'Merged'
 export type DeliveryStatus = 'None' | 'Pending' | 'Dispatched' | 'Delivered'
@@ -10,7 +10,7 @@ export type DiscountType = 'None' | 'Percent' | 'Amount'
 export type PaymentMethod = 'Cash' | 'MobileMoney' | 'Card' | 'BankTransfer' | 'RoomCharge' | 'Voucher' | 'CustomerCredit' | 'Complimentary'
 export const MOMO_PROVIDERS = ['MTN MoMo', 'Telecel Cash', 'AT Money']
 
-export interface OrderLineDto { id: string; productId: string; sku: string; name: string; station?: string | null; qty: number; unitPrice: number; priceLevel: PriceLevel; modifiersTotal: number; discountType: DiscountType; discountValue: number; discountAmount: number; lineTotal: number; taxExempt: boolean; notes?: string | null; sortOrder: number; isVoided: boolean; voidReason?: string | null; modifiers: { modifierId: string; name: string; priceDelta: number }[] }
+export interface OrderLineDto { id: string; productId: string; sku: string; name: string; station?: string | null; qty: number; unitPrice: number; priceLevel: PriceLevel; modifiersTotal: number; discountType: DiscountType; discountValue: number; discountAmount: number; lineTotal: number; taxExempt: boolean; notes?: string | null; sortOrder: number; isVoided: boolean; voidReason?: string | null; modifiers: { modifierId: string; name: string; priceDelta: number }[]; sentQty?: number; promoName?: string | null; compReason?: string | null }
 export interface PaymentDto { id: string; method: PaymentMethod; amount: number; tendered?: number | null; change?: number | null; status: string; reference?: string | null; provider?: string | null; note?: string | null; receivedAt: string; reversalOfId?: string | null; refundId?: string | null; cashSessionId?: string | null; tip?: number }
 export interface RefundDto { id: string; orderId: string; number: string; amount: number; method: PaymentMethod; reason: string; reference?: string | null; refundedAt: string; restockItems: boolean; lines: { orderLineId: string; productId: string; name: string; qty: number; amount: number }[] }
 export interface OrderDto {
@@ -25,12 +25,13 @@ export interface OrderDto {
   capturedOfflineAt?: string | null
   tableId?: string | null; waiterId?: string | null; customerPhone?: string | null; deliveryAddress?: string | null; deliveryStatus?: DeliveryStatus
   riderName?: string | null; roomNumber?: string | null; billPrintedAt?: string | null; tipTotal?: number; mergedIntoId?: string | null
+  tabLimit?: number | null
 }
 export interface OrderSummary { id: string; number: string; localNumber?: string | null; type: OrderType; status: OrderStatus; customerName?: string | null; tableName?: string | null; lineCount: number; total: number; amountPaid: number; openedAt: string; closedAt?: string | null; tableId?: string | null; waiterId?: string | null; deliveryStatus?: DeliveryStatus; customerPhone?: string | null }
 export interface ReceiptDto { order: OrderDto; header: string; footer: string; paperWidthMm: number; currency: string }
 
-export interface UpsertLine { id: string; productId: string; qty: number; modifierIds: string[]; notes?: string | null; discountType: DiscountType; discountValue: number; sortOrder: number }
-export interface UpsertOrder { outletId?: string | null; localNumber?: string | null; type: OrderType; priceLevel: PriceLevel; customerName?: string | null; tableName?: string | null; covers: number; notes?: string | null; discountType: DiscountType; discountValue: number; discountReason?: string | null; lines: UpsertLine[]; openedAt?: string; version?: number | null; isQuotation?: boolean; quoteValidUntil?: string | null; tableId?: string | null; waiterId?: string | null; customerPhone?: string | null; deliveryAddress?: string | null; roomNumber?: string | null }
+export interface UpsertLine { id: string; productId: string; qty: number; modifierIds: string[]; notes?: string | null; discountType: DiscountType; discountValue: number; sortOrder: number; isVoided?: boolean; voidReason?: string | null }
+export interface UpsertOrder { outletId?: string | null; localNumber?: string | null; type: OrderType; priceLevel: PriceLevel; customerName?: string | null; tableName?: string | null; covers: number; notes?: string | null; discountType: DiscountType; discountValue: number; discountReason?: string | null; lines: UpsertLine[]; openedAt?: string; version?: number | null; isQuotation?: boolean; quoteValidUntil?: string | null; tableId?: string | null; waiterId?: string | null; customerPhone?: string | null; deliveryAddress?: string | null; roomNumber?: string | null; tabLimit?: number | null }
 export interface RefundRequest { id: string; lines?: { orderLineId: string; qty: number }[] | null; amount?: number | null; method: PaymentMethod; reason: string; reference?: string | null; restockItems: boolean }
 
 export type CashSessionStatus = 'Open' | 'Closed'

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2, CloudOff, BedDouble } from 'lucide-react'
+import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2, CloudOff, BedDouble, Ban, ChefHat } from 'lucide-react'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
@@ -93,35 +93,62 @@ export function DiscountDialog({ open, title, maxAmount, initial, onApply, onClo
 }
 
 // ---------- Line editor ----------
-export function LineDialog({ line, canDiscount, onSave, onRemove, onClose }: { line: CartLine | null; canDiscount: boolean; onSave: (patch: Partial<CartLine>) => void; onRemove: () => void; onClose: () => void }) {
+export function LineDialog({ line, canDiscount, canVoid = false, canComp = false, onSave, onRemove, onVoid, onComp, onClose }: {
+  line: CartLine | null; canDiscount: boolean; canVoid?: boolean; canComp?: boolean
+  onSave: (patch: Partial<CartLine>) => void; onRemove: () => void; onVoid?: (reason: string) => void; onComp?: (reason: string | null) => void; onClose: () => void
+}) {
   const [qty, setQty] = useState(1); const [notes, setNotes] = useState(''); const [dType, setDType] = useState<DiscountType>('None'); const [dValue, setDValue] = useState(0)
-  useEffect(() => { if (line) { setQty(line.qty); setNotes(line.notes); setDType(line.discountType); setDValue(line.discountValue) } }, [line])
+  const [reason, setReason] = useState(''); const [mode, setMode] = useState<null | 'void' | 'comp'>(null)
+  useEffect(() => { if (line) { setQty(line.qty); setNotes(line.notes); setDType(line.discountType); setDValue(line.discountValue); setReason(''); setMode(null) } }, [line])
   if (!line) return null
+  const sent = line.sentQty ?? 0
+  // Below what the kitchen already has needs a supervisor (the kitchen gets a void ticket for the difference).
+  const minQty = sent > 0 && !canVoid ? sent : 0.001
+  const fixedPrice = !!line.compReason || !!line.promoName
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={line.name}>
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave({ qty, notes, discountType: dValue > 0 ? dType : 'None', discountValue: dValue > 0 ? dValue : 0 }) }}>
-          <Field label="Quantity">
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="lg" onClick={() => setQty(Math.max(1, qty - 1))}>−</Button>
-              <Input type="number" step="any" min={0.001} className="text-center text-lg" value={qty} onChange={(e) => setQty(Number(e.target.value))} />
-              <Button type="button" variant="outline" size="lg" onClick={() => setQty(qty + 1)}>+</Button>
-            </div>
-          </Field>
-          <Field label="Note for kitchen / receipt"><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="No pepper, well done…" /></Field>
-          {canDiscount && (
-            <Field label="Line discount">
-              <div className="flex gap-2">
-                <Select className="w-32" value={dType === 'None' ? 'Percent' : dType} onChange={(e) => setDType(e.target.value as DiscountType)}><option value="Percent">%</option><option value="Amount">GH₵</option></Select>
-                <Input type="number" step="0.01" min={0} value={dValue} onChange={(e) => setDValue(Number(e.target.value))} />
+        {mode ? (
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!reason.trim()) return; if (mode === 'void') onVoid?.(reason.trim()); else onComp?.(reason.trim()) }}>
+            <p className="text-sm text-muted-foreground">{mode === 'void' ? `${line.name} is already with the ${line.station ?? 'kitchen'}. Voiding sends them a cancel ticket and is logged against you.` : 'The line stays on the bill at no charge and shows on the staff report as a comp.'}</p>
+            <Field label={mode === 'void' ? 'Why is it being voided?' : 'Why is it on the house?'}><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={mode === 'void' ? 'Guest changed order, wrong item…' : 'Birthday, regular guest, kitchen delay…'} maxLength={256} /></Field>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setMode(null)}>Back</Button>
+              <Button type="submit" variant={mode === 'void' ? 'destructive' : 'default'} disabled={!reason.trim()}>{mode === 'void' ? 'Void item' : 'Make it free'}</Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave({ qty: Math.max(minQty, qty), notes, discountType: dValue > 0 ? dType : 'None', discountValue: dValue > 0 ? dValue : 0 }) }}>
+            {sent > 0 && <div className="flex items-center gap-2 rounded-md bg-secondary px-3 py-2 text-sm"><ChefHat className="h-4 w-4" /> {sent >= line.qty ? 'Sent' : `${sent} of ${line.qty} sent`} to the {line.station ?? 'kitchen'}</div>}
+            {line.compReason && <div className="rounded-md bg-success/15 px-3 py-2 text-sm text-success">On the house: {line.compReason}</div>}
+            {line.promoName && <div className="rounded-md bg-accent/15 px-3 py-2 text-sm">{line.promoName} price</div>}
+            <Field label="Quantity">
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="lg" onClick={() => setQty(Math.max(Math.max(1, minQty), qty - 1))}>−</Button>
+                <Input type="number" step="any" min={minQty} className="text-center text-lg" value={qty} onChange={(e) => setQty(Number(e.target.value))} />
+                <Button type="button" variant="outline" size="lg" onClick={() => setQty(qty + 1)}>+</Button>
               </div>
             </Field>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="destructive" onClick={onRemove}><Trash2 /> Remove</Button>
-            <Button type="submit">Save</Button>
-          </DialogFooter>
-        </form>
+            <Field label="Note for kitchen / receipt" hint={sent > 0 ? 'Changing the note does not reprint what was already sent' : undefined}><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="No pepper, well done…" /></Field>
+            {canDiscount && !fixedPrice && (
+              <Field label="Line discount">
+                <div className="flex gap-2">
+                  <Select className="w-32" value={dType === 'None' ? 'Percent' : dType} onChange={(e) => setDType(e.target.value as DiscountType)}><option value="Percent">%</option><option value="Amount">GH₵</option></Select>
+                  <Input type="number" step="0.01" min={0} value={dValue} onChange={(e) => setDValue(Number(e.target.value))} />
+                </div>
+              </Field>
+            )}
+            <DialogFooter className="flex-wrap">
+              {sent > 0
+                ? <Button type="button" variant="destructive" disabled={!canVoid || !onVoid} title={canVoid ? undefined : 'Needs a supervisor'} onClick={() => setMode('void')}><Ban /> Void</Button>
+                : <Button type="button" variant="destructive" onClick={onRemove}><Trash2 /> Remove</Button>}
+              {canComp && onComp && (line.compReason
+                ? <Button type="button" variant="outline" onClick={() => onComp(null)}><Gift /> Charge again</Button>
+                : <Button type="button" variant="outline" onClick={() => setMode('comp')}><Gift /> On the house</Button>)}
+              <Button type="submit">Save</Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   )

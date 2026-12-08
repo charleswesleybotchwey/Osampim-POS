@@ -93,6 +93,22 @@ Base URL `http://<server>:5000/api`. JSON over HTTPS in production. Swagger UI a
 
 `POST /orders/{id}/pay` accepts `{method: "RoomCharge", folioId}`; the folio posting is made by the FrontDesk handler of `OrderClosed` (idempotent per payment). Refunds of room-charged bills and reversal of a room charge on a closed bill are refused (corrected on the folio).
 
+#### Sprint 2.4 — Kitchen & bar
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /orders/{id}/send | sales.sell | `{rush}` sends the unsent part of the bill: one ticket (KOT-) per station from the product's category station; sending twice adds nothing |
+| GET | /orders/{id}/tickets | sales.sell | tickets of a bill |
+| POST | /orders/{id}/lines/{lineId}/comp | sales.complimentary | `{reason}` line on the house (100% off, logged with who approved); `{reason: null}` charges it again; refused once payments exist |
+| GET | /kitchen/tickets?outletId=&stations= | sales.kitchen.view | open tickets plus those ready/served in the last 20 minutes; stations comma-separated |
+| GET | /kitchen/stations?outletId= · /kitchen/config | sales.kitchen.view | stations in use; warn/late minutes |
+| POST | /kitchen/tickets/{id}/status | sales.kitchen.bump | `{status: New \| Preparing \| Ready \| Served}`; recall (Ready → Preparing) and undo (Served → Ready) allowed; Ready pushes `kitchen.ready` to the bill's waiter |
+| POST | /kitchen/tickets/{id}/items/{itemId}/toggle · /rush | sales.kitchen.bump · sales.sell | tick an item done; mark rush |
+| GET, POST, PUT, DELETE | /happy-hours | sales.sell / catalogue.prices.manage | `{name, days (bitmask, bit 0 = Sunday), startTime, endTime, discountPct, categoryIds[], outletId?, isActive}`; windows may cross midnight |
+| POST | /inventory/wastage | sales.bar.wastage | `{id, outletId, productId, productName, qty, kind: Wastage \| Breakage \| Damage \| Expiry, reason}` writes the recipe (or linked item) off the outlet's stock; idempotent by id |
+| GET | /reports/sales/staff · /reports/sales/kitchen | reports.view | per person: bills, items, net sales, comps, voids, tips, wastage; per station: tickets, time to start/ready, slowest, late (`kitchen.late_minutes`) |
+
+SignalR: `kitchen.ticket` (TicketDto) to the outlet group — screens call `SubscribeOutlet(outletId)` — and `kitchen.ready` to the waiter. `PUT /orders/{id}` takes `tabLimit` for type `Tab` (needs sales.bar.tabs and a guest name; refused when the bill would pass the limit, except offline replays). Lines take `isVoided`/`voidReason`; a sent line cannot be dropped (void it), going below what was sent needs sales.void, and the kitchen gets a void ticket on save. Paying sends anything unsent when `kitchen.send_on_pay` is on (default). New lines rung up inside a happy hour carry its name (`promoName`) and discount.
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |

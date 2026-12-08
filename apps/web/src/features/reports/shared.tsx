@@ -15,6 +15,8 @@ const TABS = [
   { to: 'products', label: 'Products & margins', permission: 'reports.view' },
   { to: 'cashiers', label: 'Cashiers', permission: 'reports.view' },
   { to: 'tips', label: 'Tips', permission: 'reports.view' },
+  { to: 'staff', label: 'Staff', permission: 'reports.view' },
+  { to: 'kitchen', label: 'Kitchen times', permission: 'reports.view' },
   { to: 'stock-value', label: 'Stock value', permission: 'inventory.valuation' },
   { to: 'stock-movement', label: 'Stock movement', permission: 'inventory.valuation' },
 ]

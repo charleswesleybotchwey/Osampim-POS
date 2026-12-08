@@ -272,8 +272,11 @@ public sealed class TableService
                 Order = target, OrderId = target.Id, ProductId = line.ProductId, Sku = line.Sku, Name = line.Name, CategoryId = line.CategoryId, Station = line.Station,
                 Qty = m.Qty, UnitPrice = line.UnitPrice, PriceLevel = line.PriceLevel, ModifiersTotal = line.ModifiersTotal, DiscountType = line.DiscountType,
                 DiscountValue = line.DiscountType == DiscountType.Amount && line.Qty > 0 ? Math.Round(line.DiscountValue * m.Qty / line.Qty, 2) : line.DiscountValue,
-                TaxExempt = line.TaxExempt, TrackStock = line.TrackStock, Notes = line.Notes, SortOrder = sort++
+                TaxExempt = line.TaxExempt, TrackStock = line.TrackStock, Notes = line.Notes, SortOrder = sort++,
+                PromoName = line.PromoName, CompReason = line.CompReason, CompBy = line.CompBy,
+                SentQty = Math.Min(m.Qty, line.SentQty)   // what the kitchen already has moves with the items
             };
+            line.SentQty -= copy.SentQty;
             foreach (var mod in line.Modifiers) copy.Modifiers.Add(new OrderLineModifier { OrderLine = copy, OrderLineId = copy.Id, ModifierId = mod.ModifierId, Name = mod.Name, PriceDelta = mod.PriceDelta });
             target.Lines.Add(copy);
             if (m.Qty >= line.Qty) source.Lines.Remove(line);

@@ -54,6 +54,8 @@ public static class InventoryEndpoints
         g.MapGet("/documents/{id:guid}", async (Guid id, InventoryService s, CancellationToken ct) => (await s.DocumentAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryView);
         g.MapPost("/receipts", async (ReceiptRequest r, InventoryService s, CancellationToken ct) => (await s.ReceiveAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryReceive);
         g.MapPost("/adjustments", async (AdjustmentRequest r, InventoryService s, CancellationToken ct) => (await s.AdjustAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryAdjust);
+        // Bar and kitchen write-offs by product (recipe taken out of the outlet's stock).
+        g.MapPost("/wastage", async (ProductWastageRequest r, ProductWastageService s, CancellationToken ct) => (await s.RecordAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.BarWastage);
 
         // Transfers
         g.MapGet("/transfers", async (TransferStatus? status, Guid? locationId, int? page, int? pageSize, InventoryService s, CancellationToken ct) =>

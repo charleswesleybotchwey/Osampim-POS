@@ -68,7 +68,7 @@ export function CategoriesPage() {
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <Field label="Name"><Input value={edit.form.name} onChange={(e) => f('name')(e.target.value)} required autoFocus /></Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Station" hint="Where tickets print (Phase 2)">
+                <Field label="Station" hint="Which kitchen or bar screen gets its tickets">
                   <Select value={edit.form.station} onChange={(e) => f('station')(e.target.value)}>{STATIONS.map((s) => <option key={s} value={s}>{s || 'None'}</option>)}</Select>
                 </Field>
                 <Field label="Sort order"><Input type="number" value={edit.form.sortOrder} onChange={(e) => f('sortOrder')(Number(e.target.value))} /></Field>

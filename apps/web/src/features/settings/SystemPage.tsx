@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { formatDateTime } from '@/lib/utils'
 import { useSession } from '@/stores/session'
+import { BusinessRules } from './BusinessRules'
 
 type BackupStatus = { lastRunAt?: string | null; nextRunAt?: string | null; lastFile?: string | null; lastError?: string | null; isStale: boolean }
 type AuditLog = { id: number; occurredAt: string; username?: string | null; module: string; entityType: string; entityId: string; operation: string; reason?: string | null }
@@ -31,7 +32,8 @@ export function SystemPage() {
 
   return (
     <>
-      <PageHeader title="System" description="Backups and the audit trail." />
+      <PageHeader title="System" description="Business rules, backups and the audit trail." />
+      <BusinessRules />
       <Card className="mb-6">
         <CardHeader className="flex-row items-start justify-between space-y-0">
           <div>

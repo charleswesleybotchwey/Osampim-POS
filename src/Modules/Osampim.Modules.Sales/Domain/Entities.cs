@@ -3,7 +3,8 @@ using Osampim.Shared.Domain;
 
 namespace Osampim.Modules.Sales.Domain;
 
-public enum OrderType { Retail = 1, DineIn = 2, Takeaway = 3, Delivery = 4, RoomService = 5 }
+public enum OrderType { Retail = 1, DineIn = 2, Takeaway = 3, Delivery = 4, RoomService = 5, Tab = 6 }
+public enum TicketStatus { New = 1, Preparing = 2, Ready = 3, Served = 4 }
 public enum OrderStatus { Open = 1, Held = 2, Closed = 3, Void = 4, Quotation = 5, Merged = 6 }
 public enum DeliveryStatus { None = 0, Pending = 1, Dispatched = 2, Delivered = 3 }
 public enum TableShape { Square = 1, Round = 2, Rectangle = 3 }
@@ -81,6 +82,8 @@ public sealed class Order : AuditableEntity, IBranchScoped
     public decimal TipTotal { get; set; }
     /// <summary>Bill this one was merged into (status Merged).</summary>
     public Guid? MergedIntoId { get; set; }
+    /// <summary>Bar tab: spending limit agreed with the guest (card or ID held); null = none.</summary>
+    public decimal? TabLimit { get; set; }
 
     public List<OrderLine> Lines { get; set; } = new();
     public List<Payment> Payments { get; set; } = new();
@@ -115,6 +118,13 @@ public sealed class OrderLine : Entity
     public int SortOrder { get; set; }
     public bool IsVoided { get; set; }
     public string? VoidReason { get; set; }
+    /// <summary>Quantity already sent to the kitchen/bar (tickets are made for the difference).</summary>
+    public decimal SentQty { get; set; }
+    /// <summary>Automatic promotion applied when the line was added (e.g. happy hour).</summary>
+    public string? PromoName { get; set; }
+    /// <summary>Given free on the house: line discounted 100 % with the reason and who approved it.</summary>
+    public string? CompReason { get; set; }
+    public Guid? CompBy { get; set; }
     public List<OrderLineModifier> Modifiers { get; set; } = new();
 }
 
@@ -276,5 +286,65 @@ public sealed class DiningTable : AuditableEntity, IBranchScoped
     public Guid? WaiterId { get; set; }
     /// <summary>Set when the last bill on the table closes; cleared when staff mark it clean or seat new guests.</summary>
     public bool NeedsClearing { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>A kitchen order ticket (KOT) for one preparation station: what to cook for a bill, or what was cancelled after it was sent.</summary>
+public sealed class KitchenTicket : Entity, IBranchScoped
+{
+    public KitchenTicket() { }
+    public KitchenTicket(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid OutletId { get; set; }
+    public Guid OrderId { get; set; }
+    public string OrderNumber { get; set; } = string.Empty;
+    public string Number { get; set; } = string.Empty;
+    public string Station { get; set; } = string.Empty;
+    public OrderType OrderType { get; set; }
+    public string? TableName { get; set; }
+    public string? CustomerName { get; set; }
+    public Guid? WaiterId { get; set; }
+    public string? WaiterName { get; set; }
+    public TicketStatus Status { get; set; } = TicketStatus.New;
+    public bool Rush { get; set; }
+    /// <summary>Cancellation ticket: items were voided after the kitchen got them.</summary>
+    public bool IsVoid { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? ReadyAt { get; set; }
+    public DateTimeOffset? ServedAt { get; set; }
+    public Guid? BumpedBy { get; set; }
+    public List<KitchenTicketItem> Items { get; set; } = new();
+}
+
+public sealed class KitchenTicketItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TicketId { get; set; }
+    public KitchenTicket Ticket { get; set; } = null!;
+    public Guid OrderLineId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Qty { get; set; }
+    public string? Modifiers { get; set; }
+    public string? Notes { get; set; }
+    public bool Done { get; set; }
+}
+
+/// <summary>Timed promotion: a percentage off selected categories at set hours (e.g. 17:00–19:00 weekdays, 20 % off beers).</summary>
+public sealed class HappyHour : AuditableEntity
+{
+    public HappyHour() { }
+    public HappyHour(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    /// <summary>Null = every outlet.</summary>
+    public Guid? OutletId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    /// <summary>Bit per weekday, Sunday = bit 0 … Saturday = bit 6.</summary>
+    public int Days { get; set; } = 127;
+    public TimeOnly StartTime { get; set; }
+    public TimeOnly EndTime { get; set; }
+    public decimal DiscountPct { get; set; }
+    public List<Guid> CategoryIds { get; set; } = new();
     public bool IsActive { get; set; } = true;
 }

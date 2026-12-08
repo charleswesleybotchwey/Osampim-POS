@@ -28,14 +28,6 @@ public sealed class NotificationsHub : Hub
     public Task UnsubscribeOutlet(Guid outletId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, $"outlet:{outletId}");
 }
 
-public interface INotifier
-{
-    Task BranchAsync(Guid branchId, string eventName, object payload, CancellationToken ct = default);
-    Task OutletAsync(Guid outletId, string eventName, object payload, CancellationToken ct = default);
-    Task TerminalAsync(Guid terminalId, string eventName, object payload, CancellationToken ct = default);
-    Task UserAsync(Guid userId, string eventName, object payload, CancellationToken ct = default);
-}
-
 public sealed class SignalRNotifier : INotifier
 {
     private readonly IHubContext<NotificationsHub> _hub;

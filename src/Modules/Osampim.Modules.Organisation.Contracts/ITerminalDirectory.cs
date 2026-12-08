@@ -12,7 +12,7 @@ public interface ITerminalDirectory
 
 public sealed record BranchInfo(Guid BranchId, Guid CompanyId, string Code, string Name, string Currency, string TimeZone);
 
-public sealed record OutletInfo(Guid OutletId, Guid BranchId, string Code, string Name, string Type, bool IsActive);
+public sealed record OutletInfo(Guid OutletId, Guid BranchId, string Code, string Name, string Type, bool IsActive, bool SendToKitchen = true, bool TrackTables = false);
 
 public interface IBranchDirectory
 {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Osampim.Modules.Catalogue.Contracts;
+using Osampim.Modules.Inventory.Contracts;
 using Osampim.Modules.Organisation.Contracts;
 using Osampim.Modules.Sales.Domain;
 using Osampim.Modules.Sales.Dtos;
@@ -22,10 +23,11 @@ public sealed class SalesReportService
     private readonly ICatalogueReader _catalogue;
     private readonly IBranchDirectory _branches;
     private readonly IUserDirectory _users;
+    private readonly IWastageLedger _wastage;
 
-    public SalesReportService(SalesDbContext db, ICurrentUser user, ICatalogueReader catalogue, IBranchDirectory branches, IUserDirectory users)
+    public SalesReportService(SalesDbContext db, ICurrentUser user, ICatalogueReader catalogue, IBranchDirectory branches, IUserDirectory users, IWastageLedger wastage)
     {
-        _db = db; _user = user; _catalogue = catalogue; _branches = branches; _users = users;
+        _db = db; _user = user; _catalogue = catalogue; _branches = branches; _users = users; _wastage = wastage;
     }
 
     private Guid CompanyId => _user.CompanyId ?? throw new InvalidOperationException("No tenant in token.");
@@ -208,4 +210,37 @@ public sealed class SalesReportService
     };
 
     private static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Waiters and bartenders: bills closed (credited to the bill's waiter, else its cashier), items, net sales, comps given
+    /// (value before the comp), lines voided, tips, and stock written off by them.
+    /// </summary>
+    public async Task<IReadOnlyList<StaffPerformanceDto>> StaffAsync(ReportPeriod p, Guid? outletId, CancellationToken ct)
+    {
+        var bills = await Orders(outletId).Where(o => o.Status == OrderStatus.Closed && o.ClosedAt >= p.StartUtc && o.ClosedAt < p.EndUtc)
+            .Select(o => new { o.Id, User = o.WaiterId ?? o.CashierId, o.Total, o.TipTotal }).ToListAsync(ct);
+        var ids = bills.Select(b => b.Id).ToList();
+        var lines = await _db.OrderLines.AsNoTracking().Where(l => ids.Contains(l.OrderId))
+            .Select(l => new { l.OrderId, l.Qty, l.IsVoided, l.UnitPrice, l.ModifiersTotal, l.CompReason, l.CompBy }).ToListAsync(ct);
+        var byOrder = bills.ToDictionary(b => b.Id, b => b.User);
+        var voidedOpen = await Orders(outletId).Where(o => o.Status == OrderStatus.Void && o.ClosedAt >= p.StartUtc && o.ClosedAt < p.EndUtc)
+            .SelectMany(o => o.Lines.Select(l => new { User = o.WaiterId ?? o.VoidedBy, l.Qty, l.UnitPrice, l.ModifiersTotal })).ToListAsync(ct);
+        var wastage = await _wastage.ByUserAsync(CompanyId, p.StartUtc, p.EndUtc, outletId, ct);
+
+        var users = bills.Select(b => b.User).Concat(lines.Where(l => l.CompBy != null).Select(l => l.CompBy)).Concat(voidedOpen.Select(v => v.User)).Concat(wastage.Select(w => w.UserId)).Distinct().ToList();
+        var names = await _users.GetNamesAsync(users.Where(u => u != null).Select(u => u!.Value), ct);
+        return users.Select(u =>
+        {
+            var mine = bills.Where(b => b.User == u).ToList();
+            var myLines = lines.Where(l => byOrder.GetValueOrDefault(l.OrderId) == u).ToList();
+            var comps = lines.Where(l => l.CompReason != null && !l.IsVoided && (l.CompBy ?? byOrder.GetValueOrDefault(l.OrderId)) == u).ToList();
+            var voided = myLines.Where(l => l.IsVoided).Select(l => l.Qty * (l.UnitPrice + l.ModifiersTotal))
+                .Concat(voidedOpen.Where(v => v.User == u).Select(v => v.Qty * (v.UnitPrice + v.ModifiersTotal))).ToList();
+            var w = wastage.FirstOrDefault(x => x.UserId == u);
+            var net = Math.Round(mine.Sum(b => b.Total), 2);
+            return new StaffPerformanceDto(u, u is { } id ? names.GetValueOrDefault(id) ?? "Unknown" : "Not recorded", mine.Count, myLines.Where(l => !l.IsVoided).Sum(l => l.Qty), net,
+                mine.Count == 0 ? 0 : Math.Round(net / mine.Count, 2), comps.Count, Math.Round(comps.Sum(l => l.Qty * (l.UnitPrice + l.ModifiersTotal)), 2), voided.Count,
+                Math.Round(voided.Sum(), 2), Math.Round(mine.Sum(b => b.TipTotal), 2), w?.Entries ?? 0, w?.Value ?? 0m);
+        }).Where(x => x.Bills > 0 || x.Comps > 0 || x.VoidedLines > 0 || x.WastageEntries > 0).OrderByDescending(x => x.NetSales).ToList();
+    }
 }

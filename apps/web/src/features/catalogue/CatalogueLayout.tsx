@@ -5,6 +5,7 @@ const TABS = [
   { to: 'products', label: 'Products & menu' },
   { to: 'categories', label: 'Categories' },
   { to: 'modifiers', label: 'Modifier groups' },
+  { to: 'happy-hours', label: 'Happy hours' },
 ]
 
 export function CatalogueLayout() {

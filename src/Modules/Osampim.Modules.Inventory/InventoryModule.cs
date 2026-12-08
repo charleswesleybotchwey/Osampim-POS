@@ -23,6 +23,8 @@ public sealed class InventoryModule : IModule
         services.AddScoped<InventoryService>();
         services.AddScoped<StockReportService>();
         services.AddScoped<Osampim.Modules.Inventory.Contracts.IStockAvailability, StockAvailability>();
+        services.AddScoped<ProductWastageService>();
+        services.AddScoped<Osampim.Modules.Inventory.Contracts.IWastageLedger>(sp => sp.GetRequiredService<ProductWastageService>());
         services.AddScoped<SaleStockHandler>();
         services.AddScoped<IDomainEventHandler<OrderClosed>>(sp => sp.GetRequiredService<SaleStockHandler>());
         services.AddScoped<IDomainEventHandler<OrderRefunded>>(sp => sp.GetRequiredService<SaleStockHandler>());

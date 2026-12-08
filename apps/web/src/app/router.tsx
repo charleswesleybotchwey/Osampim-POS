@@ -19,6 +19,9 @@ import { ProductsPage } from '@/features/catalogue/ProductsPage'
 import { CategoriesPage } from '@/features/catalogue/CategoriesPage'
 import { ModifierGroupsPage } from '@/features/catalogue/ModifierGroupsPage'
 import { PosPage } from '@/features/pos/PosPage'
+import { KitchenPage } from '@/features/kitchen/KitchenPage'
+import { HappyHoursPage } from '@/features/catalogue/HappyHoursPage'
+import { KitchenReportPage, StaffReportPage } from '@/features/reports/StaffPage'
 import { InventoryLayout } from '@/features/inventory/InventoryLayout'
 import { StockPage } from '@/features/inventory/StockPage'
 import { ReceivePage, AdjustPage, DocumentsPage } from '@/features/inventory/PostingPages'
@@ -50,6 +53,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/change-password', element: <ChangePasswordPage /> },
       { element: <RequirePermission permission="sales.sell" />, children: [{ path: '/pos', element: <PosPage /> }] },
+      { element: <RequirePermission permission="sales.kitchen.view" />, children: [{ path: '/kitchen', element: <KitchenPage /> }] },
       {
         element: <AppShell />,
         children: [
@@ -111,6 +115,8 @@ export const router = createBrowserRouter([
                   { path: 'products', element: <ProductsReportPage /> },
                   { path: 'cashiers', element: <CashiersReportPage /> },
                   { path: 'tips', element: <TipsReportPage /> },
+                  { path: 'staff', element: <StaffReportPage /> },
+                  { path: 'kitchen', element: <KitchenReportPage /> },
                   { element: <RequirePermission permission="inventory.valuation" />, children: [
                     { path: 'stock-value', element: <StockValueReportPage /> },
                     { path: 'stock-movement', element: <StockMovementReportPage /> },
@@ -130,6 +136,7 @@ export const router = createBrowserRouter([
                   { path: 'products', element: <ProductsPage /> },
                   { path: 'categories', element: <CategoriesPage /> },
                   { path: 'modifiers', element: <ModifierGroupsPage /> },
+                  { path: 'happy-hours', element: <HappyHoursPage /> },
                 ],
               },
             ],

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet, LayoutGrid, Bike, MoreVertical, Printer, Split, Combine, MoveRight, UserRound } from 'lucide-react'
+import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet, LayoutGrid, Bike, MoreVertical, Printer, Split, Combine, MoveRight, UserRound, ChefHat, Flame, GlassWater } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
 import { ErrorBox, Loading } from '@/components/ui/page'
@@ -22,6 +22,7 @@ import { DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog
 import { DeliveriesDialog, MergeDialog, MoveTableDialog, SplitDialog, TablesView, WaiterDialog, useFloorPlan } from './tables'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DrawerMenu, OpenSessionDialog, useCashSession } from './session'
+import { SentMark, WastageDialog, useKitchenReady } from './bar'
 
 export function PosPage() {
   const qc = useQueryClient()
@@ -50,6 +51,8 @@ export function PosPage() {
   const [deliveriesOpen, setDeliveriesOpen] = useState(false)
   const [billOp, setBillOp] = useState<null | 'split' | 'merge' | 'move' | 'waiter'>(null)
   const [opOrder, setOpOrder] = useState<OrderDto | null>(null)
+  const [wastageOpen, setWastageOpen] = useState(false)
+  useKitchenReady(online)
 
   useEffect(() => { if (!cart.localNumber && config.data?.terminalCode) cart.newOrder(config.data.terminalCode) }, [config.data?.terminalCode]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -74,18 +77,20 @@ export function PosPage() {
     return products.filter((p) => (!category || p.categoryId === category) && (!s || p.name.toLowerCase().includes(s) || p.sku.toLowerCase().includes(s) || p.barcodes.some((b) => b.toLowerCase() === s)))
   }, [products, category, search])
 
+  // Lines voided on this till stay in the cart (so the save carries the void and its reason) but are not shown or charged.
+  const shown = useMemo(() => cart.lines.filter((l) => !l.isVoided), [cart.lines])
   const totals = useMemo(() => computeOrder(
-    cart.lines.map((l) => ({ qty: l.qty, unitPrice: l.unitPrice, modifiersTotal: l.modifiers.reduce((s, m) => s + m.priceDelta, 0), discountType: l.discountType, discountValue: l.discountValue, taxExempt: l.taxExempt })),
+    shown.map((l) => ({ qty: l.qty, unitPrice: l.unitPrice, modifiersTotal: l.modifiers.reduce((s, m) => s + m.priceDelta, 0), discountType: l.discountType, discountValue: l.discountValue, taxExempt: l.taxExempt })),
     cart.discountType, cart.discountValue, config.data?.taxes ?? [], config.data?.pricesIncludeTax ?? true,
     (cart.type === 'DineIn' || cart.type === 'RoomService') ? (config.data?.serviceChargePct ?? 0) / 100 : 0,
-  ), [cart.lines, cart.discountType, cart.discountValue, cart.type, config.data])
+  ), [shown, cart.discountType, cart.discountValue, cart.type, config.data])
 
   const priceOf = (p: Product) => resolvePrice(p.prices, outletId, cart.priceLevel)
 
   const addProduct = (p: Product) => {
     if (p.isSoldOut) return toast.warning(`${p.name} is sold out`)
     const left = availability.data?.get(p.id)
-    const inCart = cart.lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0)
+    const inCart = shown.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0)
     if (left !== undefined && inCart >= left) toast.warning(left <= 0 ? `${p.name}: no stock left at this outlet` : `${p.name}: only ${left} left in stock`)
     const price = priceOf(p)
     if (!price) return toast.error(`${p.name} has no price for this outlet`)
@@ -101,21 +106,41 @@ export function PosPage() {
     else if (visible.length === 1) { addProduct(visible[0]); e.preventDefault() }
   }
 
-  const buildUpsert = (): UpsertOrder => ({
-    outletId, localNumber: cart.localNumber, type: cart.type, priceLevel: cart.priceLevel, customerName: cart.customerName || null, tableName: cart.tableName || null, covers: cart.covers,
-    tableId: cart.type === 'DineIn' ? cart.tableId : null, waiterId: cart.waiterId, customerPhone: cart.customerPhone || null, deliveryAddress: cart.deliveryAddress || null, roomNumber: cart.roomNumber || null,
-    notes: cart.notes || null, discountType: cart.discountType, discountValue: cart.discountValue, discountReason: cart.discountReason || null, openedAt: cart.openedAt, version: cart.version, isQuotation: cart.isQuotation,
-    lines: cart.lines.map((l, i) => ({ id: l.id, productId: l.productId, qty: l.qty, modifierIds: l.modifierIds, notes: l.notes || null, discountType: l.discountType, discountValue: l.discountValue, sortOrder: i })),
-  })
+  // Reads the store directly so a save fired in the same handler as a cart change (e.g. a void) sends the change.
+  const buildUpsert = (): UpsertOrder => { const c = useCart.getState(); return {
+    outletId, localNumber: c.localNumber, type: c.type, priceLevel: c.priceLevel, customerName: c.customerName || null, tableName: c.tableName || null, covers: c.covers,
+    tableId: c.type === 'DineIn' ? c.tableId : null, waiterId: c.waiterId, customerPhone: c.customerPhone || null, deliveryAddress: c.deliveryAddress || null, roomNumber: c.roomNumber || null, tabLimit: c.type === 'Tab' ? c.tabLimit : null,
+    notes: c.notes || null, discountType: c.discountType, discountValue: c.discountValue, discountReason: c.discountReason || null, openedAt: c.openedAt, version: c.version, isQuotation: c.isQuotation,
+    lines: c.lines.map((l, i) => ({ id: l.id, productId: l.productId, qty: l.qty, modifierIds: l.modifierIds, notes: l.notes || null, discountType: l.discountType, discountValue: l.discountValue, sortOrder: i, isVoided: l.isVoided || undefined, voidReason: l.voidReason ?? null })),
+  } }
 
   // ---- Sale steps go through the sync engine: straight to the server, or into the offline outbox when it can't be reached ----
-  const snap = () => { const c = useCart.getState(); return { ...c, lines: c.lines } }
+  const snap = () => { const c = useCart.getState(); return { ...c, lines: c.lines.filter((l) => !l.isVoided) } }
   const offlineOrder = () => localOrder(snap(), totals, config.data, { branchId: user?.branchId, outletId })
   const saveLabel = () => `Sale ${cart.serverNumber ?? cart.localNumber ?? ''}`.trim()
   const saveStep = () => submit<OrderDto>({ kind: 'order.save', method: 'PUT', url: `/api/orders/${cart.orderId}`, body: buildUpsert(), orderId: cart.orderId, label: saveLabel(), amount: totals.total }, offlineOrder)
   const afterSave = (r: { result: OrderDto; queued: boolean }) => { if (r.queued) cart.markQueued(); else cart.markSaved(r.result); return r.result }
 
   const save = useMutation({ mutationFn: async () => afterSave(await saveStep()), onError: (e) => toast.error(e.message) })
+  // Kitchen & bar: save the bill, then send whatever the stations do not have yet (one ticket per station).
+  const send = useMutation({
+    mutationFn: async (rush: boolean) => {
+      const r = await saveStep()
+      if (r.queued) { cart.markQueued(); throw new Error('Offline: the bill is saved on this till and goes to the kitchen when it is paid or the connection is back.') }
+      cart.markSaved(r.result)
+      return post<OrderDto>(`/api/orders/${cart.orderId}/send`, { rush })
+    },
+    onSuccess: (o) => { cart.markSaved(o); qc.invalidateQueries({ queryKey: ['table-board'] }); toast.success('Sent to the kitchen & bar') },
+    onError: (e) => toast.error(e.message),
+  })
+  const comp = useMutation({
+    mutationFn: async ({ lineId, reason }: { lineId: string; reason: string | null }) => {
+      if (cart.dirty || !cart.serverNumber) { const r = await saveStep(); if (r.queued) { cart.markQueued(); throw new Error('Comps need the server. Try again when the connection is back.') } cart.markSaved(r.result) }
+      return post<OrderDto>(`/api/orders/${cart.orderId}/lines/${lineId}/comp`, { reason })
+    },
+    onSuccess: (o) => { cart.loadFromOrder(o); setEditLine(null); toast.success('Bill updated') },
+    onError: (e) => toast.error(e.message),
+  })
   const hold = useMutation({
     mutationFn: async () => {
       afterSave(await saveStep())
@@ -168,12 +193,12 @@ export function PosPage() {
     },
   })
   const startPay = async () => {
-    if (cart.lines.length === 0) return
+    if (shown.length === 0) return
     if (cart.isQuotation) { if (!online) return toast.error('Quotations need the server. Try again when the connection is back.'); saveQuote.mutate(); return }
     try { const o = await save.mutateAsync(); setTender(o) } catch { /* toast shown */ }
   }
   const clear = () => {
-    if (cart.lines.length === 0 && !cart.serverNumber && !cart.queued) return cart.newOrder(config.data?.terminalCode)
+    if (shown.length === 0 && !cart.serverNumber && !cart.queued) return cart.newOrder(config.data?.terminalCode)
     if (cart.serverNumber || cart.queued) { const reason = prompt('Reason for voiding this order?'); if (reason?.trim()) voidOrder.mutate(reason.trim()) }
     else if (confirm('Clear this order?')) cart.newOrder(config.data?.terminalCode)
   }
@@ -226,7 +251,8 @@ export function PosPage() {
 
   const canDiscount = has('sales.discount')
   const canLevel = has('sales.price_level')
-  const lineCount = cart.lines.reduce((s, l) => s + l.qty, 0)
+  const lineCount = shown.reduce((s, l) => s + l.qty, 0)
+  const pendingKitchen = shown.reduce((s, l) => s + (l.station && l.qty > (l.sentQty ?? 0) ? l.qty - (l.sentQty ?? 0) : 0), 0)
 
   return (
     <div className="pos-mode fixed inset-0 z-40 flex flex-col bg-background safe-top">
@@ -243,6 +269,7 @@ export function PosPage() {
           <DrawerMenu cfg={config.data} onSessionEnded={() => qc.invalidateQueries({ queryKey: ['cash-session'] })} />
           {hasTables && online && <Button variant="ghost" size="icon" title="Tables" onClick={() => setTablesOpen(true)}><LayoutGrid /></Button>}
           {online && <Button variant="ghost" size="icon" title="Deliveries" onClick={() => setDeliveriesOpen(true)}><Bike /></Button>}
+          {online && has('sales.bar.wastage') && <Button variant="ghost" size="icon" title="Record wastage" onClick={() => setWastageOpen(true)}><GlassWater /></Button>}
           <Button variant="ghost" size="icon" title="Orders" onClick={() => setOrdersOpen(true)}><ListOrdered /></Button>
           <Button variant="ghost" size="icon" title="Refresh menu" onClick={() => { qc.invalidateQueries({ queryKey: ['catalogue-snapshot'] }); qc.invalidateQueries({ queryKey: ['pos-config'] }) }}><RefreshCw /></Button>
           <OnlineBadge className="hidden sm:inline-flex" />
@@ -296,7 +323,7 @@ export function PosPage() {
                   <span><b>Table {cart.tableName}</b>{cart.covers ? ` · ${cart.covers} pax` : ''}</span><span className="text-xs text-muted-foreground">change</span>
                 </button>
               ) : (
-                <Input className="h-9" placeholder={cart.type === 'DineIn' ? (hasTables ? 'Tap the tables button to seat' : 'Table') : 'Customer (optional)'} value={cart.type === 'DineIn' ? cart.tableName : cart.customerName}
+                <Input className="h-9" placeholder={cart.type === 'DineIn' ? (hasTables ? 'Tap the tables button to seat' : 'Table') : cart.type === 'Tab' ? 'Guest name (required for a tab)' : 'Customer (optional)'} value={cart.type === 'DineIn' ? cart.tableName : cart.customerName}
                   onChange={(e) => cart.setMeta(cart.type === 'DineIn' ? { tableName: e.target.value } : { customerName: e.target.value })} />
               )}
               <Select className="h-9 w-32 md:hidden" value={cart.type} onChange={(e) => cart.setMeta({ type: e.target.value as OrderType })}>{ORDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select>
@@ -319,24 +346,32 @@ export function PosPage() {
                 <Input className="h-9" placeholder="Delivery address / landmark" value={cart.deliveryAddress} onChange={(e) => cart.setMeta({ deliveryAddress: e.target.value })} />
               </div>
             )}
+            {cart.type === 'Tab' && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="shrink-0 text-muted-foreground">Tab limit</span>
+                <Input className="h-9" type="number" min={0} step="1" placeholder="No limit" value={cart.tabLimit ?? ''} onChange={(e) => cart.setMeta({ tabLimit: e.target.value ? Number(e.target.value) : null })} />
+                {cart.tabLimit ? <span className={cn('shrink-0 tabular-nums', totals.total > cart.tabLimit ? 'text-destructive' : 'text-muted-foreground')}>{Math.round((totals.total / cart.tabLimit) * 100)}%</span> : null}
+              </div>
+            )}
             {cart.type === 'RoomService' && <Input className="h-9" placeholder="Room number" value={cart.roomNumber} onChange={(e) => cart.setMeta({ roomNumber: e.target.value })} />}
           </div>
           <div className="flex-1 overflow-y-auto">
-            {cart.lines.length === 0 && <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground"><ShoppingCart className="h-8 w-8 opacity-40" />Tap products to add them to the order.</div>}
-            {cart.lines.map((l, i) => {
-              const t = totals.lines[i]
+            {shown.length === 0 && <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground"><ShoppingCart className="h-8 w-8 opacity-40" />Tap products to add them to the order.</div>}
+            {shown.map((l, i) => {
+              const t = totals.lines[i]; const sent = l.sentQty ?? 0
               return (
                 <button key={l.id} onClick={() => setEditLine(l)} className="flex w-full items-start gap-2 border-b px-3 py-2 text-left hover:bg-secondary/60">
                   <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => (l.qty <= 1 ? cart.removeLine(l.id) : cart.setQty(l.id, l.qty - 1))}>−</Button>
+                    <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => (sent > 0 && l.qty - 1 < sent ? setEditLine(l) : l.qty <= 1 ? cart.removeLine(l.id) : cart.setQty(l.id, l.qty - 1))}>−</Button>
                     <span className="w-7 text-center text-sm tabular-nums">{l.qty}</span>
                     <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => cart.setQty(l.id, l.qty + 1)}>+</Button>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{l.name}</div>
+                    <div className="truncate text-sm font-medium">{l.name}<SentMark qty={l.qty} sent={sent} station={l.station} /></div>
                     {l.modifiers.length > 0 && <div className="truncate text-xs text-muted-foreground">{l.modifiers.map((m) => m.name).join(', ')}</div>}
                     {l.notes && <div className="truncate text-xs italic text-muted-foreground">{l.notes}</div>}
-                    {t?.discountAmount > 0 && <div className="text-xs text-success">discount −{formatMoney(t.discountAmount)}</div>}
+                    {l.compReason ? <div className="truncate text-xs text-success">on the house · {l.compReason}</div>
+                      : t?.discountAmount > 0 && <div className="text-xs text-success">{l.promoName ?? 'discount'} −{formatMoney(t.discountAmount)}</div>}
                   </div>
                   <div className="text-right text-sm tabular-nums">{formatMoney(t?.lineTotal ?? 0)}</div>
                 </button>
@@ -350,12 +385,18 @@ export function PosPage() {
             {totals.taxLines.map((t) => <div key={t.code} className="flex justify-between text-xs text-muted-foreground"><span>{t.name} {(t.rate * 100).toFixed(1)}%{config.data?.pricesIncludeTax ? ' incl.' : ''}</span><span className="tabular-nums">{formatMoney(t.amount)}</span></div>)}
             <div className="flex justify-between pt-1 text-xl font-semibold"><span>Total</span><span className="tabular-nums">{formatMoney(totals.total)}</span></div>
           </div>
+          {pendingKitchen > 0 && !cart.isQuotation && (
+            <div className="flex gap-2 border-t p-2">
+              <Button className="flex-1" variant="secondary" onClick={() => send.mutate(false)} loading={send.isPending} disabled={!online}><ChefHat /> Send {pendingKitchen} to kitchen / bar</Button>
+              <Button variant="outline" title="Send as rush" onClick={() => send.mutate(true)} disabled={!online || send.isPending}><Flame /></Button>
+            </div>
+          )}
           <div className={cn('grid gap-2 border-t p-2', has('sales.quotations') ? 'grid-cols-5' : 'grid-cols-4')}>
-            <Button variant="outline" onClick={() => setDiscountOpen(true)} disabled={!canDiscount || cart.lines.length === 0} title="Discount"><Percent /></Button>
-            <Button variant="outline" onClick={() => hold.mutate()} disabled={cart.lines.length === 0 || cart.isQuotation} loading={hold.isPending} title="Hold"><PauseCircle /></Button>
+            <Button variant="outline" onClick={() => setDiscountOpen(true)} disabled={!canDiscount || shown.length === 0} title="Discount"><Percent /></Button>
+            <Button variant="outline" onClick={() => hold.mutate()} disabled={shown.length === 0 || cart.isQuotation} loading={hold.isPending} title="Hold"><PauseCircle /></Button>
             {has('sales.quotations') && <Button variant={cart.isQuotation ? 'secondary' : 'outline'} onClick={() => cart.setMeta({ isQuotation: !cart.isQuotation })} disabled={!!cart.serverNumber && !cart.isQuotation} title="Quotation"><FileText /></Button>}
-            <Button variant="outline" onClick={clear} disabled={cart.lines.length === 0 && !cart.serverNumber && !cart.queued} title={cart.serverNumber || cart.queued ? 'Void' : 'Clear'}>{cart.serverNumber || cart.queued ? <Ban /> : <Trash2 />}</Button>
-            <Button variant="accent" onClick={startPay} disabled={cart.lines.length === 0} loading={save.isPending || saveQuote.isPending}>{cart.isQuotation ? 'Save quote' : 'Pay'}</Button>
+            <Button variant="outline" onClick={clear} disabled={shown.length === 0 && !cart.serverNumber && !cart.queued} title={cart.serverNumber || cart.queued ? 'Void' : 'Clear'}>{cart.serverNumber || cart.queued ? <Ban /> : <Trash2 />}</Button>
+            <Button variant="accent" onClick={startPay} disabled={shown.length === 0} loading={save.isPending || saveQuote.isPending}>{cart.isQuotation ? 'Save quote' : 'Pay'}</Button>
           </div>
         </aside>
       </div>
@@ -367,7 +408,10 @@ export function PosPage() {
       </nav>
 
       <ModifierDialog product={modifierFor} groups={groups} onClose={() => setModifierFor(null)} onConfirm={(mods) => { const price = priceOf(modifierFor!); if (price) cart.addProduct(modifierFor!, price, mods); setModifierFor(null); setSearch('') }} />
-      <LineDialog line={editLine} canDiscount={canDiscount} onClose={() => setEditLine(null)} onSave={(patch) => { cart.setLine(editLine!.id, patch); setEditLine(null) }} onRemove={() => { cart.removeLine(editLine!.id); setEditLine(null) }} />
+      <LineDialog line={editLine} canDiscount={canDiscount} canVoid={has('sales.void')} canComp={has('sales.complimentary') && online && !cart.isQuotation}
+        onClose={() => setEditLine(null)} onSave={(patch) => { cart.setLine(editLine!.id, patch); setEditLine(null) }} onRemove={() => { cart.removeLine(editLine!.id); setEditLine(null) }}
+        onVoid={(reason) => { cart.voidLine(editLine!.id, reason); setEditLine(null); save.mutate() }} onComp={(reason) => comp.mutate({ lineId: editLine!.id, reason })} />
+      <WastageDialog open={wastageOpen} outletId={outletId} products={products} onClose={() => setWastageOpen(false)} />
       <DiscountDialog open={discountOpen} title="Order discount" maxAmount={totals.subtotal} initial={{ type: cart.discountType, value: cart.discountValue, reason: cart.discountReason }} onClose={() => setDiscountOpen(false)} onApply={(type, value, reason) => { cart.setMeta({ discountType: type, discountValue: value, discountReason: reason }); setDiscountOpen(false) }} />
       <OrdersDialog open={ordersOpen} onClose={() => setOrdersOpen(false)} onPick={async (o) => {
         setOrdersOpen(false)

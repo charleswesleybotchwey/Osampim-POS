@@ -6,7 +6,7 @@ namespace Osampim.Modules.Sales.Dtos;
 public sealed record OrderLineModifierDto(Guid ModifierId, string Name, decimal PriceDelta);
 public sealed record OrderLineDto(Guid Id, Guid ProductId, string Sku, string Name, string? Station, decimal Qty, decimal UnitPrice, PriceLevel PriceLevel,
     decimal ModifiersTotal, DiscountType DiscountType, decimal DiscountValue, decimal DiscountAmount, decimal LineTotal, bool TaxExempt, string? Notes,
-    int SortOrder, bool IsVoided, string? VoidReason, IReadOnlyList<OrderLineModifierDto> Modifiers);
+    int SortOrder, bool IsVoided, string? VoidReason, IReadOnlyList<OrderLineModifierDto> Modifiers, decimal SentQty = 0, string? PromoName = null, string? CompReason = null);
 public sealed record TaxLineDto(string Code, string Name, decimal Rate, decimal Amount);
 public sealed record PaymentDto(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, decimal? Change, PaymentStatus Status, string? Reference,
     string? Provider, string? Note, Guid? ReceivedBy, DateTimeOffset ReceivedAt, Guid? ReversalOfId, Guid? RefundId, Guid? CashSessionId, Guid? FolioId = null, decimal Tip = 0);
@@ -17,7 +17,7 @@ public sealed record OrderDto(Guid Id, string Number, string? LocalNumber, Guid 
     decimal Balance, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, string? VoidReason, int Version,
     IReadOnlyList<OrderLineDto> Lines, IReadOnlyList<PaymentDto> Payments, decimal AmountRefunded, DateOnly? QuoteValidUntil, IReadOnlyList<RefundDto> Refunds,
     DateTimeOffset? CapturedOfflineAt, string? CustomerPhone = null, string? DeliveryAddress = null, DeliveryStatus DeliveryStatus = DeliveryStatus.None,
-    string? RiderName = null, string? RoomNumber = null, DateTimeOffset? BillPrintedAt = null, decimal TipTotal = 0, Guid? MergedIntoId = null);
+    string? RiderName = null, string? RoomNumber = null, DateTimeOffset? BillPrintedAt = null, decimal TipTotal = 0, Guid? MergedIntoId = null, decimal? TabLimit = null);
 
 public sealed record UpsertLineRequest(Guid Id, Guid ProductId, decimal Qty, List<Guid>? ModifierIds, string? Notes,
     DiscountType DiscountType = DiscountType.None, decimal DiscountValue = 0, int SortOrder = 0, bool IsVoided = false, string? VoidReason = null);
@@ -26,7 +26,7 @@ public sealed record UpsertLineRequest(Guid Id, Guid ProductId, decimal Qty, Lis
 public sealed record UpsertOrderRequest(Guid? OutletId, string? LocalNumber, OrderType Type, PriceLevel PriceLevel, string? CustomerName, Guid? CustomerId,
     Guid? TableId, string? TableName, int Covers, string? Notes, DiscountType DiscountType, decimal DiscountValue, string? DiscountReason,
     List<UpsertLineRequest> Lines, DateTimeOffset? OpenedAt = null, int? Version = null, bool IsQuotation = false, DateOnly? QuoteValidUntil = null,
-    Guid? WaiterId = null, string? CustomerPhone = null, string? DeliveryAddress = null, string? RoomNumber = null);
+    Guid? WaiterId = null, string? CustomerPhone = null, string? DeliveryAddress = null, string? RoomNumber = null, decimal? TabLimit = null);
 
 public sealed record PaymentRequest(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, string? Reference, string? Provider, string? Note, Guid? FolioId = null, decimal Tip = 0);
 public sealed record PayOrderRequest(List<PaymentRequest> Payments);
@@ -90,3 +90,17 @@ public sealed record DeliveryUpdateRequest(DeliveryStatus Status, string? RiderN
 public sealed record ProductAvailabilityDto(Guid ProductId, decimal Portions);
 public sealed record TipLineDto(Guid? WaiterId, string Waiter, PaymentMethod Method, int Count, decimal Amount);
 public sealed record TipsReportDto(DateOnly From, DateOnly To, IReadOnlyList<TipLineDto> Lines, decimal Total);
+
+// ---------- Sprint 2.4: kitchen and bar ----------
+public sealed record TicketItemDto(Guid Id, Guid OrderLineId, string Name, decimal Qty, string? Modifiers, string? Notes, bool Done);
+public sealed record TicketDto(Guid Id, string Number, Guid OutletId, Guid OrderId, string OrderNumber, string Station, OrderType OrderType, string? TableName, string? CustomerName,
+    string? WaiterName, TicketStatus Status, bool Rush, bool IsVoid, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? ReadyAt, DateTimeOffset? ServedAt,
+    IReadOnlyList<TicketItemDto> Items);
+public sealed record SendToKitchenRequest(bool Rush = false);
+public sealed record TicketStatusRequest(TicketStatus Status);
+public sealed record CompLineRequest(string? Reason);
+public sealed record HappyHourDto(Guid Id, Guid? OutletId, string Name, int Days, TimeOnly StartTime, TimeOnly EndTime, decimal DiscountPct, IReadOnlyList<Guid> CategoryIds, bool IsActive, bool ActiveNow);
+public sealed record SaveHappyHourRequest(Guid? OutletId, string Name, int Days, TimeOnly StartTime, TimeOnly EndTime, decimal DiscountPct, List<Guid> CategoryIds, bool IsActive = true);
+public sealed record StaffPerformanceDto(Guid? UserId, string Name, int Bills, decimal Items, decimal NetSales, decimal AverageBill, int Comps, decimal CompValue, int VoidedLines,
+    decimal VoidedValue, decimal Tips, int WastageEntries, decimal WastageValue);
+public sealed record KitchenTimesDto(string Station, int Tickets, int Items, double AvgStartMinutes, double AvgReadyMinutes, double MaxReadyMinutes, int Late);

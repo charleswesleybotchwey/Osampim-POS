@@ -97,3 +97,7 @@ tips = call("GET", "/reports/sales/tips")
 assert tips["total"] >= 10, tips
 print("tips today", tips["total"])
 print("restaurant smoke test passed")
+
+# Kitchen and bar (Sprint 2.4) runs after the restaurant checks with the same token.
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-kitchen.py"), run_name="__main__")

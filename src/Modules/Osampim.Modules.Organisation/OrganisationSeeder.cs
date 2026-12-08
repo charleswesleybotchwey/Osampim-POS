@@ -90,6 +90,9 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "frontdesk.auto_no_show", Value = "true", Description = "Night audit marks arrivals that never came as no-shows" },
             new Setting { Key = "pos.tables_need_clearing", Value = "true", Description = "A table shows as dirty after its last bill closes until staff clear it" },
             new Setting { Key = "pos.block_unavailable", Value = "false", Description = "Refuse to sell recipe items beyond the stock left at the outlet" },
+            new Setting { Key = "kitchen.send_on_pay", Value = "true", Description = "Anything not yet sent to the kitchen or bar goes when the bill is paid" },
+            new Setting { Key = "kitchen.warn_minutes", Value = "10", Description = "Kitchen screen turns a ticket amber after this many minutes" },
+            new Setting { Key = "kitchen.late_minutes", Value = "20", Description = "Kitchen screen turns a ticket red, and reports count it late, after this many minutes" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);
