@@ -85,6 +85,7 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Property(x => x.Note).HasMaxLength(256);
             b.HasIndex(x => x.ReceivedAt);
             b.HasIndex(x => x.CashSessionId);
+            b.HasIndex(x => x.GatewayChargeId);
             b.Property(x => x.ReversalReason).HasMaxLength(256);
         });
         mb.Entity<Refund>(b =>
