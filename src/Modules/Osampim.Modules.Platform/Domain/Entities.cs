@@ -7,6 +7,8 @@ public enum DeliveryStatus { Pending = 1, Sent = 2, Failed = 3 }
 /// <summary>One row: when this installation started (its trial), the installed licence and the white-label branding.</summary>
 public sealed class PlatformState : Entity
 {
+    /// <summary>The latest business day this server has seen (DateOnly.DayNumber): turning the clock back does not bring an expired licence back.</summary>
+    public int LastSeenDay { get; set; }
     public PlatformState() { }
     public PlatformState(Guid id) : base(id) { }
     public DateTimeOffset InstalledAt { get; set; }

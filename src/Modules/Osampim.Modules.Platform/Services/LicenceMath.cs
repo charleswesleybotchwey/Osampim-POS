@@ -27,8 +27,8 @@ public static class LicenceMath
 {
     public const string VendorPublicKey = """
         -----BEGIN PUBLIC KEY-----
-        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEByNKNy5Bj8RSkhNbe+vSN3+mvaxd
-        9zuxqbCrZtrdoUKnczQdXdfObaL5k+UMd8wBcfcOhi3EgABcgO5+5SBz5g==
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcOau8B8eRmLuD5uyjVtiCP8jgI2u
+        58NKuUhp3LvUMm5+YdaiHBCtXcKhGsPNOFPaDuXdyr0sJSopRWbd2XruZA==
         -----END PUBLIC KEY-----
         """;
 
@@ -126,6 +126,9 @@ public static class LicenceMath
             : new LicenceState(LicenceStatus.Expired, $"{l.Plan} (expired)", l.Customer, l.Expires, 0, restricted.Limits, restricted.Features,
                 $"The licence ended on {l.Expires:d MMM yyyy}. Selling, stock and reports keep working; renew it for the other modules.", l.Id);
     }
+
+    /// <summary>The later of the clock's day and the latest day already seen, so setting the clock back cannot extend a trial or licence.</summary>
+    public static DateOnly EffectiveToday(DateOnly clock, int lastSeenDay) => lastSeenDay > clock.DayNumber ? DateOnly.FromDayNumber(lastSeenDay) : clock;
 
     /// <summary>Null when one more may be added.</summary>
     public static string? CanAdd(LicenceState s, string limit, int current)

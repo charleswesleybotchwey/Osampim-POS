@@ -12,7 +12,7 @@ U = lambda: str(uuid.uuid4())
 today = date.today()
 iso = lambda d: d.isoformat()
 # Signed with the vendor key for CI only: group plan, 1 branch, every module except memberships, until 2030.
-CI_LICENCE = "OSL1.eyJpZCI6IkNJLTAwMDEiLCJjdXN0b21lciI6Ik9zYW1waW0gQ0kiLCJwbGFuIjoiZ3JvdXAiLCJpc3N1ZWQiOiIyMDI2LTEyLTAxIiwiZXhwaXJlcyI6IjIwMzAtMTItMzEiLCJncmFjZURheXMiOjE0LCJsaW1pdHMiOnsiYnJhbmNoZXMiOjEsInVzZXJzIjowLCJ0ZXJtaW5hbHMiOjB9LCJmZWF0dXJlcyI6WyJmcm9udGRlc2siLCJhY2NvdW50aW5nIiwicHJvY3VyZW1lbnQiLCJociIsInZlbmRvcnMiLCJtYWludGVuYW5jZSIsImV2ZW50cyIsImNybSIsIm9ubGluZSIsInBheW1lbnRzIiwiY2xvdWRIdWIiLCJwdWJsaWNBcGkiLCJ3aGl0ZUxhYmVsIl19.Tvf3itK3GmQdG5HtFunn_bNBjTrZsYgRA7Td4ek_HHS2wDO7C79qAJa35QGaStYrCYl-BlOBZ6WFtuQpC5zdSA"
+CI_LICENCE = "OSL1.eyJpZCI6IkNJLTAwMDEiLCJjdXN0b21lciI6Ik9zYW1waW0gQ0kiLCJwbGFuIjoiZ3JvdXAiLCJpc3N1ZWQiOiIyMDI2LTEyLTAxIiwiZXhwaXJlcyI6IjIwMzAtMTItMzEiLCJncmFjZURheXMiOjE0LCJsaW1pdHMiOnsiYnJhbmNoZXMiOjEsInVzZXJzIjowLCJ0ZXJtaW5hbHMiOjB9LCJmZWF0dXJlcyI6WyJmcm9udGRlc2siLCJhY2NvdW50aW5nIiwicHJvY3VyZW1lbnQiLCJociIsInZlbmRvcnMiLCJtYWludGVuYW5jZSIsImV2ZW50cyIsImNybSIsIm9ubGluZSIsInBheW1lbnRzIiwiY2xvdWRIdWIiLCJwdWJsaWNBcGkiLCJ3aGl0ZUxhYmVsIl19.4WcTgCS4WBKkYqftpw3ad_MwWnQ-ehbdWfAnq6q2-gr4CFOTSoIBCLOeQKV4jo5vAWKOggtdSjjAdcaemvM1-g"
 
 def call(method, path, body=None, expect=None, token=None, headers=None, raw=False, form=None):
     h = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json", **(headers or {})}
@@ -136,7 +136,22 @@ assert next(i for i in m["invoices"] if i["id"] == nxt["id"])["status"] == "Paid
 time.sleep(2)
 assert len(call("GET", f"{M}/members/{mid}")["payments"]) == 3, "the gateway payment is recorded once (page and outbox)"
 s = call("GET", f"{M}/summary")
-assert s["active"] >= 1 and s["visitsToday"] >= 1 and s["collectedThisMonth"] >= 550, s
+assert s["active"] >= 1 and s["visitsToday"] >= 1 and s["collectedThisMonth"] >= 550, s  # before the renewal-run member below
+# The renewal run (the hourly worker is off in CI): with 30 grace days, a member who started 28 days ago is near the end of their month,
+# so the run raises the renewal invoice and queues one reminder; running again does neither twice.
+call("PUT", "/settings", {"branchId": None, "values": {"memberships.grace_days": "30"}})
+late = call("POST", f"{M}/members", {"id": U(), "planId": gym["id"], "guestId": None, "fullName": "Esi Renewal-Smoke", "phone": "024 777 2000", "email": None,
+                                     "startOn": iso(today - timedelta(days=28)), "autoRenew": True, "notes": None})
+late = call("POST", f"{M}/payments", {"id": U(), "invoiceId": late["invoices"][0]["id"], "amount": 300, "accountId": cash["id"], "reference": None, "date": None})
+assert late["member"]["status"] == "Active" and late["member"]["paidThrough"] <= iso(today + timedelta(days=7)), late["member"]
+run = call("POST", f"{M}/run")
+assert run["invoiced"] >= 1 and run["reminded"] >= 1, run
+again = call("GET", f"{M}/members/{late['member']['id']}")
+renewal = [i for i in again["invoices"] if i["status"] == "Open"]
+assert len(renewal) == 1 and renewal[0]["reminderSentAt"] and renewal[0]["periodFrom"] > late["member"]["paidThrough"], again["invoices"]
+call("POST", f"{M}/run")
+assert len([i for i in call("GET", f"{M}/members/{late['member']['id']}")["invoices"] if i["status"] == "Open"]) == 1, "one renewal invoice only"
+call("PUT", "/settings", {"branchId": None, "values": {"memberships.grace_days": "7"}})
 cashier = user("smoke.cashier", "Cashier", None)
 call("GET", f"{M}/members", expect=403, token=cashier)
 desk = user("smoke.desk", "Receptionist", None)

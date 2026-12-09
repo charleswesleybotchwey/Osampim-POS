@@ -102,6 +102,16 @@ public class PlatformTests
     }
 
     [Fact]
+    public void Turning_the_clock_back_does_not_extend_a_licence()
+    {
+        LicenceMath.EffectiveToday(Today, Today.AddDays(20).DayNumber).Should().Be(Today.AddDays(20));
+        LicenceMath.EffectiveToday(Today, Today.AddDays(-3).DayNumber).Should().Be(Today);
+        LicenceMath.EffectiveToday(Today, 0).Should().Be(Today);
+        var l = Lic(Today.AddDays(10), "frontdesk");
+        LicenceMath.Evaluate(l, Today, LicenceMath.EffectiveToday(Today, Today.AddDays(40).DayNumber)).Status.Should().Be(LicenceStatus.Expired);
+    }
+
+    [Fact]
     public void Plans_add_up()
     {
         LicenceMath.Plan("starter")!.Value.Features.Length.Should().Be(0);

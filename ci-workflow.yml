@@ -45,10 +45,11 @@ jobs:
             name=${ctx%%:*}; proj=${ctx#*:}
             if ! ls $proj/Migrations/*.cs >/dev/null 2>&1; then
               # A new module: create its first migration here and hand it back in the ef-migrations artifact.
-              echo "::warning::$name has no migrations yet; generated Initial (download the ef-migrations artifact and add it to the repo)."
+              echo "::error::$name has no migrations yet; generated Initial (download the ef-migrations artifact and add it to the repo)."
               dotnet ef migrations add Initial --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
               mkdir -p ef-new/$proj/Migrations && cp $proj/Migrations/*.cs ef-new/$proj/Migrations/
               dotnet ef database update --context $name --project $proj --startup-project src/Osampim.Api --configuration Release
+              drift=1
               continue
             fi
             if ! dotnet ef migrations has-pending-model-changes --context $name --project $proj --startup-project src/Osampim.Api --no-build --configuration Release; then

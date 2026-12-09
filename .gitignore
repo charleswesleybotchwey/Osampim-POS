@@ -15,3 +15,8 @@ appsettings.Local.json
 /src/Osampim.Api/backups/
 /deploy/backups/
 .env
+# Signing keys and downloaded assistant outputs never go in the repository
+*.pem
+*.key
+*.pfx
+/Claude outputs/

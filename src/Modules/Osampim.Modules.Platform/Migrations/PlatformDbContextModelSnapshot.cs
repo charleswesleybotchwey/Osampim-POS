@@ -292,6 +292,10 @@ namespace Osampim.Modules.Platform.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("support_url");
 
+                    b.Property<int>("LastSeenDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_seen_day");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()

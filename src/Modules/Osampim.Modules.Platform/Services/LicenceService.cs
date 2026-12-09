@@ -41,7 +41,9 @@ public sealed class LicenceService : ILicenceGuard
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
             var row = await EnsureAsync(db, _clock, ct);
             var (licence, _) = LicenceMath.Parse(row.LicenceText);
-            var state = LicenceMath.Evaluate(licence, DateOnly.FromDateTime(row.InstalledAt.UtcDateTime), DateOnly.FromDateTime(_clock.Now.DateTime));
+            var clockDay = DateOnly.FromDateTime(_clock.Now.DateTime);
+            if (clockDay.DayNumber > row.LastSeenDay) { row.LastSeenDay = clockDay.DayNumber; await db.SaveChangesAsync(ct); }
+            var state = LicenceMath.Evaluate(licence, DateOnly.FromDateTime(row.InstalledAt.UtcDateTime), LicenceMath.EffectiveToday(clockDay, row.LastSeenDay));
             _cached = (state, _clock.UtcNow);
             return state;
         }
@@ -122,7 +124,7 @@ public sealed class LicenceAdmin
     {
         var (licence, error) = LicenceMath.Parse(r.Licence);
         if (licence is null) return Error.Validation(error!);
-        var today = DateOnly.FromDateTime(_clock.Now.DateTime);
+        var today = LicenceMath.EffectiveToday(DateOnly.FromDateTime(_clock.Now.DateTime), (await _db.State.AsNoTracking().Select(x => x.LastSeenDay).FirstOrDefaultAsync(ct)));
         if (licence.Expires.AddDays(licence.GraceDays) < today) return Error.Validation($"This licence ended on {licence.Expires:d MMM yyyy}. Ask Osampim for a renewed one.");
         var row = await LicenceService.EnsureAsync(_db, _clock, ct);
         row.LicenceText = new string(r.Licence.Where(c => !char.IsWhiteSpace(c)).ToArray());
