@@ -2,7 +2,7 @@
 and a property linked to it: adding a property and its key, linking with checks on the address and key, the day's figures reaching the hub
 and matching the sales report, earlier days sent back in batches, alerts raised and acknowledged, keys replaced and properties cut off, owners'
 pages closed to other roles, and an encrypted test file written to the off-site backup folder."""
-import json, os, sys, urllib.error, urllib.request, uuid
+import json, os, runpy, sys, urllib.error, urllib.request, uuid
 
 ROOT = "http://localhost:5000"
 API = ROOT + "/api"
@@ -112,3 +112,4 @@ assert not [f for f in os.listdir("/tmp/osampim-offsite") if f.endswith(".osenc"
 call("DELETE", f"{C}/link")
 assert not call("GET", f"{C}/link")["linked"]
 print("cloud smoke test passed")
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-platform.py"), run_name="__main__")

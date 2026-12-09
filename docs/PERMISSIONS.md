@@ -25,6 +25,8 @@ Legend: ● full, ○ view only, – none. Blank areas are delivered in later ph
 | events.* | ● | ● | ● | ○ | ● | ○ | – | – | ○ | – | – | – | – | – | – | – | – | ○ |
 | vendors.* (manage, settle, utilities) | ● | ● | ● | settle | – | – | – | – | – | – | – | – | – | – | – | – | own ○ | ○ |
 | cloud.view / cloud.manage (Sprint 4.5: owners' dashboards on the hub / adding properties and linking this server) | ● | ● | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| memberships.view / manage / checkin (Sprint 5.1: members, plans, payments / the door) | ● | ● | ● | ○ | ● | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| system.licence.manage / system.branding.manage / system.api.manage (Sprint 5.1: installing a licence / white label / API keys and webhooks) | ● | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | – | – | – |
 | hr.* (employees, attendance, rosters, leave; Sprint 4.4: `hr.announcements.manage` posts staff notices — HR Manager; swap approvals need `hr.rosters.manage`, details-change approvals `hr.employees.manage`; employees use notices, swaps and details changes with `hr.self`) | ● | ● | ● | ○ | – | rosters own dept | self | self | self | self | self | self | ● | self | self | self | – | ○ |
 | payroll.* (run, approve, pay) | ● | ● | approve | ● | – | – | – | – | – | – | – | – | run | – | – | – | – | ○ |
 | accounting.* (journals, periods, bank, petty cash, budgets, statements) | ● | ● | ○ + approve | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | ○ |

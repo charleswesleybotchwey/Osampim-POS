@@ -76,7 +76,7 @@ export function StockPage() {
   )
 }
 
-const KIND_LABEL: Record<string, string> = { TransferOut: 'Transfer out', TransferIn: 'Transfer in', SaleReturn: 'Refund return', CountVariance: 'Count variance' }
+const KIND_LABEL: Record<string, string> = { TransferOut: 'Transfer out', TransferIn: 'Transfer in', SaleReturn: 'Refund return', CountVariance: 'Count variance', BranchOut: 'To another branch', BranchIn: 'From another branch' }
 
 function MovementsDialog({ row, onClose }: { row: StockRow | null; onClose: () => void }) {
   const q = useQuery({ queryKey: ['inv-moves', row?.itemId, row?.locationId], enabled: !!row, queryFn: () => get<{ items: Movement[] }>('/api/inventory/movements', { itemId: row!.itemId, locationId: row!.locationId, pageSize: 100 }) })

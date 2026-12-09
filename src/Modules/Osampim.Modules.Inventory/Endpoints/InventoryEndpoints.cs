@@ -30,6 +30,7 @@ public static class InventoryEndpoints
 
         // Locations
         g.MapGet("/locations", async (bool? includeInactive, InventoryService s, CancellationToken ct) => Results.Ok(await s.LocationsAsync(includeInactive == true, ct))).RequireAuthorization(Permissions.InventoryView);
+        g.MapGet("/locations/other-branches", async (InventoryService s, CancellationToken ct) => Results.Ok(await s.OtherBranchLocationsAsync(ct))).RequireAuthorization(Permissions.InventoryView);
         g.MapPost("/locations", async (SaveLocationRequest r, InventoryService s, CancellationToken ct) => (await s.SaveLocationAsync(null, r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryManage);
         g.MapPut("/locations/{id:guid}", async (Guid id, SaveLocationRequest r, InventoryService s, CancellationToken ct) => (await s.SaveLocationAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryManage);
 

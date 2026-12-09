@@ -52,8 +52,9 @@ public static class OrganisationEndpoints
             Results.Ok((await db.Branches.AsNoTracking().OrderBy(b => b.Code).Select(b => new { b, Count = b.Outlets.Count }).ToListAsync(ct)).Select(x => ToDto(x.b, x.Count))))
             .RequireAuthorization(Permissions.OrganisationView);
 
-        g.MapPost("/", async (SaveBranchRequest req, OrganisationDbContext db, CancellationToken ct) =>
+        g.MapPost("/", async (SaveBranchRequest req, OrganisationDbContext db, Osampim.Shared.Abstractions.ILicenceGuard licence, CancellationToken ct) =>
         {
+            if (await licence.CanAddAsync("branches", await db.Branches.CountAsync(b => b.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
             var code = req.Code.Trim().ToUpperInvariant();
             var company = await db.Companies.FirstOrDefaultAsync(ct);
             if (company is null) return Results.Problem("Set up the company first.", statusCode: 400);
@@ -144,8 +145,9 @@ public static class OrganisationEndpoints
             return Results.Ok((await q.OrderBy(t => t.Code).ToListAsync(ct)).Select(x => ToDto(x)));
         }).RequireAuthorization(Permissions.OrganisationView);
 
-        g.MapPost("/", async (SaveTerminalRequest req, OrganisationDbContext db, CancellationToken ct) =>
+        g.MapPost("/", async (SaveTerminalRequest req, OrganisationDbContext db, Osampim.Shared.Abstractions.ILicenceGuard licence, CancellationToken ct) =>
         {
+            if (req.IsActive && await licence.CanAddAsync("terminals", await db.Terminals.CountAsync(t => t.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
             var outlet = await db.Outlets.FirstOrDefaultAsync(o => o.Id == req.OutletId, ct);
             if (outlet is null) return Results.Problem("Outlet not found.", statusCode: 400);
             var code = req.Code.Trim().ToUpperInvariant();

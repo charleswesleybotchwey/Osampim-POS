@@ -26,6 +26,7 @@ public static class PaymentsEndpoints
         ChargePurposes.Folio => Permissions.FolioPost,
         ChargePurposes.Invoice => Permissions.FolioPost,
         ChargePurposes.Event => Permissions.EventsSettle,
+        ChargePurposes.Membership => Permissions.MembershipsManage,
         _ => null
     };
 

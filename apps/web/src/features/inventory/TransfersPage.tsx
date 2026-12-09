@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { LinesEditor, LocationSelect, useItems, useLocations, type LineState } from './shared'
-import type { Transfer, TransferStatus } from './types'
+import type { Location, Transfer, TransferStatus } from './types'
 
 const STATUS_VARIANT: Record<TransferStatus, 'secondary' | 'accent' | 'warning' | 'success' | 'destructive'> = { Requested: 'warning', Approved: 'accent', Issued: 'secondary', Received: 'success', Rejected: 'destructive', Cancelled: 'destructive' }
 
@@ -40,7 +40,7 @@ export function TransfersPage() {
               <TR key={t.id} className="cursor-pointer" onClick={() => setOpenId(t.id)}>
                 <TD className="font-mono text-xs">{t.number}</TD>
                 <TD className="text-muted-foreground">{formatDateTime(t.requestedAt)}</TD>
-                <TD>{t.fromLocationName} → {t.toLocationName}</TD>
+                <TD>{t.fromLocationName} → {t.toLocationName}{t.interBranch && <Badge variant="outline" className="ml-2">Between branches</Badge>}</TD>
                 <TD>{t.lines.length}</TD>
                 <TD><Badge variant={STATUS_VARIANT[t.status]}>{t.status}</Badge></TD>
               </TR>
@@ -57,12 +57,18 @@ export function TransfersPage() {
 
 function CreateTransferDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const locations = useLocations()
+  const others = useQuery({ queryKey: ['inv-other-locations'], queryFn: () => get<Location[]>('/api/inventory/locations/other-branches') })
+  const branches = useQuery({ queryKey: ['branches'], queryFn: () => get<{ id: string; name: string }[]>('/api/branches') })
+  const [between, setBetween] = useState<'' | 'from' | 'to'>('')
+  const label = (l: Location) => ({ ...l, name: `${branches.data?.find((b) => b.id === l.branchId)?.name ?? 'Other branch'} · ${l.name}` })
   const items = useItems()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<LineState[]>([])
-  const fromId = from || locations.data?.find((l) => l.isDefault)?.id || ''
+  const fromList = between === 'from' ? others.data?.map(label) : locations.data
+  const toList = (between === 'to' ? others.data?.map(label) : locations.data)?.filter((l) => l.id !== (from || ''))
+  const fromId = from || (between === 'from' ? '' : locations.data?.find((l) => l.isDefault)?.id || '')
   const m = useMutation({
     mutationFn: () => post<Transfer>('/api/inventory/transfers', { id: uuid(), fromLocationId: fromId, toLocationId: to, notes: notes || null, lines: lines.filter((l) => Number(l.qty) > 0).map((l) => ({ itemId: l.itemId, qty: Number(l.qty), unit: l.unit || null, note: null })) }),
     onSuccess: (t) => { toast.success(`${t.number} requested`); onCreated() },
@@ -72,10 +78,19 @@ function CreateTransferDialog({ onClose, onCreated }: { onClose: () => void; onC
       <DialogContent title="Request transfer" className="max-w-3xl">
         {locations.isLoading || items.isLoading ? <Loading /> : (
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate() }}>
+            {(others.data?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap gap-1 text-sm" role="radiogroup" aria-label="Kind of transfer">
+                {([['', 'Within this branch'], ['from', 'From another branch'], ['to', 'To another branch']] as const).map(([v, l]) => (
+                  <Button key={v} type="button" size="sm" role="radio" aria-checked={between === v} variant={between === v ? 'default' : 'secondary'}
+                    onClick={() => { setBetween(v); setFrom(''); setTo('') }}>{l}</Button>
+                ))}
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="From"><LocationSelect value={fromId} onChange={setFrom} locations={locations.data} /></Field>
-              <Field label="To"><LocationSelect value={to} onChange={setTo} locations={locations.data?.filter((l) => l.id !== fromId)} /></Field>
+              <Field label="From"><LocationSelect value={fromId} onChange={setFrom} locations={fromList} /></Field>
+              <Field label="To"><LocationSelect value={to} onChange={setTo} locations={toList?.filter((l) => l.id !== fromId)} /></Field>
             </div>
+            {between && <p className="text-sm text-muted-foreground">The sending branch approves and issues; your branch books the stock in. Value moves through goods in transit until it is received.</p>}
             <LinesEditor lines={lines} setLines={setLines} items={items.data ?? []} />
             <Field label="Notes"><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
             {m.error && <ErrorBox error={m.error} />}

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, WalletCards, Building2, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, WalletCards, Building2, Dumbbell, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -14,7 +14,7 @@ export interface NavItem {
 /**
  * Only modules that are implemented and tested appear here (blueprint rule: no placeholder features).
  * Each sprint adds its entry: POS (1.1), Kitchen/Tables (2.3–2.4), Front desk (2.1), Inventory (1.3), Procurement (3.2),
- * HR (3.3), Accounting (3.1), Vendors (3.4), Housekeeping (2.5), Maintenance/Events (3.5), Guests (4.1), Online (4.2), Reports (1.5).
+ * HR (3.3), Accounting (3.1), Vendors (3.4), Housekeeping (2.5), Maintenance/Events (3.5), Guests (4.1), Online (4.2), Reports (1.5), Memberships (5.1).
  */
 export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
@@ -32,6 +32,7 @@ export const NAV: NavItem[] = [
   { to: '/online', label: 'Online', icon: Globe, permission: 'portal.view' },
   { to: '/payments', label: 'Payments', icon: WalletCards, permission: 'payments.view' },
   { to: '/events', label: 'Events', icon: PartyPopper, permission: 'events.view' },
+  { to: '/memberships', label: 'Memberships', icon: Dumbbell, permission: 'memberships.view' },
   { to: '/maintenance', label: 'Maintenance', icon: Wrench, permission: 'maintenance.ticket.create' },
   { to: '/vendors', label: 'Vendors', icon: Store, permission: 'vendors.view' },
   { to: '/my-business', label: 'My business', icon: Store, permission: 'vendors.portal' },

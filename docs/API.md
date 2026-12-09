@@ -422,6 +422,65 @@ Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api
 
 Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
 
+### Sprint 5.1 — Multi-branch, memberships, licences and the public API
+
+Group report and inter-branch stock (staff, JWT):
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /api/reports/group?from=&to=&format=csv | reports.view | every branch's figures for up to 92 days, totals (takings, occupancy, ADR, RevPAR worked out from sums), days, breakdowns; branch users see only their branch |
+| GET | /api/inventory/locations/other-branches | inventory.view | other branches' active stores, to send stock to or ask stock from |
+| POST | /api/inventory/transfers | inventory.transfer.request | a transfer may now go to (or come from) another branch's store; `TransferDto` adds `fromBranchId, toBranchId, interBranch`. The sending branch approves and issues (moves `BranchOut`), the receiving branch receives (`BranchIn`); both post through **1240 Goods in transit between branches** |
+
+Memberships (`/api/memberships`; writes need the licence feature `memberships`):
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /summary | memberships.view | active, renewal due, lapsed, pending, cancelled, renewing this week, unpaid, collected this month, visits today |
+| GET / POST / PUT | /plans, /plans/{id} | view / memberships.manage | `{code, name, description, price, joiningFee, periodMonths: 1/3/6/12, visitsPerPeriod (0 = unlimited), benefits[], isActive, sortOrder}` |
+| GET | /members?search=&status=&planId= | memberships.view | search by name, number, card code, phone, e-mail |
+| GET | /members/{id} | memberships.view | member, invoices, payments, last 30 visits, visits used/left this period |
+| POST | /members | memberships.manage | `{id, planId, guestId?, fullName, phone, email, startOn?, autoRenew, notes}` — idempotent by id; links (or adds) the shared guest record; first invoice includes the joining fee; status `Pending` until paid |
+| PUT | /members/{id} | memberships.manage | contact, plan (from the next invoice), auto-renew, notes |
+| POST | /members/{id}/renew, /members/{id}/cancel `{reason}` | memberships.manage | renew raises the next period's invoice (rejoin after a lapse or cancellation); cancel voids unpaid invoices |
+| POST | /invoices/{id}/void | memberships.manage | unpaid open invoices only |
+| GET | /accounts | memberships.view | cash, bank and mobile money accounts |
+| POST | /payments | memberships.manage | `{id, invoiceId, amount, accountId, reference, date?}` — idempotent; Dr the account, Cr 4080 Membership fees; a fully paid invoice extends `paidThrough` (a lapsed member's period starts on the day they pay) |
+| POST | /invoices/{id}/charge `{id, channel: MobileMoney/Link, phone, network, email}` | memberships.manage | starts a gateway charge (purpose `Membership`); `/api/payments/charges` works too |
+| POST | /invoices/{id}/charges/{chargeId}/check | memberships.manage | asks the provider; a succeeded charge is recorded at once (also recorded by itself when the gateway confirms) |
+| POST | /check-in `{code, facility}` | memberships.checkin | card code (any case, dashes ignored) or member number; refuses pending, lapsed or cancelled members and used-up visit allowances; a second scan within 2 minutes is the same visit |
+| POST | /run | memberships.manage | the hourly renewal run now: renewal invoices `memberships.remind_days` (7) before the period ends, one SMS (or e-mail) reminder per invoice with a payment link when the gateway has links, then past due → lapsed after `memberships.grace_days` (7) |
+
+Platform (`/api/platform`, `/api/branding`):
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /api/branding, /api/branding/logo | anonymous | `{productName, shortName, logoUrl, primaryColor, supportEmail, supportPhone, supportUrl, showPoweredBy, whiteLabel}`; the logo is PNG/JPEG/WebP only |
+| PUT | /api/platform/branding | system.branding.manage | `{productName, shortName, logoDataUrl, removeLogo, primaryColor (#RRGGBB), support…, showPoweredBy}`; renaming or hiding "Powered by" needs the `whiteLabel` feature |
+| GET | /api/platform/licence | signed in | status (Trial, Active, Grace, Expired, TrialEnded), plan, customer, expiry, days left, limits, features, what is in use |
+| PUT | /api/platform/licence `{licence}` | system.licence.manage | installs a licence (`OSL1.…`, checked offline against the vendor key built into the server) |
+| GET / POST | /api/platform/api-keys | system.api.manage | `{name, scopes[], branchId?, expiresOn?}` → `{key, secret}` (secret shown once; only a SHA-256 is kept) |
+| POST | /api/platform/api-keys/{id}/revoke | system.api.manage | |
+| GET / POST / PUT / DELETE | /api/platform/webhooks, /webhooks/{id} | system.api.manage | `{name, url (https, public; http/local only with Platform:AllowLocalWebhooks), events[], active}`; create returns the signing secret once |
+| GET / POST | /webhooks/{id}/deliveries, /webhooks/{id}/test, /webhooks/deliveries/{id}/retry, /webhooks/run | system.api.manage | last 50 deliveries; ping; send again; send what is due now |
+
+Writes to a module outside the licence answer **402** `{"title": "Not licensed"}`; adding a branch, active user or terminal beyond the licence answers 402 `"Licence limit"`. Reads, selling, stock, reports and guests' check-out and payments are never blocked.
+
+Public API v1 (`/api/v1`; `Authorization: Bearer osp_…` or `X-Api-Key`; licence feature `publicApi`; rate limit `RateLimits:Api`, 300/min per key; 401 bad key, 403 missing scope):
+
+| Method | Path | Scope | Notes |
+|---|---|---|---|
+| GET | /me | any | key name, scopes, company, branch |
+| GET | /outlets, /outlets/{id}/menu | catalogue.read | active outlets of the key's branch; the menu as the QR menu shows it |
+| GET | /room-types | rooms.read | room types and online rate plans |
+| GET | /availability?arrival=&departure=&adults=&children= | rooms.read | offers per room type and plan with nightly prices, totals and deposit |
+| POST | /reservations | reservations.write | `{reservationId, arrival, departure, rooms: [{roomTypeId, ratePlanId, adults, children}], guest: {fullName, phone, email, nationality}, specialRequests, eta}` — same rules as the booking site |
+| GET | /reservations/{id} | reservations.read | the booking as the guest sees it |
+| GET | /members/{code} | memberships.read | `{memberId, number, code, fullName, plan, status, paidThrough, visitsLeft, mayEnter}` — for door systems |
+| GET | /reports/daily?from=&to= | reports.read | up to 31 days of the key's branch's figures and breakdowns |
+
+Webhooks: `POST` JSON `{id, event, occurredAt, data}` with headers `X-Osampim-Event`, `X-Osampim-Delivery` (the id; deliveries can repeat), `X-Osampim-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`. Receivers should recompute the signature and refuse timestamps older than 5 minutes. Events: `reservation.changed`, `order.closed`, `order.refunded`, `payment.received`, `membership.changed`, `membership.payment`, and `ping` (test). Any 2xx is success; otherwise retried after 1 min, 5 min, 30 min, 2 h, 6 h; 20 failures in a row switch the webhook off.
+
 ### Sprint 4.5 — Cloud management (`/api/cloud`)
 
 Property servers to the hub (no user; `Authorization: Bearer osk_…` site key; rate limit `RateLimits:Cloud`, 120/min): `POST /api/cloud/ingest/hello` → `{siteId, siteName, company}`;

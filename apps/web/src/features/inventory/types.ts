@@ -1,7 +1,7 @@
 export type CostingMethod = 'Average' | 'Fifo'
 export type LocationKind = 'MainStore' | 'OutletStore' | 'Kitchen' | 'Bar' | 'Housekeeping' | 'Vendor' | 'Other'
 export const LOCATION_KINDS: LocationKind[] = ['MainStore', 'OutletStore', 'Kitchen', 'Bar', 'Housekeeping', 'Vendor', 'Other']
-export type MovementKind = 'Opening' | 'Receipt' | 'Issue' | 'TransferOut' | 'TransferIn' | 'Sale' | 'SaleReturn' | 'Adjustment' | 'Wastage' | 'Damage' | 'Expiry' | 'Breakage' | 'CountVariance'
+export type MovementKind = 'Opening' | 'Receipt' | 'Issue' | 'TransferOut' | 'TransferIn' | 'Sale' | 'SaleReturn' | 'Adjustment' | 'Wastage' | 'Damage' | 'Expiry' | 'Breakage' | 'CountVariance' | 'PurchaseReturn' | 'BranchOut' | 'BranchIn'
 export type TransferStatus = 'Requested' | 'Approved' | 'Issued' | 'Received' | 'Rejected' | 'Cancelled'
 export type CountStatus = 'Open' | 'Submitted' | 'Posted' | 'Cancelled'
 
@@ -14,7 +14,7 @@ export interface Movement { id: string; itemId: string; sku: string; itemName: s
 export interface StockDocument { id: string; number: string; type: 'Receipt' | 'Adjustment'; kind: MovementKind; locationId: string; locationName: string; supplier?: string | null; reference?: string | null; reason?: string | null; notes?: string | null; totalValue: number; postedAt: string; lines: Movement[] }
 export interface Alerts { lowStock: StockRow[]; expiring: { itemId: string; sku: string; name: string; locationName: string; lot?: string | null; expiry: string; qty: number; baseUnit: string }[]; negativeCount: number }
 export interface TransferLine { id: string; itemId: string; sku: string; itemName: string; baseUnit: string; qtyRequested: number; qtyIssued: number; qtyReceived: number; unitCost: number; note?: string | null }
-export interface Transfer { id: string; number: string; fromLocationId: string; fromLocationName: string; toLocationId: string; toLocationName: string; status: TransferStatus; notes?: string | null; requestedAt: string; approvedAt?: string | null; issuedAt?: string | null; receivedAt?: string | null; rejectReason?: string | null; lines: TransferLine[] }
+export interface Transfer { id: string; number: string; fromLocationId: string; fromLocationName: string; toLocationId: string; toLocationName: string; status: TransferStatus; notes?: string | null; requestedAt: string; approvedAt?: string | null; issuedAt?: string | null; receivedAt?: string | null; rejectReason?: string | null; lines: TransferLine[]; fromBranchId?: string; toBranchId?: string; interBranch?: boolean }
 export interface CountLine { id: string; itemId: string; sku: string; itemName: string; group?: string | null; baseUnit: string; systemQty: number; countedQty?: number | null; variance?: number | null; unitCost: number; varianceValue?: number | null }
 export interface Count { id: string; number: string; locationId: string; locationName: string; group?: string | null; status: CountStatus; notes?: string | null; startedAt: string; submittedAt?: string | null; postedAt?: string | null; varianceValue: number; linesCounted: number; lines: CountLine[] }
 export interface Recipe { productId?: string | null; modifierId?: string | null; lines: { itemId: string; sku?: string | null; itemName?: string | null; baseUnit?: string | null; qty: number; yieldPct: number }[] }

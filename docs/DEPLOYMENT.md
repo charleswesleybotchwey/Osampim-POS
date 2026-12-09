@@ -97,6 +97,21 @@ latency, which is fine for this app.
 
 ---
 
+## Licences, white label, public API and webhooks — Sprint 5.1
+
+**Licences.** Every installation runs a 30-day trial with everything from the first start of version 0.20 (existing installs included). Osampim then sends a licence: a line starting `OSL1.`, signed with Osampim's private key and checked on the server with the public key built into it, so it works without internet. Install it under Settings → Licence (permission `system.licence.manage`, Owner). Plans: Starter (1 branch, 10 users, 3 tills; POS, stock and reports), Hotel (1 branch, 50 users, 15 tills; front desk, accounting, purchasing, HR, maintenance, events, CRM, online, payments), Group (10 branches, 300 users, 80 tills; + vendors, memberships, cloud hub, public API), Enterprise (no limits, everything, white label); a licence can name its own limits and modules.
+
+* After the end date: the grace days in the licence (normally 14) with everything, then only the Starter modules. Nothing is deleted and every screen stays readable; only changes in other modules are refused (402). Selling, stock, reports and guests' check-out and payments always work.
+* Limits are checked only when adding a branch, activating a user or adding a till — being over a limit after a downgrade stops nothing that already runs.
+* `Licensing:Enforce=false` turns enforcement off (test servers).
+* **Issuing (Osampim only):** `dotnet Osampim.Api.dll issue-licence osampim-vendor-private.pem licence.json [licence.txt]`, with `licence.json` like `{"id":"L-2027-0042","customer":"Ama Lodge Ltd","plan":"hotel","issued":"2027-01-01","expires":"2027-12-31","graceDays":14,"limits":{"branches":1,"users":50,"terminals":15},"features":["frontdesk","accounting","procurement","hr","maintenance","events","crm","online","payments"]}` (limits 0 = no limit). The command refuses a key that does not match the public key in the build. **The private key never goes into the repository or onto customers' servers**; keep it offline with a backup. Replacing the key pair means a new build (`LicenceMath.VendorPublicKey`) and re-issuing every licence.
+
+**White label** (Settings → Branding, `system.branding.manage`): logo (PNG/JPEG/WebP, ≤256 KB), brand colour, support phone/e-mail/website — any licence. Product name, short name and hiding "Powered by Osampim" need the `whiteLabel` feature. The browser title, sign-in page, menu, printouts and the foot of receipts follow it.
+
+**Public API and webhooks** (Settings → API & webhooks, `system.api.manage`; feature `publicApi`): keys `osp_…` with scopes, shown once; `/api/v1` is described in API.md. Put the server behind HTTPS before giving keys to outside systems (Option 2/4). Webhook addresses must be https on the public internet (private and local addresses are refused, also after DNS lookups); `Platform:AllowLocalWebhooks=true` allows http and this network for testing only. `RateLimits:Api` (300 per minute per key). `Platform:Worker=false` stops background sending (CI).
+
+**Memberships**: renewal reminders use the SMS/e-mail settings of Guests → Messaging; with a payment gateway that makes links, the SMS carries a payment link. Settings keys `memberships.grace_days` (7) and `memberships.remind_days` (7). `Memberships:Worker=false` stops the hourly run.
+
 ## Cloud management and off-site backups — Sprint 4.5
 
 **The owners' hub.** One server runs with `Deployment:Mode = Cloud` (the cloud server of Option 4 does by default):

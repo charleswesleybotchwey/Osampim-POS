@@ -374,12 +374,15 @@ public sealed class InventoryService
         {
             if (req.FromLocationId == req.ToLocationId) throw InventoryException.Validation("Choose two different locations.");
             if (req.Lines is null || req.Lines.Count == 0) throw InventoryException.Validation("Add at least one item.");
-            var from = await LocationAsync(req.FromLocationId, ct);
-            var to = await LocationAsync(req.ToLocationId, ct);
+            // Sprint 5.1: one side may be another branch's store (a branch asks another for stock, or sends it).
+            var from = await AnyLocationAsync(req.FromLocationId, ct);
+            var to = await AnyLocationAsync(req.ToLocationId, ct);
+            if (_user.BranchId is { } mine && from.BranchId != mine && to.BranchId != mine) throw InventoryException.Validation("One of the two stores must be in your branch.");
+            if (!from.IsActive || !to.IsActive) throw InventoryException.Validation("Both stores must be in use.");
             var items = await ItemsAsync(req.Lines.Select(l => l.ItemId), ct);
             var t = new Transfer(req.Id)
             {
-                CompanyId = CompanyId, BranchId = from.BranchId, FromLocationId = from.Id, ToLocationId = to.Id, Notes = req.Notes, RequestedBy = _user.UserId, RequestedAt = _clock.UtcNow,
+                CompanyId = CompanyId, BranchId = from.BranchId, ToBranchId = to.BranchId, FromLocationId = from.Id, ToLocationId = to.Id, Notes = req.Notes, RequestedBy = _user.UserId, RequestedAt = _clock.UtcNow,
                 Number = await _numbers.NextAsync(from.BranchId, "TRF", "TRF", ct)
             };
             foreach (var l in req.Lines)
@@ -397,6 +400,7 @@ public sealed class InventoryService
     public Task<Result<TransferDto>> ApproveTransferAsync(Guid id, CancellationToken ct) => Run(async () =>
     {
         var t = await LoadTransferAsync(id, ct);
+        SupplyingBranch(t);
         if (t.Status != TransferStatus.Requested) throw InventoryException.Conflict($"Transfer is {t.Status}.");
         t.Status = TransferStatus.Approved; t.ApprovedBy = _user.UserId; t.ApprovedAt = _clock.UtcNow;
         await _db.SaveChangesAsync(ct);
@@ -407,6 +411,7 @@ public sealed class InventoryService
     {
         if (string.IsNullOrWhiteSpace(reason)) throw InventoryException.Validation("A reason is required.");
         var t = await LoadTransferAsync(id, ct);
+        SupplyingBranch(t);
         if (t.Status is not (TransferStatus.Requested or TransferStatus.Approved)) throw InventoryException.Conflict($"Transfer is {t.Status}.");
         t.Status = TransferStatus.Rejected; t.RejectReason = reason.Trim();
         await _db.SaveChangesAsync(ct);
@@ -418,6 +423,8 @@ public sealed class InventoryService
         var t = await LoadTransferAsync(id, ct);
         if (t.Status == TransferStatus.Issued || t.Status == TransferStatus.Received) return (await TransferAsync(id, ct)).Value; // replay
         if (t.Status != TransferStatus.Approved) throw InventoryException.Conflict("The transfer must be approved before issuing.");
+        SupplyingBranch(t);
+        var outKind = IsInterBranch(t) ? MovementKind.BranchOut : MovementKind.TransferOut;
         var items = await ItemsAsync(t.Lines.Select(l => l.ItemId), ct);
         var allowNegative = await AllowNegativeAsync(t.BranchId, ct);
         var r = new PostRef(CompanyId, t.BranchId, "transfer", t.Id, t.Number, "Transfer out");
@@ -427,7 +434,7 @@ public sealed class InventoryService
             if (qty < 0) throw InventoryException.Validation("Quantities cannot be negative.");
             line.QtyIssued = qty;
             if (qty == 0) continue;
-            var m = await _ledger.IssueAsync(r, items[line.ItemId], t.FromLocationId, qty, MovementKind.TransferOut, allowNegative, ct);
+            var m = await _ledger.IssueAsync(r, items[line.ItemId], t.FromLocationId, qty, outKind, allowNegative, ct);
             line.UnitCost = m.UnitCost;
         }
         t.Status = TransferStatus.Issued; t.IssuedBy = _user.UserId; t.IssuedAt = _clock.UtcNow;
@@ -440,6 +447,8 @@ public sealed class InventoryService
         var t = await LoadTransferAsync(id, ct);
         if (t.Status == TransferStatus.Received) return (await TransferAsync(id, ct)).Value; // replay
         if (t.Status != TransferStatus.Issued) throw InventoryException.Conflict("Only issued transfers can be received.");
+        if (_user.BranchId is { } mine && mine != (t.ToBranchId ?? t.BranchId)) throw InventoryException.Forbidden("The receiving branch books this transfer in.");
+        var inKind = IsInterBranch(t) ? MovementKind.BranchIn : MovementKind.TransferIn;
         var items = await ItemsAsync(t.Lines.Select(l => l.ItemId), ct);
         var toLoc = await LocationAsync(t.ToLocationId, ct);
         var r = new PostRef(CompanyId, toLoc.BranchId, "transfer", t.Id, t.Number, "Transfer in");
@@ -451,7 +460,7 @@ public sealed class InventoryService
             line.QtyReceived = received;
             if (entry?.Note is not null) line.Note = entry.Note;
             // Book the full issued quantity in, then write off any shortfall, so the loss is visible in the ledger.
-            await _ledger.ReceiveAsync(r, items[line.ItemId], t.ToLocationId, line.QtyIssued, line.UnitCost, null, null, MovementKind.TransferIn, ct);
+            await _ledger.ReceiveAsync(r, items[line.ItemId], t.ToLocationId, line.QtyIssued, line.UnitCost, null, null, inKind, ct);
             if (received < line.QtyIssued)
                 await _ledger.IssueAsync(r with { Reason = $"Transfer shortfall{(entry?.Note is null ? "" : ": " + entry.Note)}" }, items[line.ItemId], t.ToLocationId, line.QtyIssued - received, MovementKind.Wastage, true, ct);
         }
@@ -460,6 +469,26 @@ public sealed class InventoryService
         await _db.SaveChangesAsync(ct);
         return (await TransferAsync(id, ct)).Value;
     });
+
+    public static bool IsInterBranch(Transfer t) => t.ToBranchId is { } to && to != t.BranchId;
+
+    /// <summary>Approving, refusing and sending are for the branch the stock leaves (or head office).</summary>
+    private void SupplyingBranch(Transfer t)
+    {
+        if (_user.BranchId is { } mine && mine != t.BranchId) throw InventoryException.Forbidden("The branch sending the stock approves and issues this transfer.");
+    }
+
+    /// <summary>A store anywhere in the company (for transfers between branches).</summary>
+    private async Task<Location> AnyLocationAsync(Guid id, CancellationToken ct) =>
+        await _db.Locations.FirstOrDefaultAsync(l => l.Id == id && l.CompanyId == CompanyId, ct) ?? throw InventoryException.NotFound("Location");
+
+    /// <summary>Other branches' stores, to ask them for stock or send it to them.</summary>
+    public async Task<IReadOnlyList<LocationDto>> OtherBranchLocationsAsync(CancellationToken ct)
+    {
+        var q = _db.Locations.AsNoTracking().Where(l => l.CompanyId == CompanyId && l.IsActive);
+        if (_user.BranchId is { } mine) q = q.Where(l => l.BranchId != mine);
+        return (await q.OrderBy(l => l.BranchId).ThenBy(l => l.Name).ToListAsync(ct)).Select(l => ToDto(l)).ToList();
+    }
 
     private async Task<Transfer> LoadTransferAsync(Guid id, CancellationToken ct) =>
         await _db.Transfers.Include(t => t.Lines).FirstOrDefaultAsync(t => t.Id == id && t.CompanyId == CompanyId, ct) ?? throw InventoryException.NotFound("Transfer");
@@ -474,7 +503,7 @@ public sealed class InventoryService
     public async Task<PagedResult<TransferDto>> TransfersAsync(TransferStatus? status, Guid? locationId, PageRequest pr, CancellationToken ct)
     {
         var q = _db.Transfers.AsNoTracking().Include(t => t.Lines).Where(t => t.CompanyId == CompanyId);
-        if (_user.BranchId is not null) q = q.Where(t => t.BranchId == _user.BranchId);
+        if (_user.BranchId is { } mine) q = q.Where(t => t.BranchId == mine || t.ToBranchId == mine);
         if (status is not null) q = q.Where(t => t.Status == status);
         if (locationId is not null) q = q.Where(t => t.FromLocationId == locationId || t.ToLocationId == locationId);
         var total = await q.LongCountAsync(ct);
@@ -490,7 +519,7 @@ public sealed class InventoryService
         return list.Select(t => new TransferDto(t.Id, t.Number, t.FromLocationId, locs.GetValueOrDefault(t.FromLocationId) ?? "?", t.ToLocationId, locs.GetValueOrDefault(t.ToLocationId) ?? "?",
             t.Status, t.Notes, t.RequestedBy, t.RequestedAt, t.ApprovedBy, t.ApprovedAt, t.IssuedBy, t.IssuedAt, t.ReceivedBy, t.ReceivedAt, t.RejectReason,
             t.Lines.Select(l => new TransferLineDto(l.Id, l.ItemId, items.GetValueOrDefault(l.ItemId)?.Sku ?? "", items.GetValueOrDefault(l.ItemId)?.Name ?? "?", items.GetValueOrDefault(l.ItemId)?.BaseUnit ?? "",
-                l.QtyRequested, l.QtyIssued, l.QtyReceived, l.UnitCost, l.Note)).ToList())).ToList();
+                l.QtyRequested, l.QtyIssued, l.QtyReceived, l.UnitCost, l.Note)).ToList(), t.BranchId, t.ToBranchId ?? t.BranchId, IsInterBranch(t))).ToList();
     }
 
     // ================= Counts =================

@@ -34,12 +34,12 @@ public sealed class IdentitySeeder : IModuleSeeder
                 Permissions.PayrollRun, Permissions.PayrollPay, Permissions.PayrollView, Permissions.HrView,
                 Permissions.SalesView, Permissions.CashSessionViewAll, Permissions.InventoryView, Permissions.InventoryValuation, Permissions.AssetsView, Permissions.AssetsManage,
                 Permissions.ReportsView, Permissions.ReportsFinancial, Permissions.ReportsExport, Permissions.ReportsSchedule, Permissions.AuditView, Permissions.OrganisationView, Permissions.CatalogueView, Permissions.CrmView,
-                Permissions.PaymentsView, Permissions.PaymentsManage, Permissions.EInvoiceManage)),
+                Permissions.PaymentsView, Permissions.PaymentsManage, Permissions.EInvoiceManage, Permissions.MembershipsView)),
             ["Receptionist"] = ("Front desk: reservations, check-in/out, folios, guest records, payments", P(
                 Permissions.FrontDeskView, Permissions.ReservationsManage, Permissions.CheckIn, Permissions.CheckOut, Permissions.RoomMove, Permissions.FolioPost,
                 Permissions.PosSell, Permissions.PosRoomCharge, Permissions.CashSessionOpen, Permissions.CashSessionClose, Permissions.PosReprint,
                 Permissions.CrmView, Permissions.CrmManage, Permissions.EventsView, Permissions.EventsQuote, Permissions.EventsManage,
-                Permissions.PortalView, Permissions.PortalEnquiries,
+                Permissions.PortalView, Permissions.PortalEnquiries, Permissions.MembershipsView, Permissions.MembershipsManage, Permissions.MembershipsCheckIn,
                 Permissions.HousekeepingView, Permissions.MaintenanceTicketCreate, Permissions.OrganisationView, Permissions.HrSelfService, Permissions.LeaveRequest, Permissions.AttendanceClock, Permissions.ReportsView)),
             ["Restaurant Manager"] = ("Runs restaurant/bar outlets: menu, tables, staff, approvals, outlet reports", P(
                 Permissions.CatalogueView, Permissions.CatalogueManage, Permissions.PricesManage, Permissions.OrganisationView,

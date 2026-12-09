@@ -78,7 +78,7 @@ public static class CloudMath
         }
         if (occupied > 0) d["rooms.adr"] = Math.Round(revenue / occupied, 2);
         if (bills > 0) d["sales.average_bill"] = Math.Round(Get(m, "sales.total") / bills, 2);
-        d["revenue.total"] = Get(m, "sales.total") + revenue + Get(m, "rooms.other_revenue") + Get(m, "events.received");
+        d["revenue.total"] = Get(m, "sales.total") + revenue + Get(m, "rooms.other_revenue") + Get(m, "events.received") + Get(m, "memberships.received");
         return d;
     }
 

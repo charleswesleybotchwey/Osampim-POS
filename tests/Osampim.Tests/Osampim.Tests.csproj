@@ -25,6 +25,8 @@
     <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Procurement\Osampim.Modules.Procurement.csproj" />
     <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Hr\Osampim.Modules.Hr.csproj" />
     <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Vendors\Osampim.Modules.Vendors.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Memberships\Osampim.Modules.Memberships.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Platform\Osampim.Modules.Platform.csproj" />
     <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Cloud\Osampim.Modules.Cloud.csproj" />
     <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Payments\Osampim.Modules.Payments.csproj" />
     <ProjectReference Include="..\..\src\Modules\Osampim.Modules.Portal\Osampim.Modules.Portal.csproj" />

@@ -28,8 +28,8 @@ public sealed class StockReportService
     public static string Bucket(MovementKind k) => k switch
     {
         MovementKind.Opening or MovementKind.Receipt => "received",
-        MovementKind.TransferIn => "transferIn",
-        MovementKind.TransferOut => "transferOut",
+        MovementKind.TransferIn or MovementKind.BranchIn => "transferIn",
+        MovementKind.TransferOut or MovementKind.BranchOut => "transferOut",
         MovementKind.Sale => "sold",
         MovementKind.SaleReturn => "returned",
         MovementKind.Wastage or MovementKind.Damage or MovementKind.Expiry or MovementKind.Breakage => "wasted",

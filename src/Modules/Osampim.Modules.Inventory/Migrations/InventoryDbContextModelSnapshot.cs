@@ -1077,6 +1077,10 @@ namespace Osampim.Modules.Inventory.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<Guid?>("ToBranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_branch_id");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1089,6 +1093,9 @@ namespace Osampim.Modules.Inventory.Migrations
                     b.HasIndex("BranchId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ix_transfers_branch_id_number");
+
+                    b.HasIndex("ToBranchId")
+                        .HasDatabaseName("ix_transfers_to_branch_id");
 
                     b.ToTable("transfers", "inventory");
                 });

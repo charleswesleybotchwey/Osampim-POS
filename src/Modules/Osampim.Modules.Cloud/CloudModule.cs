@@ -21,6 +21,8 @@ public sealed class CloudModule : IModule
         services.AddScoped<CloudContext>();
         services.AddScoped<HubService>();
         services.AddScoped<LinkService>();
+        services.AddMemoryCache();
+        services.AddScoped<GroupReportService>();
         if (configuration.GetValue("Cloud:Worker", true)) services.AddHostedService<CloudWorker>();
     }
 

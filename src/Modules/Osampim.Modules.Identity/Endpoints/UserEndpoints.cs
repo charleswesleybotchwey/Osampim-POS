@@ -40,8 +40,9 @@ public static class UserEndpoints
             return u is null ? Results.NotFound() : Results.Ok(ToDto(u));
         }).RequireAuthorization(Permissions.UsersView);
 
-        users.MapPost("/", async (CreateUserRequest req, IdentityDbContext db, CancellationToken ct) =>
+        users.MapPost("/", async (CreateUserRequest req, IdentityDbContext db, Osampim.Shared.Abstractions.ILicenceGuard licence, CancellationToken ct) =>
         {
+            if (await licence.CanAddAsync("users", await db.Users.CountAsync(u => u.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
             var username = req.Username.Trim().ToLowerInvariant();
             if (username.Length < 3) return Results.Problem("Username must be at least 3 characters.", statusCode: 400);
             if (req.Password.Length < 8) return Results.Problem("Password must be at least 8 characters.", statusCode: 400);
@@ -62,11 +63,12 @@ public static class UserEndpoints
             return Results.Created($"/api/users/{user.Id}", ToDto(user));
         }).RequireAuthorization(Permissions.UsersManage);
 
-        users.MapPut("/{id:guid}", async (Guid id, UpdateUserRequest req, IdentityDbContext db, CancellationToken ct) =>
+        users.MapPut("/{id:guid}", async (Guid id, UpdateUserRequest req, IdentityDbContext db, Osampim.Shared.Abstractions.ILicenceGuard licence, CancellationToken ct) =>
         {
             var user = await db.Users.Include(x => x.Roles).ThenInclude(r => r.Role).FirstOrDefaultAsync(x => x.Id == id, ct);
             if (user is null) return Results.NotFound();
             user.FullName = req.FullName.Trim(); user.Email = req.Email; user.Phone = req.Phone;
+            if (req.IsActive && !user.IsActive && await licence.CanAddAsync("users", await db.Users.CountAsync(u => u.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
             user.IsActive = req.IsActive; user.BranchId = req.BranchId; user.AllowedOutletIds = req.AllowedOutletIds ?? new();
             var roles = await db.Roles.Where(r => req.Roles.Contains(r.Name)).ToListAsync(ct);
             user.Roles.RemoveAll(ur => roles.All(r => r.Id != ur.RoleId));

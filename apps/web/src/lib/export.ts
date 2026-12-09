@@ -1,3 +1,4 @@
+import { brand } from '@/lib/branding'
 import { buildXlsx, type CellKind, type Sheet } from './xlsx'
 import { formatMoney } from './money'
 
@@ -77,7 +78,7 @@ export function printTables(meta: ReportMeta, tables: AnyTable[], summary?: { la
     <header><h1>${esc(meta.title)}</h1><div class="sub">${esc(meta.company ? `${meta.company} · ` : '')}${esc(meta.subtitle)}</div></header>
     ${summary?.length ? `<div class="kpis">${summary.map((k) => `<div class="kpi">${esc(k.label)}<b>${esc(k.value)}</b></div>`).join('')}</div>` : ''}
     ${body}
-    <footer>Printed ${esc(new Date().toLocaleString('en-GH'))} · Osampim POS</footer>
+    <footer>Printed ${esc(new Date().toLocaleString('en-GH'))} · ${esc(brand().productName)}</footer>
   </body></html>`
   const frame = document.createElement('iframe')
   Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0' })

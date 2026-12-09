@@ -18,6 +18,10 @@ using Osampim.Modules.Hr;
 using Osampim.Modules.Hr.Persistence;
 using Osampim.Modules.Vendors;
 using Osampim.Modules.Vendors.Persistence;
+using Osampim.Modules.Memberships;
+using Osampim.Modules.Memberships.Persistence;
+using Osampim.Modules.Platform;
+using Osampim.Modules.Platform.Persistence;
 using Osampim.Modules.Cloud;
 using Osampim.Modules.Cloud.Persistence;
 using Osampim.Modules.Payments;
@@ -54,6 +58,19 @@ if (args.Length >= 1 && args[0] == "decrypt-backup")
     return await Osampim.Infrastructure.Backups.BackupCrypto.DecryptFileAsync(args[1], args[2], passphrase);
 }
 
+// Sprint 5.1: "issue-licence <vendor-private.pem> <licence.json> [out.txt]" signs a licence for a customer (vendor only; the private key never ships).
+if (args.Length >= 1 && args[0] == "issue-licence")
+{
+    if (args.Length < 3) { Console.Error.WriteLine("usage: issue-licence <vendor-private.pem> <licence.json> [licence.txt]"); return 2; }
+    var lic = System.Text.Json.JsonSerializer.Deserialize<Osampim.Modules.Platform.Services.Licence>(await File.ReadAllTextAsync(args[2]), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    if (lic is null) { Console.Error.WriteLine("The licence file is empty."); return 2; }
+    var text = Osampim.Modules.Platform.Services.LicenceMath.Sign(lic, await File.ReadAllTextAsync(args[1]));
+    var check = Osampim.Modules.Platform.Services.LicenceMath.Parse(text);
+    if (check.Error is not null) { Console.Error.WriteLine("The key does not match the vendor key built into this version: " + check.Error); return 1; }
+    if (args.Length >= 4) await File.WriteAllTextAsync(args[3], text); else Console.WriteLine(text);
+    return 0;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Host: runs as a console app, a Windows Service, or in Docker ----
@@ -61,7 +78,7 @@ builder.Host.UseWindowsService(o => o.ServiceName = "Osampim POS Server");
 builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
 
 // ---- Modules (order matters only for seeding, handled by IModuleSeeder.Order) ----
-var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule(), new PaymentsModule(), new CloudModule() };
+var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule(), new PaymentsModule(), new CloudModule(), new PlatformModule(), new MembershipsModule() };
 
 builder.Services.AddOsampimInfrastructure(builder.Configuration);
 foreach (var module in modules) module.ConfigureServices(builder.Services, builder.Configuration);
@@ -121,6 +138,8 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:PublicWrite", 15), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("public-assets", ctx => RateLimitPartition.GetFixedWindowLimiter("a:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:PublicAssets", 600), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("api", ctx => RateLimitPartition.GetFixedWindowLimiter("api:" + (ctx.Request.Headers.Authorization.ToString() is { Length: > 20 } auth ? auth[^36..] : ctx.Request.Headers["X-Api-Key"].ToString() is { Length: > 0 } k ? k : ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Api", 300), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("cloud", ctx => RateLimitPartition.GetFixedWindowLimiter("k:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Cloud", 120), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("channel", ctx => RateLimitPartition.GetFixedWindowLimiter("c:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
@@ -157,7 +176,7 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
     {
         sp.GetRequiredService<InfrastructureDbContext>(), sp.GetRequiredService<IdentityDbContext>(), sp.GetRequiredService<OrganisationDbContext>(),
         sp.GetRequiredService<CatalogueDbContext>(), sp.GetRequiredService<SalesDbContext>(), sp.GetRequiredService<InventoryDbContext>(),
-        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<CloudDbContext>(), sp.GetRequiredService<PaymentsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
+        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<MembershipsDbContext>(), sp.GetRequiredService<PlatformDbContext>(), sp.GetRequiredService<CloudDbContext>(), sp.GetRequiredService<PaymentsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
     };
     foreach (var context in contexts)
     {
@@ -184,6 +203,8 @@ app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// Sprint 5.1: modules outside this installation's licence answer 402 (selling, stock and guests' check-out and payments always work).
+app.UseMiddleware<Osampim.Modules.Platform.Services.LicenceGate>();
 // Terminals replay offline work with an Idempotency-Key; a repeated request gets the stored answer.
 app.UseMiddleware<Osampim.Infrastructure.Sync.IdempotencyMiddleware>();
 

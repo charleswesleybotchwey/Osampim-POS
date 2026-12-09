@@ -1,4 +1,6 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { logoSrc, useBranding } from '@/lib/branding'
+import { LicenceBanner } from '@/features/platform/LicenceBanner'
 import { LogOut, Moon, Sun, Monitor, Wifi, WifiOff, KeyRound, ChevronsUpDown, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useSync } from '@/features/sync/engine'
 import { NAV } from '@/app/nav'
@@ -99,6 +101,7 @@ export function OnlineBadge({ className }: { className?: string }) {
 export function AppShell() {
   const has = useSession((s) => s.has)
   const user = useSession((s) => s.user)
+  const brandInfo = useBranding()
   const info = useQuery({ queryKey: ['system-info'], queryFn: () => get<{ cloudHub?: boolean }>('/api/system/info'), staleTime: 10 * 60_000 })
   const items = NAV.filter((n) => (!n.permission || has(n.permission)) && (!n.hubOnly || info.data?.cloudHub === true))
 
@@ -107,9 +110,9 @@ export function AppShell() {
       {/* Sidebar / rail */}
       <aside className="hidden md:flex md:w-16 xl:w-64 flex-col bg-sidebar text-sidebar-foreground safe-top">
         <div className="flex h-16 items-center gap-3 px-3 xl:px-5">
-          <img src="/favicon.svg" alt="" className="h-9 w-9 rounded-lg" />
+          <img src={logoSrc(brandInfo)} alt="" className="h-9 w-9 rounded-lg object-contain" />
           <div className="hidden xl:block">
-            <div className="font-semibold leading-tight">Osampim POS</div>
+            <div className="font-semibold leading-tight">{brandInfo.productName}</div>
             <div className="text-xs text-sidebar-muted truncate">{user?.branchName ?? 'Hotel management'}</div>
           </div>
         </div>
@@ -137,8 +140,8 @@ export function AppShell() {
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-3 backdrop-blur safe-top md:px-6">
-          <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-md md:hidden" />
-          <div className="font-semibold md:hidden">Osampim</div>
+          <img src={logoSrc(brandInfo)} alt="" className="h-8 w-8 rounded-md object-contain md:hidden" />
+          <div className="font-semibold md:hidden">{brandInfo.shortName}</div>
           <div className="ml-auto flex items-center gap-1">
             <OnlineBadge />
             <ThemeMenu />
@@ -146,6 +149,7 @@ export function AppShell() {
           </div>
         </header>
         <main className="flex-1 px-3 py-4 pb-24 md:px-6 md:py-6 md:pb-6">
+          <LicenceBanner />
           <Outlet />
         </main>
       </div>

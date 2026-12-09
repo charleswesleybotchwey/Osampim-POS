@@ -183,6 +183,13 @@ public static class Permissions
     public const string BackupsManage = "system.backups.manage";
     public const string SyncManage = "system.sync.manage";
     public const string ModulesManage = "system.modules.manage";
+    // Sprint 5.1
+    public const string MembershipsView = "memberships.view";
+    public const string MembershipsManage = "memberships.manage";
+    public const string MembershipsCheckIn = "memberships.checkin";
+    public const string LicenceManage = "system.licence.manage";
+    public const string BrandingManage = "system.branding.manage";
+    public const string ApiManage = "system.api.manage";
 
     public static IReadOnlyList<string> All { get; } = typeof(Permissions)
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)

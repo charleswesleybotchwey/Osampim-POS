@@ -18,6 +18,7 @@ public sealed class IdentityModule : IModule
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
         services.AddModuleDbContext<IdentityDbContext>(configuration, IdentityDbContext.SchemaName);
         services.AddScoped<TokenService>();
+        services.AddScoped<Osampim.Shared.Abstractions.ILicenceCounter, UserCounter>();
         services.AddScoped<AuthService>();
         services.AddScoped<Osampim.Shared.Abstractions.IUserDirectory, UserDirectory>();
         services.AddScoped<IModuleSeeder, IdentitySeeder>();

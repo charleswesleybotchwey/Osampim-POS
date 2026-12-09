@@ -38,7 +38,7 @@ public sealed record RejectRequest(string Reason);
 public sealed record TransferLineDto(Guid Id, Guid ItemId, string Sku, string ItemName, string BaseUnit, decimal QtyRequested, decimal QtyIssued, decimal QtyReceived, decimal UnitCost, string? Note);
 public sealed record TransferDto(Guid Id, string Number, Guid FromLocationId, string FromLocationName, Guid ToLocationId, string ToLocationName, TransferStatus Status, string? Notes,
     Guid? RequestedBy, DateTimeOffset RequestedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, Guid? IssuedBy, DateTimeOffset? IssuedAt, Guid? ReceivedBy, DateTimeOffset? ReceivedAt,
-    string? RejectReason, IReadOnlyList<TransferLineDto> Lines);
+    string? RejectReason, IReadOnlyList<TransferLineDto> Lines, Guid FromBranchId = default, Guid ToBranchId = default, bool InterBranch = false);
 
 public sealed record CreateCountRequest(Guid Id, Guid LocationId, string? Group, string? Notes);
 public sealed record CountEntry(Guid LineId, decimal? CountedQty);

@@ -156,6 +156,7 @@ public static class AccountingMath
         "Issue" => "stock_issues",
         "Wastage" or "Damage" or "Expiry" or "Breakage" => "stock_loss",
         "Adjustment" or "CountVariance" => "stock_variance",
+        "BranchOut" or "BranchIn" => "stock_in_transit",   // between branches: out of one branch's stock into transit, then into the other's
         _ => null   // transfers stay inside the one inventory account
     };
 

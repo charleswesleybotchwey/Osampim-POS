@@ -20,6 +20,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IClock>(_ => new SystemClock(configuration["Deployment:TimeZone"] ?? "Africa/Accra"));
         services.AddScoped<IOperationClock, HttpOperationClock>();
         services.AddScoped<AuditInterceptor>();
+        services.AddScoped<Osampim.Shared.Abstractions.SiteMetricsCollector>();
         services.AddScoped<IEventBus, ServiceProviderEventBus>();
         services.AddSingleton<BackupStatus>();
         services.AddSingleton<BackupService>();

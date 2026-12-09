@@ -23,3 +23,25 @@ public interface ISiteMetricsSource
 {
     Task CollectAsync(SiteMetricsRequest request, SiteMetricsResult into, CancellationToken ct);
 }
+
+/// <summary>Collects a business day's figures from every module (used by the cloud link and the group reports).</summary>
+public sealed class SiteMetricsCollector
+{
+    private readonly IEnumerable<ISiteMetricsSource> _sources;
+    public SiteMetricsCollector(IEnumerable<ISiteMetricsSource> sources) { _sources = sources; }
+
+    /// <summary>Errors in one module are passed to <paramref name="onError"/> and the rest still count.</summary>
+    public async Task<SiteMetricsResult> CollectAsync(Guid companyId, Guid branchId, DateOnly date, TimeZoneInfo tz, DateTimeOffset nowUtc, CancellationToken ct,
+        Action<ISiteMetricsSource, Exception>? onError = null)
+    {
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, tz).DateTime);
+        var r = new SiteMetricsRequest(companyId, branchId, date, Osampim.Shared.Reporting.ReportPeriod.StartOf(date, tz), Osampim.Shared.Reporting.ReportPeriod.StartOf(date.AddDays(1), tz), date == today, nowUtc);
+        var into = new SiteMetricsResult();
+        foreach (var s in _sources)
+        {
+            try { await s.CollectAsync(r, into, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { onError?.Invoke(s, ex); }
+        }
+        return into;
+    }
+}

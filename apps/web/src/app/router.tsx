@@ -46,6 +46,7 @@ import { TicketsPage } from '@/features/maintenance/TicketsPage'
 import { AssetsPage } from '@/features/maintenance/AssetPages'
 import { MetersPage, OverviewPage as MaintenanceOverviewPage, PreventivePage } from '@/features/maintenance/PlanningPages'
 import { EventsLayout } from '@/features/events/shared'
+import { CheckInPage, MemberPage, MembersPage, MembershipsLayout, PlansPage } from '@/features/memberships/MembershipPages'
 import { CrmLayout } from '@/features/crm/shared'
 import { GuestsPage as CrmGuestsPage } from '@/features/crm/GuestsPage'
 import { LoyaltyPage } from '@/features/crm/LoyaltyPage'
@@ -86,8 +87,12 @@ import { CashierPage, NightAuditPage } from '@/features/frontdesk/NightAuditPage
 import { InvoicesPage } from '@/features/frontdesk/InvoicesPage'
 import { AlertsPage as CloudAlertsPage, CloudLayout, OverviewPage as CloudOverviewPage, PropertiesPage, SitePage as CloudSitePage } from '@/features/cloud/CloudPages'
 import { CloudLinkPage } from '@/features/cloud/LinkPage'
+import { GroupReportPage } from '@/features/reports/GroupPage'
 import { GuestRequestsPage } from '@/features/frontdesk/GuestStay'
 import { FloorPlanPage } from '@/features/settings/FloorPlanPage'
+import { LicencePage } from '@/features/platform/LicencePage'
+import { BrandingPage } from '@/features/platform/BrandingPage'
+import { ApiPage } from '@/features/platform/ApiPage'
 import { TipsReportPage } from '@/features/reports/TipsPage'
 import { ReportsLayout } from '@/features/reports/shared'
 import { SalesReportPage } from '@/features/reports/SalesPage'
@@ -348,6 +353,22 @@ export const router = createBrowserRouter([
             ],
           },
           {
+            element: <RequirePermission permission="memberships.view" />,
+            children: [
+              {
+                path: '/memberships',
+                element: <MembershipsLayout />,
+                children: [
+                  { index: true, element: <Navigate to="members" replace /> },
+                  { path: 'members', element: <MembersPage /> },
+                  { path: 'members/:id', element: <MemberPage /> },
+                  { path: 'check-in', element: <CheckInPage /> },
+                  { path: 'plans', element: <PlansPage /> },
+                ],
+              },
+            ],
+          },
+          {
             element: <RequirePermission permission="housekeeping.view" />,
             children: [
               {
@@ -374,6 +395,7 @@ export const router = createBrowserRouter([
                 element: <ReportsLayout />,
                 children: [
                   { index: true, element: <Navigate to="sales" replace /> },
+                  { path: 'group', element: <GroupReportPage /> },
                   { path: 'sales', element: <SalesReportPage /> },
                   { path: 'products', element: <ProductsReportPage /> },
                   { path: 'cashiers', element: <CashiersReportPage /> },
@@ -421,6 +443,9 @@ export const router = createBrowserRouter([
                   { path: 'roles', element: <RolesPage /> },
                   { path: 'system', element: <SystemPage /> },
                   { element: <RequirePermission permission="cloud.manage" />, children: [{ path: 'cloud', element: <CloudLinkPage /> }] },
+                  { path: 'licence', element: <LicencePage /> },
+                  { element: <RequirePermission permission="system.branding.manage" />, children: [{ path: 'branding', element: <BrandingPage /> }] },
+                  { element: <RequirePermission permission="system.api.manage" />, children: [{ path: 'api', element: <ApiPage /> }] },
                 ],
               },
             ],

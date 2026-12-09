@@ -48,7 +48,7 @@ docs/SRS.md (requirements), docs/DATA-MODEL.md (ERD), docs/PERMISSIONS.md (matri
 ```
 
 * **Branch mode** (default): the on-site server is authoritative for that branch. Terminals talk to it over Wi-Fi/LAN. No internet required.
-* **Cloud mode**: same binary, flagged `Deployment:Mode=Cloud`. The owners' hub (Sprint 4.5): branches link to it with a site key and report daily figures, breakdowns and health over HTTPS (Cloud module, `ISiteMetricsSource` in each module); it serves owners' dashboards and alerts and never writes to branch data. Pushing configuration down (prices, menus, users) is planned with multi-branch (Phase 5).
+* **Cloud mode**: same binary, flagged `Deployment:Mode=Cloud`. The owners' hub (Sprint 4.5): branches link to it with a site key and report daily figures, breakdowns and health over HTTPS (Cloud module, `ISiteMetricsSource` in each module); it serves owners' dashboards and alerts and never writes to branch data. Within one group several branches share one server (Sprint 5.1: one company per server; branch-scoped users, stores, tills and reports; stock moves between branches through goods in transit; the group report sums every branch). Separate companies use separate servers linked to the same hub.
 * **Standalone** (small property): the server and one terminal on the same PC.
 
 ## 5. Modules
@@ -171,3 +171,8 @@ deploy/
   backup.ps1 / backup.sh
   install-server.ps1           Windows Service install
 ```
+
+## Platform and memberships (Sprint 5.1)
+
+* **Platform module** (schema `platform`): one state row (installation date, licence text, branding, logo), API keys (prefix + SHA-256), webhooks and their delivery queue. `LicenceService` (singleton, cached a minute) implements `ILicenceGuard` (Shared): `LicenceGate` middleware maps a request path to a feature (`LicenceMath.FeatureFor`) and answers 402 for writes outside the licence; Identity and Organisation ask `CanAddAsync` before adding users, branches and terminals (`ILicenceCounter` per module). The public API (`/api/v1`) is a thin layer over existing contracts (`IOnlineReservations`, `IMenuReader`, `SiteMetricsCollector`, `IMemberLookup`) with an endpoint filter for the key and scope. Webhooks: modules raise their usual domain events (handled by `WebhookEventsHandler`) or call `IWebhookPublisher` (Shared); deliveries are queued in the platform schema and sent by `WebhookWorker` with HMAC signatures, back-off and a resolver that refuses private addresses.
+* **Memberships module** (schema `memberships`): plans, members (linked to the shared guest record), period invoices, payments (posted with `IJournalPoster`) and visits. `MembershipLedger` holds everything that also runs without a user (gateway confirmations through `GatewayChargeSucceeded` with purpose `Membership`, the hourly `MembershipUpkeep` run); `MembershipService` is the staff side.

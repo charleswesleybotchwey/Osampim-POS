@@ -4,7 +4,9 @@ namespace Osampim.Modules.Inventory.Domain;
 
 public enum CostingMethod { Average = 1, Fifo = 2 }
 public enum LocationKind { MainStore = 1, OutletStore = 2, Kitchen = 3, Bar = 4, Housekeeping = 5, Vendor = 6, Other = 9 }
-public enum MovementKind { Opening = 1, Receipt = 2, Issue = 3, TransferOut = 4, TransferIn = 5, Sale = 6, SaleReturn = 7, Adjustment = 8, Wastage = 9, Damage = 10, Expiry = 11, Breakage = 12, CountVariance = 13, PurchaseReturn = 14 }
+public enum MovementKind { Opening = 1, Receipt = 2, Issue = 3, TransferOut = 4, TransferIn = 5, Sale = 6, SaleReturn = 7, Adjustment = 8, Wastage = 9, Damage = 10, Expiry = 11, Breakage = 12, CountVariance = 13, PurchaseReturn = 14,
+    /// <summary>Sprint 5.1: stock leaving for, or arriving from, another branch (valued through goods in transit).</summary>
+    BranchOut = 15, BranchIn = 16 }
 public enum DocumentType { Receipt = 1, Adjustment = 2 }
 public enum TransferStatus { Requested = 1, Approved = 2, Issued = 3, Received = 4, Rejected = 5, Cancelled = 6 }
 public enum CountStatus { Open = 1, Submitted = 2, Posted = 3, Cancelled = 4 }
@@ -163,6 +165,8 @@ public sealed class Transfer : AuditableEntity, IBranchScoped
     public string Number { get; set; } = string.Empty;
     public Guid FromLocationId { get; set; }
     public Guid ToLocationId { get; set; }
+    /// <summary>The receiving branch (the same as BranchId for a transfer inside one branch).</summary>
+    public Guid? ToBranchId { get; set; }
     public TransferStatus Status { get; set; } = TransferStatus.Requested;
     public string? Notes { get; set; }
     public Guid? RequestedBy { get; set; }

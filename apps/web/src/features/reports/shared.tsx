@@ -12,6 +12,7 @@ import type { Outlet as OutletDto } from '@/features/settings/types'
 
 const TABS = [
   { to: 'sales', label: 'Sales', permission: 'reports.view' },
+  { to: 'group', label: 'All branches', permission: 'reports.view' },
   { to: 'products', label: 'Products & margins', permission: 'reports.view' },
   { to: 'cashiers', label: 'Cashiers', permission: 'reports.view' },
   { to: 'tips', label: 'Tips', permission: 'reports.view' },

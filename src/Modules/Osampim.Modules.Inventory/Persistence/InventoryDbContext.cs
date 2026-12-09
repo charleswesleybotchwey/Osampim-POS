@@ -102,6 +102,7 @@ public sealed class InventoryDbContext : ModuleDbContext
             b.Property(x => x.Notes).HasMaxLength(512);
             b.Property(x => x.RejectReason).HasMaxLength(256);
             b.HasMany(x => x.Lines).WithOne(l => l.Transfer).HasForeignKey(l => l.TransferId);
+            b.HasIndex(x => x.ToBranchId);
         });
         mb.Entity<TransferLine>(b => { b.ToTable("transfer_lines"); b.HasKey(x => x.Id); b.Property(x => x.Note).HasMaxLength(256); });
         mb.Entity<StockCount>(b =>

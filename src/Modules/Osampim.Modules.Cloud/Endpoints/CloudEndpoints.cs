@@ -34,6 +34,15 @@ public static class CloudEndpoints
         g.MapPost("/sites/{id:guid}/key", async (Guid id, HubService s, CancellationToken ct) => (await s.NewKeyAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.CloudManage);
         g.MapPost("/sites/{id:guid}/revoke", async (Guid id, HubService s, CancellationToken ct) => (await s.RevokeAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.CloudManage);
 
+        // Sprint 5.1: every branch on this server side by side.
+        app.MapGet("/api/reports/group", async (DateOnly? from, DateOnly? to, string? format, GroupReportService s, CancellationToken ct) =>
+        {
+            var r = await s.ReportAsync(from, to, ct);
+            if (!r.IsSuccess) return r.ToHttp();
+            return format == "csv" ? Results.File(System.Text.Encoding.UTF8.GetBytes(GroupReportService.Csv(r.Value)), "text/csv", $"group-{r.Value.From:yyyyMMdd}-{r.Value.To:yyyyMMdd}.csv")
+                : Results.Ok(r.Value);
+        }).RequireAuthorization(Permissions.ReportsView).WithTags("Reports");
+
         // This property's link to its hub.
         g.MapGet("/link", async (LinkService s, CancellationToken ct) => Results.Ok(await s.GetAsync(ct))).RequireAuthorization(Permissions.CloudManage);
         g.MapPut("/link", async (LinkRequest r, LinkService s, CancellationToken ct) => (await s.LinkAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.CloudManage);

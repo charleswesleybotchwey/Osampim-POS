@@ -1,3 +1,4 @@
+import { brand } from '@/lib/branding'
 import { formatMoney } from '@/lib/money'
 import type { PosConfig } from './usePos'
 import type { ReceiptDto } from './types'
@@ -47,6 +48,7 @@ export function receiptHtml(r: ReceiptDto, cfg: PosConfig | undefined, copy = fa
   <hr>
   ${fiscal(r, esc)}
   ${r.footer ? `<div class="c">${esc(r.footer)}</div>` : ''}
+  ${brand().showPoweredBy ? `<div class="c" style="font-size:9px;margin-top:4px">Powered by ${esc(brand().whiteLabel ? 'Osampim' : brand().productName)}</div>` : ''}
   </body></html>`
 }
 
