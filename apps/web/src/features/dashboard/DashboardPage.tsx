@@ -200,7 +200,7 @@ export function DashboardPage() {
             </CardHeader>
             <CardContent className="text-sm space-y-2">
               <p>1. Fill in the company details and tax numbers under <Link className="underline" to="/settings/company">Settings → Company</Link>.</p>
-              <p>2. Create the outlets you operate and register each device as a <Link className="underline" to="/settings/terminals">terminal</Link>.</p>
+              <p>2. Create the outlets you operate, then connect each till and tablet under <Link className="underline" to="/settings/terminals">Terminals</Link> (they ask to join; you approve).</p>
               <p>3. Add staff <Link className="underline" to="/settings/users">users</Link> with roles and PINs.</p>
               <p>4. Confirm the <Link className="underline" to="/settings/taxes">tax components</Link> match your GRA registration.</p>
             </CardContent>

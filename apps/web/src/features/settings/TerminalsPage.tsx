@@ -16,6 +16,7 @@ import { useSession } from '@/stores/session'
 import { formatDateTime } from '@/lib/utils'
 import { BAUDS, SCALE_PROTOCOLS, type LabelLanguage, type ScaleProtocol, type TerminalHardware } from '@/lib/hardware'
 import { isDesktopApp } from '@/lib/printer'
+import { ConnectDeviceButton, JoinRequestsPanel } from './JoinRequests'
 
 /** Devices send a heartbeat every minute; three missed beats means the device is off or cut off. */
 const isOnline = (t: Terminal) => !!t.lastSeenAt && Date.now() - new Date(t.lastSeenAt).getTime() < 3 * 60_000
@@ -98,9 +99,10 @@ export function TerminalsPage() {
     <>
       <PageHeader
         title="Terminals"
-        description="Every POS PC, tablet or phone is registered once with a device key. The key is shown only when created."
-        actions={can && <Button onClick={() => setEdit({ form: { outletId: outlets.data?.[0]?.id ?? '', code: '', name: '', isActive: true, receiptPrinter: '', allowOffline: true, hardware: hardwareForm() } })}><Plus /> Terminal</Button>}
+        description="Every till, tablet or phone that sells or works here. New devices ask to join and you approve them; nobody types keys."
+        actions={can && <div className="flex gap-2"><ConnectDeviceButton /><Button onClick={() => setEdit({ form: { outletId: outlets.data?.[0]?.id ?? '', code: '', name: '', isActive: true, receiptPrinter: '', allowOffline: true, hardware: hardwareForm() } })}><Plus /> Terminal</Button></div>}
       />
+      {can && <JoinRequestsPanel outlets={outlets.data ?? []} terminals={terminals.data ?? []} />}
       <Table>
         <THead><TR><TH>Code</TH><TH>Name</TH><TH>Outlet</TH><TH>Connection</TH><TH>Sync</TH><TH>Platform</TH><TH>Offline</TH><TH>Status</TH><TH /></TR></THead>
         <TBody>

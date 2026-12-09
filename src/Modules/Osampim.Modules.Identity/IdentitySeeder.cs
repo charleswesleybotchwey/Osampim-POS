@@ -92,17 +92,20 @@ public sealed class IdentitySeeder : IModuleSeeder
 
         if (!await db.Users.IgnoreQueryFilters().AnyAsync(ct))
         {
+            // Sprint 5.4: no built-in password. Without Seed:AdminPassword (set for development, CI and scripted cloud installs) the first
+            // visit to the server opens the set-up wizard, where the owner makes their own account.
+            var password = config["Seed:AdminPassword"];
+            if (string.IsNullOrWhiteSpace(password)) { log.LogInformation("No accounts yet: the set-up wizard creates the owner account."); return; }
             var username = (config["Seed:AdminUsername"] ?? "admin").ToLowerInvariant();
-            var password = config["Seed:AdminPassword"] ?? "Admin@12345";
             var owner = await db.Roles.FirstAsync(r => r.Name == "Super Administrator", ct);
             var admin = new User { Username = username, FullName = config["Seed:AdminFullName"] ?? "System Administrator", MustChangePassword = true };
             var hasher = new PasswordHasher<User>();
             admin.PasswordHash = hasher.HashPassword(admin, password);
-            admin.PinHash = hasher.HashPassword(admin, config["Seed:AdminPin"] ?? "1234");
+            if (config["Seed:AdminPin"] is { Length: > 0 } pin) admin.PinHash = hasher.HashPassword(admin, pin);
             admin.Roles.Add(new UserRole { User = admin, Role = owner });
             db.Users.Add(admin);
             await db.SaveChangesAsync(ct);
-            log.LogWarning("Seeded administrator '{User}' with the configured/default password — change it on first login.", username);
+            log.LogWarning("Seeded administrator '{User}' with the configured password — change it on first login.", username);
         }
     }
 }

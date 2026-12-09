@@ -422,6 +422,25 @@ Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api
 
 Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
 
+### Sprint 5.4 — Simpler set-up
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | /api/setup | anonymous | `{needed, local}` — needed while there are no accounts; local when the caller is on the server PC |
+| POST | /api/setup `{businessName, propertyName?, fullName, username, password, pin?, setupCode?}` | anonymous, rate `auth` | creates the Super Administrator and names the company and default branch; `setupCode` (from `setup-code.txt`) required unless on the server PC; 409 once any account exists |
+| POST | /api/terminals/join `{deviceName, platform?, deviceKey}` | anonymous, rate `join` (10/min per address) | the device's own key (24–128 letters/digits); returns `{id, code, waitSeconds}`; the same key again returns the same request; managers get an inbox notice |
+| POST | /api/terminals/join/{id}/status `{deviceKey}` | anonymous | `{status: pending/approved/declined/expired, terminal?}`; a wrong key reads as expired |
+| GET | /api/terminals/join-requests | org.terminals.manage | waiting requests `{id, code, deviceName, platform, ipAddress, requestedAt}` |
+| POST | /api/terminals/join-requests/{id}/approve `{outletId, terminalId?, name?, code?}` | org.terminals.manage | new till (next T-number unless `code`) or, with `terminalId`, the device behind that till is replaced; licence limit applies; returns the terminal |
+| POST | /api/terminals/join-requests/{id}/decline | org.terminals.manage | |
+| GET | /api/system/addresses | org.terminals.manage | `{port, urls}` — this PC's LAN addresses |
+| GET | /api/system/update | system.update | `{current, feed, checkedAt, available {version, url, sha256, notes, published, size}, error, phase idle/downloading/backing-up/installing/failed, message, canInstall, cannotInstallReason}` |
+| POST | /api/system/update/check | system.update | checks the feed now |
+| POST | /api/system/update/install | system.update | 202 and starts download → checksum → backup → silent setup; 409 when there is nothing newer, one is running, or not on Windows |
+
+**Discovery:** UDP 5001, probe `OSAMPIM-DISCOVER-1`, answer `{"app":"osampim","name","id","port","version"}` (settings `Discovery:Enabled`, default on except cloud mode; `Discovery:Port`).
+**Command line:** `Osampim.Api.exe migrate` applies migrations and seeds, then exits (non-zero on failure).
+
 ### Sprint 5.3 — Hardware and integrations
 
 **Time clocks and room keys (`/api/devices`)** — writes need the licence feature `devices` (Hotel, Group and Enterprise plans).

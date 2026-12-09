@@ -23,6 +23,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<Osampim.Shared.Abstractions.SiteMetricsCollector>();
         services.AddScoped<IEventBus, ServiceProviderEventBus>();
         services.AddSingleton<BackupStatus>();
+        // Sprint 5.4: first-run wizard guard and devices waiting to join.
+        services.AddSingleton<Onboarding.SetupGate>();
+        services.AddSingleton<Onboarding.JoinRequestStore>();
         services.AddSingleton<BackupService>();
         services.AddHostedService(sp => sp.GetRequiredService<BackupService>());
         services.AddHostedService<OutboxProcessor>();

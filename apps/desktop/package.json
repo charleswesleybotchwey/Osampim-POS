@@ -1,7 +1,7 @@
 {
   "name": "osampim-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Osampim POS desktop shell (Tauri 2) — wraps the web app and adds printer / cash-drawer access.",
   "scripts": {
     "dev": "tauri dev",

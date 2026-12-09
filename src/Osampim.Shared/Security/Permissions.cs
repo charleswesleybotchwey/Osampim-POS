@@ -198,6 +198,8 @@ public static class Permissions
     public const string LicenceManage = "system.licence.manage";
     public const string BrandingManage = "system.branding.manage";
     public const string ApiManage = "system.api.manage";
+    // Sprint 5.4
+    public const string SystemUpdate = "system.update";
 
     public static IReadOnlyList<string> All { get; } = typeof(Permissions)
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)

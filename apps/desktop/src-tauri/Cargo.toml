@@ -1,6 +1,6 @@
 [package]
 name = "osampim-desktop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Osampim POS desktop shell"
 authors = ["Osampim"]
 edition = "2021"

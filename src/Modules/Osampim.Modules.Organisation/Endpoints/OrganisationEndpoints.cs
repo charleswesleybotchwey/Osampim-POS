@@ -19,6 +19,7 @@ public static class OrganisationEndpoints
         MapBranches(app);
         MapOutlets(app);
         MapTerminals(app);
+        JoinEndpoints.Map(app);
         MapTaxes(app);
         MapSettings(app);
     }

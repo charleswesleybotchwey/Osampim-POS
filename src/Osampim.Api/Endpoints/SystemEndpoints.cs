@@ -16,13 +16,24 @@ public static class SystemEndpoints
         g.MapGet("/info", (IConfiguration config, IHostEnvironment env) => Results.Ok(new
         {
             product = "Osampim POS",
-            version = typeof(SystemEndpoints).Assembly.GetName().Version?.ToString(3),
+            version = Osampim.Api.Onboarding.ServerVersion.Current,
             environment = env.EnvironmentName,
             deploymentMode = config["Deployment:Mode"] ?? "Branch",
             cloudHub = string.Equals(config["Deployment:Mode"], "Cloud", StringComparison.OrdinalIgnoreCase),
             modules = modules.Select(m => m.Name),
             serverTime = DateTimeOffset.UtcNow
         })).AllowAnonymous();
+
+        // Sprint 5.4: this PC's network addresses (for the "connect a device" QR code) and server updates.
+        g.MapGet("/addresses", (HttpContext http) =>
+        {
+            var port = http.Connection.LocalPort is > 0 and var p ? p : 5000;
+            return Results.Ok(new { port, urls = Osampim.Api.Onboarding.ServerVersion.LanAddresses().Select(a => $"http://{a}:{port}") });
+        }).RequireAuthorization(Permissions.TerminalsManage);
+        g.MapGet("/update", (Osampim.Api.Onboarding.UpdateService u) => Results.Ok(u.State())).RequireAuthorization(Permissions.SystemUpdate);
+        g.MapPost("/update/check", async (Osampim.Api.Onboarding.UpdateService u, CancellationToken ct) => Results.Ok(await u.CheckAsync(ct))).RequireAuthorization(Permissions.SystemUpdate);
+        g.MapPost("/update/install", (Osampim.Api.Onboarding.UpdateService u, Osampim.Shared.Abstractions.ICurrentUser user) =>
+            u.Start(user.Username) is { } why ? Results.Problem(why, statusCode: 409) : Results.Accepted("/api/system/update", u.State())).RequireAuthorization(Permissions.SystemUpdate);
 
         g.MapGet("/backups", (BackupStatus status) => Results.Ok(status)).RequireAuthorization(Permissions.BackupsManage);
 

@@ -77,6 +77,9 @@ if (args.Length >= 1 && args[0] == "issue-licence")
     return 0;
 }
 
+// A Windows service starts in C:\Windows\System32: work from the program's folder so logs\ and other relative paths land beside it.
+if (Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService()) Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Host: runs as a console app, a Windows Service, or in Docker ----
@@ -151,10 +154,18 @@ builder.Services.AddRateLimiter(o =>
     // Sprint 5.3: biometric time clocks on the LAN call every few seconds.
     o.AddPolicy("clocks", ctx => RateLimitPartition.GetFixedWindowLimiter("t:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Clocks", 240), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Sprint 5.4: devices asking to join (anyone on the network may ask; a manager approves).
+    o.AddPolicy("join", ctx => RateLimitPartition.GetFixedWindowLimiter("j:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Join", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("channel", ctx => RateLimitPartition.GetFixedWindowLimiter("c:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Channel", 300), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 builder.Services.AddSignalR();
+// Sprint 5.4: devices find the server on the network; the server checks for and installs updates.
+builder.Services.AddHttpClient("updates", c => { c.Timeout = TimeSpan.FromMinutes(30); c.DefaultRequestHeaders.UserAgent.ParseAdd("Osampim-Server"); });
+builder.Services.AddSingleton<Osampim.Api.Onboarding.UpdateService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Osampim.Api.Onboarding.UpdateService>());
+builder.Services.AddHostedService<Osampim.Api.Onboarding.DiscoveryResponder>();
 builder.Services.AddSingleton<Osampim.Shared.Abstractions.INotifier, SignalRNotifier>();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
@@ -177,7 +188,10 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 var app = builder.Build();
 
 // ---- Database: migrate + seed on start-up (branch servers have no DBA) ----
-if (app.Configuration.GetValue("Database:AutoMigrate", true))
+// "Osampim.Api.exe migrate" only updates the database and exits: the installer runs it before starting the service, so a long
+// upgrade cannot outlast Windows' service start-up wait, and any error shows in the installer window instead of a bare "cannot start".
+var migrateOnly = args.Length >= 1 && args[0] == "migrate";
+if (migrateOnly || app.Configuration.GetValue("Database:AutoMigrate", true))
 {
     using var scope = app.Services.CreateScope();
     var sp = scope.ServiceProvider;
@@ -197,6 +211,8 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
     foreach (var seeder in sp.GetServices<IModuleSeeder>().OrderBy(s => s.Order))
         await seeder.SeedAsync(sp, CancellationToken.None);
 }
+if (migrateOnly) { Console.WriteLine("The database is up to date."); return 0; }
+await SetupEndpoints.AnnounceAsync(app);
 
 if (app.Configuration.GetValue("Proxy:Enabled", false)) app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
@@ -223,6 +239,7 @@ app.UseStaticFiles();
 
 app.MapHealthChecks("/health").AllowAnonymous();
 SystemEndpoints.Map(app, modules);
+SetupEndpoints.Map(app);
 foreach (var module in modules) module.MapEndpoints(app);
 app.MapHub<NotificationsHub>("/hubs/notifications");
 // Guests' pages (booking site /book, QR menus /m/…) are a separate small page, so a phone scanning a table's code does not load the staff app.

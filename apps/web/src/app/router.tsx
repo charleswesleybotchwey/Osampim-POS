@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { RequireAuth, RequirePermission } from './guards'
+import { SetupPage } from '@/features/auth/SetupPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { PinLoginPage } from '@/features/auth/PinLoginPage'
 import { DeviceSetupPage } from '@/features/auth/DeviceSetupPage'
@@ -110,6 +111,7 @@ import { StockMovementReportPage, StockValueReportPage } from '@/features/report
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/setup', element: <SetupPage /> },
   { path: '/pin', element: <PinLoginPage /> },
   { path: '/device-setup', element: <DeviceSetupPage /> },
   { path: '/display', element: <CustomerDisplayPage /> },

@@ -10,6 +10,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table
 import { formatDateTime } from '@/lib/utils'
 import { useSession } from '@/stores/session'
 import { BusinessRules } from './BusinessRules'
+import { UpdatesCard } from './UpdatesCard'
 
 type BackupStatus = { lastRunAt?: string | null; nextRunAt?: string | null; lastFile?: string | null; lastError?: string | null; isStale: boolean
   offsiteTarget?: string | null; encrypted?: boolean; lastOffsiteAt?: string | null; lastOffsiteFile?: string | null; lastOffsiteBytes?: number | null; offsiteError?: string | null }
@@ -19,6 +20,7 @@ type Paged<T> = { items: T[]; totalCount: number }
 export function SystemPage() {
   const qc = useQueryClient()
   const canAudit = useSession((s) => s.has('system.audit.view'))
+  const canUpdate = useSession((s) => s.has('system.update'))
   const backups = useQuery({ queryKey: ['backups'], queryFn: () => get<BackupStatus>('/api/system/backups') })
   const audit = useQuery({ queryKey: ['audit'], enabled: canAudit, queryFn: () => get<Paged<AuditLog>>('/api/system/audit', { pageSize: 50 }) })
   const run = useMutation({
@@ -38,7 +40,8 @@ export function SystemPage() {
 
   return (
     <>
-      <PageHeader title="System" description="Business rules, backups and the audit trail." />
+      <PageHeader title="System" description="Updates, business rules, backups and the audit trail." />
+      {canUpdate && <UpdatesCard />}
       <BusinessRules />
       <Card className="mb-6">
         <CardHeader className="flex-row items-start justify-between space-y-0">

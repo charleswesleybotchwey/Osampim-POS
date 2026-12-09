@@ -24,22 +24,46 @@ access or phone installs. **For groups or hotels with dependable fibre:** option
 
 What you need: a Windows 10/11 PC (or server) that stays on, 8 GB RAM, SSD, on a UPS; the hotel Wi-Fi/LAN.
 
-1. Download the **osampim-server-windows** artifact from the latest green CI run (GitHub → Actions → the run →
-   Artifacts) and unzip it on the PC.
-2. Install **PostgreSQL 16** for Windows (postgresql.org/download/windows). Keep port 5432; note the password for
-   the `postgres` user.
-3. Open **Terminal (Admin)** in the unzipped `Osampim-Server` folder and run
-   `powershell -ExecutionPolicy Bypass -File .\install-server.ps1`
-   It creates the database and its own login, writes new secret keys, installs the **OsampimPos** Windows service
-   (starts with the PC, restarts itself after a crash), opens port 5000 to the private network, turns on nightly
-   backups (`C:\Osampim\Backups`) and prints the address and first admin password.
-4. In the router, give the PC a **fixed IP** (DHCP reservation). Staff open `http://<that-ip>:5000`.
-5. Tills: install the desktop app and enter the same address.
-6. Off-site copy of backups: the server encrypts each nightly backup and copies it off the PC once
-   `Backups.Offsite` is set (see "Cloud management and off-site backups" below). The installer prints a backup
-   passphrase the first time: store it off this PC. `backup.ps1 -Destination E:\OsampimBackups` still works for a USB disk.
+1. Download **Osampim-Setup-<version>.exe** (GitHub → Releases, or the **osampim-setup-windows** artifact of the
+   latest green CI run) and run it on the PC. Next, Next, Finish. It brings its own database (PostgreSQL 16, as the
+   Windows service **OsampimDb** on port 5433 or the next free one, data in `C:\Osampim\Data`), installs the
+   **OsampimPos** service (starts with the PC, restarts itself after a crash), opens the firewall to the private
+   network (TCP 5000, UDP 5001 for discovery) and turns on nightly backups (`C:\Osampim\Backups`).
+2. At the end it opens `http://localhost:5000`: the **set-up wizard** asks for the business name and creates the
+   owner account with the password you choose. There is no default password. From another device the wizard asks
+   for the set-up code in `C:\Osampim\Server\setup-code.txt` (removed when set-up is done).
+3. **Tills** (desktop app): on first start it looks for the server on the network and lists it; pick it, name the
+   till and tap **Ask to join**. **Phones and tablets**: in Settings → Terminals → **Connect a device**, scan the QR
+   code, name the device and ask to join. Either way the device shows a four-letter code; a manager sees the same
+   code in Settings → Terminals (and in the bell) and taps **Approve** — a new till numbered T01, T02… or a
+   replacement for an existing till. No keys to type.
+4. A fixed IP for the server PC is no longer required for tills: if the router gives it a new address, the desktop
+   app finds it again on its next start. Phones opened from the QR code use the address at that time, so a
+   **fixed IP (DHCP reservation)** is still worth setting for them.
+5. Off-site copy of backups: set `Backups.Offsite` in `C:\Osampim\Server\appsettings.Production.json` (see
+   "Cloud management and off-site backups" below). The off-site passphrase is in the same file
+   (`Backups.EncryptionPassphrase`): copy it somewhere safe off this PC. `backup.ps1 -Destination E:\OsampimBackups`
+   in `C:\Osampim\Setup` still works for a USB disk.
 
-Upgrade: unzip the newer package and run `install-server.ps1` again — settings and data are kept.
+**Updates.** Settings → System → **Updates** shows when a newer version is out (the server checks daily and tells
+the owner in the bell). **Update now** downloads the new setup program, checks its SHA-256 against the release
+feed, backs up the database and runs the setup silently; the server restarts in a minute or two and tills
+reconnect by themselves (they keep selling offline meanwhile). If the backup fails nothing is installed. Running a
+newer Osampim-Setup.exe by hand does the same. Permission `system.update` (Owner). The release feed is
+`https://github.com/<owner>/<repo>/releases/latest/download/update.json`, set at build time; another feed can be
+set with `Updates:FeedUrl` (https only, on `Updates:AllowedHosts`, GitHub by default). **The releases must be
+downloadable without signing in**: if the repository is private, publish releases from a public repository (or
+another https host listed in `Updates:AllowedHosts`) and point `Updates:FeedUrl` at it. To release: tag the commit
+`v0.24.0` and push the tag; CI builds the installer, installs it on a clean Windows machine to test it, and
+publishes it with `update.json`.
+
+**Uninstall** (Windows Settings → Apps) removes the program and the services but keeps the data
+(`C:\Osampim\Data`, `C:\Osampim\Backups`, `C:\Osampim\Server\appsettings.Production.json`); installing again
+picks them up.
+
+**Existing installs** (the zip package with PostgreSQL installed separately) upgrade with the same setup program:
+it keeps the settings and the existing database, and leaves the separate PostgreSQL in use. The zip package
+(**osampim-server-windows** artifact, `install-server.ps1 -PostgresPassword …`) remains for anyone who prefers it.
 
 Limits: browsers only allow installing the app and its offline mode on `https` addresses, so on plain
 `http://<ip>:5000` phones use it in the browser. The desktop app is not affected. Option 2 removes the limit.
@@ -89,8 +113,9 @@ latency, which is fine for this app.
 
 ## For every option
 
-- First login is `admin` with the printed password; the system makes you change it. Create named users for staff;
-  do not share the admin login.
+- There is no default password: the first visit opens the set-up wizard, which creates the owner account (cloud
+  installs that set `Seed__AdminPassword` get an `admin` account instead, which must change its password at first
+  login). Create named users for staff; do not share the owner login.
 - Keep the generated keys (`appsettings.Production.json` on Windows, `.env` on the cloud server) private and
   backed up with the data: without the database password a backup cannot be restored onto the same install.
 - Test a restore once before going live.

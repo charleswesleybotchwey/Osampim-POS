@@ -41,4 +41,8 @@
     <ProjectReference Include="..\Modules\Osampim.Modules.Events\Osampim.Modules.Events.csproj" />
     <ProjectReference Include="..\Modules\Osampim.Modules.Maintenance\Osampim.Modules.Maintenance.csproj" />
   </ItemGroup>
+  <!-- Sprint 5.4: CI passes -p:UpdateFeed=<release feed url>; the server reads it for its Update button. -->
+  <ItemGroup Condition="'$(UpdateFeed)' != ''">
+    <AssemblyMetadata Include="UpdateFeed" Value="$(UpdateFeed)" />
+  </ItemGroup>
 </Project>

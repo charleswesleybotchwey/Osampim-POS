@@ -1,5 +1,45 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Sprint 5.4 — Simpler set-up (added 9 Dec 2026)
+
+Asked for by the owner after 5.3: fewer steps to install the server and connect tills, no default password, updates from inside the app.
+
+### Backend
+- `Osampim.Infrastructure.Onboarding`: `SetupGate` (the wizard is open on the server PC itself; from elsewhere it needs the set-up code
+  written to `setup-code.txt` and the log), `SetupRules`, `JoinRequestStore` (requests in memory for 30 minutes; the device makes its own
+  key and only its hash is kept), `Discovery` (UDP 5001 probe and answer), `UpdateMath` (versions, feed checks: https on allowed hosts,
+  SHA-256).
+- No built-in admin: `Seed:AdminPassword` is empty by default (development, CI and scripted cloud installs still set it). `/api/setup`
+  names the business and property and creates the Super Administrator.
+- `/api/terminals/join` (anonymous, own rate limit), `/join/{id}/status`, `/join-requests` with approve (new till numbered T01, T02…, or
+  replacing an existing till's device) and decline (`org.terminals.manage`); managers are told in the inbox.
+- `DiscoveryResponder` answers the desktop app's broadcast (business name, server id, web port, version); off in cloud mode.
+- `UpdateService`: daily check of the release feed (`update.json`, set at build time with `-p:UpdateFeed=…`, or `Updates:FeedUrl`),
+  owners told once per version; install = download, checksum, backup, then the setup program run silently as a one-off Windows task.
+  `/api/system/update`, `/update/check`, `/update/install` (`system.update`); `/api/system/addresses` for the QR code.
+- `Osampim.Api.exe migrate` updates the database and exits (the installer runs it before starting the service); a Windows service now
+  works from its own folder (logs beside the program). Server version 0.23.0 (was a fixed 0.1.0).
+
+### Installer
+- `deploy/windows-installer/osampim.iss` (Inno Setup) with PostgreSQL 16 binaries: services `OsampimDb` (own port, from 5433) and
+  `OsampimPos`, firewall TCP 5000 and UDP 5001, nightly backups, then opens the wizard. Upgrades keep settings and data; uninstall keeps the
+  data. `install-server.ps1` gained `-SkipCopy -BundledPostgres -LogFile`; the zip package and external PostgreSQL still work.
+- CI job "Windows installer": builds it, installs it on a clean Windows runner, runs the wizard, signs in, checks discovery, upgrades over
+  itself; on a `v*` tag publishes the GitHub release with `update.json`.
+
+### Frontend
+- `/setup` wizard; sign-in sends a new server there.
+- "Connect this device": the desktop app lists the servers it finds; the device asks to join and shows a four-letter code until approved.
+  "I have a device key" keeps the old way. Desktop tills find the server again after it changes address.
+- Settings → Terminals: "Waiting to join" with Approve/Decline, and "Connect a device" (QR code of this server's address).
+- Settings → System → Updates. Desktop app 0.3.0 (`discover_servers`), web 0.23.0.
+
+### Notes
+- Releases must be downloadable without signing in for the Update button: with a private repository, publish releases from a public one
+  (or another https host in `Updates:AllowedHosts`).
+- Existing installs keep their accounts (the wizard never opens) and their external PostgreSQL; the Hotel Owner role on existing installs
+  needs `system.update` added under Settings → Roles (Super Administrator has it).
+
 ## Sprint 5.3 — Hardware and integrations (added 9 Dec 2026)
 
 Decisions: room locks through the lock vendor's own encoder program, run by the desktop app (keys tracked and voided at check-out); ZKTeco network push for time clocks (file import stays); rules are built by managers in the app (when–if–then, covering notification rules); UPS monitoring not needed (dropped).

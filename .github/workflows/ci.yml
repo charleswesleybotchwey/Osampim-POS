@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main, master, develop]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -82,6 +83,7 @@ jobs:
           Memberships__Worker: "false"
           Intelligence__Worker: "false"
           Intelligence__AllowLocalAi: "true"
+          Discovery__Enabled: "true"
         run: |
           dotnet run --project src/Osampim.Api -c Release > api.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5000/health && break; sleep 2; done
@@ -156,3 +158,123 @@ jobs:
           name: osampim-server-windows
           path: pkg/
           retention-days: 30
+
+  # Sprint 5.4: the one-click installer (Osampim-Setup-<version>.exe) with its own PostgreSQL. Built and then really installed on a
+  # clean Windows machine: set-up wizard, sign-in, discovery, and an upgrade over itself. A tag v<version> also publishes it as a
+  # GitHub release with update.json, which servers read for their Update button.
+  installer:
+    name: Windows installer
+    needs: [backend, web]
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      PG_ZIP: postgresql-16.6-1-windows-x64-binaries.zip
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - name: Version
+        shell: bash
+        run: |
+          v=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "Building $v"
+      - name: Build the web app
+        working-directory: apps/web
+        run: npm ci && npm run build
+      - name: Publish the server (self-contained)
+        shell: bash
+        run: |
+          dotnet publish src/Osampim.Api/Osampim.Api.csproj -c Release -r win-x64 --self-contained true -p:Version=$VERSION \
+            -p:UpdateFeed=https://github.com/${{ github.repository }}/releases/latest/download/update.json -o payload/server
+          cp -r apps/web/dist payload/server/wwwroot
+          mkdir -p payload/scripts && cp deploy/onsite-windows/install-server.ps1 deploy/onsite-windows/uninstall-server.ps1 deploy/onsite-windows/backup.ps1 payload/scripts/
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PG_ZIP }}
+          key: ${{ env.PG_ZIP }}
+      - name: Bundle PostgreSQL
+        shell: pwsh
+        run: |
+          if (-not (Test-Path $env:PG_ZIP)) { Invoke-WebRequest "https://get.enterprisedb.com/postgresql/$env:PG_ZIP" -OutFile $env:PG_ZIP }
+          Expand-Archive $env:PG_ZIP -DestinationPath pgx -Force
+          foreach ($d in "pgAdmin 4", "symbols", "doc", "include", "StackBuilder") { Remove-Item -Recurse -Force (Join-Path pgx\pgsql $d) -ErrorAction SilentlyContinue }
+          Move-Item pgx\pgsql payload\pgsql
+          "{0:N0} MB to install" -f ((Get-ChildItem payload -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$env:VERSION" "/DPayload=$PWD\payload" deploy\windows-installer\osampim.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+      - name: Install it, set it up, upgrade it
+        shell: pwsh
+        run: |
+          $setup = (Get-Item "deploy\windows-installer\output\Osampim-Setup-$env:VERSION.exe").FullName
+          function Install([string]$log) {
+            $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "setup exited $($p.ExitCode)" }
+            foreach ($i in 1..90) { try { Invoke-RestMethod http://localhost:5000/health | Out-Null; return } catch { Start-Sleep 2 } }
+            Get-Content C:\Osampim\Setup\install.log -ErrorAction SilentlyContinue; throw "the server did not answer"
+          }
+          function Login { Invoke-RestMethod -Method Post http://localhost:5000/api/auth/login -ContentType application/json -Body (@{ username = 'owner'; password = 'Owner12345' } | ConvertTo-Json) }
+
+          Install "$PWD\setup-1.log"
+          $s = Invoke-RestMethod http://localhost:5000/api/setup
+          if (-not $s.needed -or -not $s.local) { throw "expected the set-up wizard: $($s | ConvertTo-Json)" }
+          Invoke-RestMethod -Method Post http://localhost:5000/api/setup -ContentType application/json -Body (@{ businessName = 'CI Lodge'; propertyName = 'Main Property'; fullName = 'CI Owner'; username = 'owner'; password = 'Owner12345'; pin = '4321' } | ConvertTo-Json)
+          if (-not (Login).accessToken) { throw "the owner cannot sign in" }
+          if ((Invoke-RestMethod http://localhost:5000/api/setup).needed) { throw "the wizard is still open" }
+
+          $u = New-Object System.Net.Sockets.UdpClient; $u.Client.ReceiveTimeout = 5000
+          $probe = [Text.Encoding]::ASCII.GetBytes('OSAMPIM-DISCOVER-1'); [void]$u.Send($probe, $probe.Length, '127.0.0.1', 5001)
+          $from = $null; $answer = [Text.Encoding]::UTF8.GetString($u.Receive([ref]$from)); $answer
+          if ($answer -notmatch 'CI Lodge') { throw "discovery did not answer with the business name" }
+
+          Install "$PWD\setup-2.log"   # upgrade over itself: settings, database and accounts stay
+          if (-not (Login).accessToken) { throw "the owner cannot sign in after the upgrade" }
+          Get-Service OsampimPos, OsampimDb | Format-Table Name, Status, StartType
+      - name: Upload the installer
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: osampim-setup-windows
+          path: |
+            deploy/windows-installer/output/*.exe
+            setup-*.log
+            C:/Osampim/Setup/install.log
+            C:/Osampim/Server/logs/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Feed for the Update button
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $f = Get-Item "deploy\windows-installer\output\Osampim-Setup-$env:VERSION.exe"
+          [ordered]@{
+            version = $env:VERSION
+            url = "https://github.com/${{ github.repository }}/releases/download/v$env:VERSION/$($f.Name)"
+            sha256 = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            notes = ""
+            published = (Get-Date).ToUniversalTime().ToString("o")
+            size = $f.Length
+          } | ConvertTo-Json | Set-Content update.json -Encoding utf8NoBOM
+          Get-Content update.json
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            deploy/windows-installer/output/Osampim-Setup-${{ env.VERSION }}.exe
+            update.json
+

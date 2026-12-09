@@ -7,6 +7,6 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Authors>Osampim</Authors>
     <Product>Osampim POS</Product>
-    <Version>0.1.0</Version>
+    <Version>0.23.0</Version>
   </PropertyGroup>
 </Project>

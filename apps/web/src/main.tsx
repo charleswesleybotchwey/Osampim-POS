@@ -7,10 +7,13 @@ import { Providers } from './app/providers'
 import { router } from './app/router'
 import { initTheme } from './lib/theme'
 import { applyCachedBranding } from './lib/branding'
+import { findMovedServer } from './lib/discovery'
 
 initTheme()
 applyCachedBranding()
 registerSW({ immediate: true })
+// Desktop tills: if the server PC got a new address, find it again.
+void findMovedServer()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

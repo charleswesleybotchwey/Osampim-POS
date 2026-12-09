@@ -235,3 +235,7 @@ assert call("PUT", f"/catalogue/products/{p['id']}", {**save, "soldByWeight": Tr
 assert call("PUT", f"/catalogue/products/{p['id']}", {**save, "soldByWeight": p.get("soldByWeight", False)})["soldByWeight"] is False
 
 print("hardware and integrations smoke test passed")
+
+# Sprint 5.4: simpler set-up
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-onboarding.py"), run_name="__main__")
