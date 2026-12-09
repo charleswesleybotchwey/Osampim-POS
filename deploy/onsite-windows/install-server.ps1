@@ -91,6 +91,33 @@ $existing = if (Test-Path $settingsFile) { Get-Content $settingsFile -Raw | Conv
 $install = if ($existing -and $existing.Install) { $existing.Install } else { $null }
 $bundled = [bool]($install -and $install.BundledDatabase)
 
+# An earlier attempt can leave settings that point at a database that was never there (a PostgreSQL that is not on this PC), and every
+# later run would then fail the same way. With Osampim's own database in the installer, start afresh instead; the old settings are kept
+# beside the new ones. A PostgreSQL that is installed but stopped is started, never replaced.
+function Test-Port([int]$p) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try { $c.Connect("127.0.0.1", $p); return $true } catch { return $false } finally { $c.Close() }
+}
+if ($existing -and $BundledPostgres -and -not $bundled) {
+    $cs = [string]$existing.ConnectionStrings.Default
+    $csPort = if ($cs -match 'Port=(\d+)') { [int]$Matches[1] } else { 5432 }
+    if ($cs -match 'Host=(localhost|127\.0\.0\.1)\s*(;|$)' -and -not (Test-Port $csPort)) {
+        $pgServices = @(Get-Service 'postgresql*' -ErrorAction SilentlyContinue)
+        if ($pgServices.Count -gt 0) {
+            Write-Host "Starting PostgreSQL ($($pgServices[0].Name))..."
+            $pgServices | Where-Object { $_.Status -ne 'Running' } | ForEach-Object { Start-Service $_.Name -ErrorAction SilentlyContinue }
+            foreach ($i in 1..30) { if (Test-Port $csPort) { break }; Start-Sleep 1 }
+            if (-not (Test-Port $csPort)) { throw "PostgreSQL is installed but does not answer on port $csPort. Start it (services.msc) and run this again." }
+        } else {
+            $aside = "$settingsFile.old-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+            Move-Item $settingsFile $aside -Force
+            Write-Host "The earlier settings point at a PostgreSQL on port $csPort, and there is none on this PC."
+            Write-Host "Starting afresh with Osampim's own database. The old settings are kept as $(Split-Path $aside -Leaf)."
+            $existing = $null; $install = $null
+        }
+    }
+}
+
 # ---- Database ----
 if ($existing) {
     Write-Host "Existing installation found: keeping its settings and database."
