@@ -68,7 +68,7 @@ call("POST", f"/inventory/transfers/{t['id']}/approve", expect=403, token=annex)
 call("POST", f"/inventory/transfers/{t['id']}/approve")
 t = call("POST", f"/inventory/transfers/{t['id']}/issue", {"lines": None})
 assert t["status"] == "Issued", t
-assert any(x["id"] == t["id"] for x in call("GET", "/inventory/transfers", token=annex)), "the receiving branch sees what is on its way"
+assert any(x["id"] == t["id"] for x in call("GET", "/inventory/transfers?pageSize=200", token=annex)["items"]), "the receiving branch sees what is on its way"
 t = call("POST", f"/inventory/transfers/{t['id']}/receive", {"lines": None, "notes": "All there"}, token=annex)
 assert t["status"] == "Received" and t["lines"][0]["qtyReceived"] == 6, t
 stockB = call("GET", f"/inventory/stock?locationId={storeB['id']}")
