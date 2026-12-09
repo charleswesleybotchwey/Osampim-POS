@@ -9,7 +9,7 @@ export function applyTheme(theme: Theme) {
   const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches
   const dark = theme === 'dark' || (theme === 'system' && prefersDark)
   document.documentElement.classList.toggle('dark', dark)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f172a' : '#f8fafc')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1b2431' : '#f5f6fa')
 }
 
 export function setTheme(theme: Theme) {

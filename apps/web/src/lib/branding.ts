@@ -42,14 +42,16 @@ function apply(b: Branding) {
   try { localStorage.setItem(KEY, JSON.stringify(b)) } catch { /* private mode */ }
   document.title = b.productName
   const root = document.documentElement.style
-  if (b.primaryColor) { root.setProperty('--accent', b.primaryColor); root.setProperty('--accent-foreground', onColour(b.primaryColor)) }
-  else { root.removeProperty('--accent'); root.removeProperty('--accent-foreground') }
+  // The brand colour drives actions and highlights alike (buttons, the active menu item, accents).
+  const vars = ['--accent', '--primary', '--sidebar-active', '--ring']
+  if (b.primaryColor) { for (const v of vars) root.setProperty(v, b.primaryColor); root.setProperty('--accent-foreground', onColour(b.primaryColor)); root.setProperty('--primary-foreground', onColour(b.primaryColor)) }
+  else { for (const v of [...vars, '--accent-foreground', '--primary-foreground']) root.removeProperty(v) }
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (icon) { icon.href = logoSrc(b); icon.type = b.logoUrl ? '' : 'image/svg+xml' }
 }
 
 export function useBranding(): Branding {
-  const q = useQuery({ queryKey: ['branding'], queryFn: () => get<Branding>('/api/branding'), staleTime: 10 * 60_000, retry: 0 })
+  const q = useQuery({ queryKey: ['branding'], queryFn: async () => ({ ...DEFAULT, ...(await get<Partial<Branding>>('/api/branding')) }) as Branding, staleTime: 10 * 60_000, retry: 0 })
   const b = q.data ?? current
   useEffect(() => { if (q.data) apply(q.data) }, [q.data])
   return b

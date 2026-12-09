@@ -2,15 +2,16 @@ import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
-const badgeVariants = cva('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors', {
+/** Status labels in the kit's style: tinted pills on light, solid on dark. */
+const badgeVariants = cva('inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-bold transition-colors', {
   variants: {
     variant: {
-      default: 'border-transparent bg-primary text-primary-foreground',
-      secondary: 'border-transparent bg-secondary text-secondary-foreground',
-      accent: 'border-transparent bg-accent text-accent-foreground',
-      success: 'border-transparent bg-success/15 text-success',
-      warning: 'border-transparent bg-warning/20 text-foreground',
-      destructive: 'border-transparent bg-destructive/15 text-destructive',
+      default: 'border-transparent bg-primary/15 text-primary dark:bg-primary dark:text-primary-foreground',
+      secondary: 'border-transparent bg-secondary text-secondary-foreground dark:bg-muted-foreground/25',
+      accent: 'border-transparent bg-info/20 text-info dark:bg-info dark:text-white',
+      success: 'border-transparent bg-success/20 text-success dark:bg-success dark:text-white',
+      warning: 'border-transparent bg-warning/25 text-[#c96a12] dark:bg-warning dark:text-white',
+      destructive: 'border-transparent bg-destructive/20 text-destructive dark:bg-destructive dark:text-white',
       outline: 'text-foreground',
     },
   },

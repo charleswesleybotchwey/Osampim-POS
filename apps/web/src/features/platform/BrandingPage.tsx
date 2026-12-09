@@ -64,7 +64,7 @@ export function BrandingPage() {
         </div>
         <div className="space-y-3">
           <div className="text-sm font-medium">Logo</div>
-          <div className="flex aspect-square items-center justify-center rounded-xl border bg-sidebar p-6">
+          <div className="flex aspect-square items-center justify-center rounded-xl border bg-field p-6">
             <img src={preview} alt="Logo preview" className="max-h-full max-w-full object-contain" />
           </div>
           <div className="flex gap-2">
