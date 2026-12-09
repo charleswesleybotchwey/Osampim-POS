@@ -130,7 +130,7 @@ assert nxt["total"] == 250 and nxt["joiningFee"] == 0 and nxt["periodFrom"] > m[
 call("POST", f"{M}/members/{mid}/renew", expect=409)
 charge = call("POST", "/payments/charges", {"id": U(), "purpose": "Membership", "purposeId": nxt["id"], "purposeRef": nxt["number"], "amount": 250, "channel": "Link", "phone": None, "network": None})
 qs = urllib.parse.parse_qs(urllib.parse.urlparse(charge["checkoutUrl"]).query)
-call("POST", "/public/payments/simulated/pay", token="-", raw=True, form={"reference": qs["reference"][0], "return": "/"})
+call("POST", "/public/payments/simulated/pay", token="-", raw=True, form={"reference": qs["reference"][0]})   # no return address: the page just says paid
 m = call("POST", f"{M}/invoices/{nxt['id']}/charges/{charge['id']}/check")
 assert next(i for i in m["invoices"] if i["id"] == nxt["id"])["status"] == "Paid" and any(p["method"] == "Gateway" for p in m["payments"]), m
 time.sleep(2)
