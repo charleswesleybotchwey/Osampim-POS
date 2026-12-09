@@ -18,6 +18,7 @@ public sealed class OrganisationModule : IModule
     {
         services.AddModuleDbContext<OrganisationDbContext>(configuration, OrganisationDbContext.SchemaName);
         services.AddScoped<TerminalDirectory>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, TerminalSiteMetrics>();
         services.AddScoped<ITerminalDirectory>(sp => sp.GetRequiredService<TerminalDirectory>());
         services.AddScoped<IBranchDirectory>(sp => sp.GetRequiredService<TerminalDirectory>());
         services.AddScoped<OrganisationDirectories>();

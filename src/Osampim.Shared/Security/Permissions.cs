@@ -168,6 +168,10 @@ public static class Permissions
     public const string SecurityIncidents = "security.incidents";
     public const string SecurityVisitors = "security.visitors";
 
+    // Cloud (Sprint 4.5): owners' dashboards on the cloud hub, adding properties to it, linking this server to it
+    public const string CloudView = "cloud.view";
+    public const string CloudManage = "cloud.manage";
+
     // Reporting
     public const string ReportsView = "reports.view";
     public const string ReportsFinancial = "reports.financial";

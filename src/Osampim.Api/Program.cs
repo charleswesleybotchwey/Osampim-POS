@@ -18,6 +18,8 @@ using Osampim.Modules.Hr;
 using Osampim.Modules.Hr.Persistence;
 using Osampim.Modules.Vendors;
 using Osampim.Modules.Vendors.Persistence;
+using Osampim.Modules.Cloud;
+using Osampim.Modules.Cloud.Persistence;
 using Osampim.Modules.Payments;
 using Osampim.Modules.Payments.Persistence;
 using Osampim.Modules.Portal;
@@ -43,6 +45,15 @@ using Osampim.Modules.Sales.Persistence;
 using Osampim.Shared.Modules;
 using Serilog;
 
+// Sprint 4.5: "decrypt-backup <in.osenc> <out.dump>" turns an off-site backup back into a pg_restore file, without starting the server.
+if (args.Length >= 1 && args[0] == "decrypt-backup")
+{
+    if (args.Length < 3) { Console.Error.WriteLine("usage: decrypt-backup <backup.dump.osenc> <output.dump>"); return 2; }
+    var passphrase = Environment.GetEnvironmentVariable("Backups__EncryptionPassphrase");
+    if (string.IsNullOrEmpty(passphrase)) { Console.Write("Backup passphrase: "); passphrase = Console.ReadLine() ?? ""; }
+    return await Osampim.Infrastructure.Backups.BackupCrypto.DecryptFileAsync(args[1], args[2], passphrase);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Host: runs as a console app, a Windows Service, or in Docker ----
@@ -50,7 +61,7 @@ builder.Host.UseWindowsService(o => o.ServiceName = "Osampim POS Server");
 builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
 
 // ---- Modules (order matters only for seeding, handled by IModuleSeeder.Order) ----
-var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule(), new PaymentsModule() };
+var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule(), new PaymentsModule(), new CloudModule() };
 
 builder.Services.AddOsampimInfrastructure(builder.Configuration);
 foreach (var module in modules) module.ConfigureServices(builder.Services, builder.Configuration);
@@ -110,6 +121,8 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:PublicWrite", 15), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("public-assets", ctx => RateLimitPartition.GetFixedWindowLimiter("a:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:PublicAssets", 600), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("cloud", ctx => RateLimitPartition.GetFixedWindowLimiter("k:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Cloud", 120), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("channel", ctx => RateLimitPartition.GetFixedWindowLimiter("c:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Channel", 300), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
@@ -144,7 +157,7 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
     {
         sp.GetRequiredService<InfrastructureDbContext>(), sp.GetRequiredService<IdentityDbContext>(), sp.GetRequiredService<OrganisationDbContext>(),
         sp.GetRequiredService<CatalogueDbContext>(), sp.GetRequiredService<SalesDbContext>(), sp.GetRequiredService<InventoryDbContext>(),
-        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<PaymentsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
+        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<CloudDbContext>(), sp.GetRequiredService<PaymentsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
     };
     foreach (var context in contexts)
     {
@@ -189,3 +202,4 @@ app.MapFallbackToFile("stay/{**path}", "guest.html");
 app.MapFallbackToFile("index.html");
 
 app.Run();
+return 0;

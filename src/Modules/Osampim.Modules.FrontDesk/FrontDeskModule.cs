@@ -32,6 +32,7 @@ public sealed class FrontDeskModule : IModule
         services.AddScoped<IRoomBlocks, RoomBlocks>();
         services.AddScoped<IGuestDirectory, GuestDirectory>();
         services.AddScoped<GuestStayService>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, FrontDeskSiteMetrics>();
         services.AddScoped<IGuestStays>(sp => sp.GetRequiredService<GuestStayService>());
         services.AddScoped<IDomainEventHandler<GatewayChargeSucceeded>, GuestFolioPaymentHandler>();
         services.AddScoped<IOnlineReservations, OnlineReservations>();

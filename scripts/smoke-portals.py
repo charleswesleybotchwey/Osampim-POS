@@ -209,3 +209,6 @@ e = call("GET", f"{H}/employees/{ea['id']}")
 assert e["phone"] == "0244000999" and e["payMethod"] == "MobileMoney" and e["momoNumber"] == "0551230000" and "Kwame" in e["emergencyContact"], e
 call("PUT", "/settings", {"branchId": None, "values": {"frontdesk.stay_link_on_checkin": "false"}})
 print("portals smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-cloud.py"), run_name="__main__")

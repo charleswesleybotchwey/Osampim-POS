@@ -39,6 +39,15 @@ services:
       Backups__Enabled: "true"
       Backups__Directory: /app/backups
       Backups__KeepDays: ${BACKUP_KEEP_DAYS:-30}
+      Backups__EncryptionPassphrase: ${BACKUP_PASSPHRASE:-}
+      Backups__Offsite__Provider: ${OFFSITE_PROVIDER:-None}
+      Backups__Offsite__Endpoint: ${OFFSITE_ENDPOINT:-}
+      Backups__Offsite__Region: ${OFFSITE_REGION:-us-east-1}
+      Backups__Offsite__Bucket: ${OFFSITE_BUCKET:-}
+      Backups__Offsite__AccessKey: ${OFFSITE_ACCESS_KEY:-}
+      Backups__Offsite__SecretKey: ${OFFSITE_SECRET_KEY:-}
+      Backups__Offsite__Prefix: ${OFFSITE_PREFIX:-osampim}
+      Deployment__Mode: ${DEPLOYMENT_MODE:-Cloud}
     expose:
       - "5000"
     volumes:

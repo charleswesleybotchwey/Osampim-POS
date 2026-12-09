@@ -84,6 +84,8 @@ import { CorporatesPage, GuestsPage, RatePlansPage, RoomTypesPage, RoomsPage } f
 import { FrontOfficePage } from '@/features/frontdesk/FrontOfficePage'
 import { CashierPage, NightAuditPage } from '@/features/frontdesk/NightAuditPage'
 import { InvoicesPage } from '@/features/frontdesk/InvoicesPage'
+import { AlertsPage as CloudAlertsPage, CloudLayout, OverviewPage as CloudOverviewPage, PropertiesPage, SitePage as CloudSitePage } from '@/features/cloud/CloudPages'
+import { CloudLinkPage } from '@/features/cloud/LinkPage'
 import { GuestRequestsPage } from '@/features/frontdesk/GuestStay'
 import { FloorPlanPage } from '@/features/settings/FloorPlanPage'
 import { TipsReportPage } from '@/features/reports/TipsPage'
@@ -108,6 +110,22 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <DashboardPage /> },
           { path: '/sync', element: <SyncPage /> },
+          {
+            element: <RequirePermission permission="cloud.view" />,
+            children: [
+              {
+                path: '/cloud',
+                element: <CloudLayout />,
+                children: [
+                  { index: true, element: <Navigate to="overview" replace /> },
+                  { path: 'overview', element: <CloudOverviewPage /> },
+                  { path: 'alerts', element: <CloudAlertsPage /> },
+                  { path: 'sites/:id', element: <CloudSitePage /> },
+                  { element: <RequirePermission permission="cloud.manage" />, children: [{ path: 'properties', element: <PropertiesPage /> }] },
+                ],
+              },
+            ],
+          },
           {
             element: <RequirePermission permission="inventory.view" />,
             children: [
@@ -402,6 +420,7 @@ export const router = createBrowserRouter([
                   { path: 'users', element: <UsersPage /> },
                   { path: 'roles', element: <RolesPage /> },
                   { path: 'system', element: <SystemPage /> },
+                  { element: <RequirePermission permission="cloud.manage" />, children: [{ path: 'cloud', element: <CloudLinkPage /> }] },
                 ],
               },
             ],

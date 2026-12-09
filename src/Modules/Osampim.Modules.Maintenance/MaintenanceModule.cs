@@ -20,6 +20,7 @@ public sealed class MaintenanceModule : IModule
         services.AddScoped<AssetService>();
         services.AddScoped<TicketService>();
         services.AddScoped<PlanningService>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, MaintenanceSiteMetrics>();
         services.AddScoped<Osampim.Shared.Domain.IDomainEventHandler<Osampim.Modules.FrontDesk.Contracts.GuestIssueReported>, GuestIssueHandler>();
     }
 

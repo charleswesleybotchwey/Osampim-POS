@@ -17,6 +17,7 @@ public sealed class HrModule : IModule
     {
         services.AddModuleDbContext<HrDbContext>(configuration, HrDbContext.SchemaName);
         services.AddScoped<HrContext>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, HrSiteMetrics>();
         services.AddScoped<EmployeeService>();
         services.AddScoped<AttendanceService>();
         services.AddScoped<LeaveService>();

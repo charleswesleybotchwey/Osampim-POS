@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils'
 import { getTheme, setTheme, type Theme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { post } from '@/lib/api'
+import { get, post } from '@/lib/api'
+import { useQuery } from '@tanstack/react-query'
 import { stopHub } from '@/lib/signalr'
 import { useState } from 'react'
 
@@ -98,7 +99,8 @@ export function OnlineBadge({ className }: { className?: string }) {
 export function AppShell() {
   const has = useSession((s) => s.has)
   const user = useSession((s) => s.user)
-  const items = NAV.filter((n) => !n.permission || has(n.permission))
+  const info = useQuery({ queryKey: ['system-info'], queryFn: () => get<{ cloudHub?: boolean }>('/api/system/info'), staleTime: 10 * 60_000 })
+  const items = NAV.filter((n) => (!n.permission || has(n.permission)) && (!n.hubOnly || info.data?.cloudHub === true))
 
   return (
     <div className="flex min-h-dvh">

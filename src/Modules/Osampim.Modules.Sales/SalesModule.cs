@@ -24,6 +24,7 @@ public sealed class SalesModule : IModule
         services.AddScoped<HappyHourService>();
         services.AddScoped<IModuleSeeder, SalesSeeder>();
         services.AddScoped<SalesReportService>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, SalesSiteMetrics>();
         services.AddScoped<Osampim.Modules.Sales.Events.ISalesLedger, SalesLedger>();
         services.AddScoped<Osampim.Modules.Sales.Events.ISalesDocuments, SalesDocuments>();
     }

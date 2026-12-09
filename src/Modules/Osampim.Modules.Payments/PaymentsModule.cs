@@ -31,6 +31,7 @@ public sealed class PaymentsModule : IModule
         services.AddScoped<EInvoiceService>();
         services.AddScoped<IFiscalReceipts>(sp => sp.GetRequiredService<EInvoiceService>());
         services.AddScoped<PaymentsAdmin>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, PaymentsSiteMetrics>();
         services.AddScoped<EInvoiceEventsHandler>();
         services.AddScoped<IDomainEventHandler<OrderClosed>>(sp => sp.GetRequiredService<EInvoiceEventsHandler>());
         services.AddScoped<IDomainEventHandler<OrderRefunded>>(sp => sp.GetRequiredService<EInvoiceEventsHandler>());

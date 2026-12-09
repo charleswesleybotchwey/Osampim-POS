@@ -1,5 +1,23 @@
 # Phase 4 — Digital expansion: status
 
+## Sprint 4.5 — Cloud management (added 9 Dec 2026)
+
+### Backend
+- New `Cloud` module (schema `cloud`, migration `20261213100000_Initial`): on the hub (`Deployment:Mode = Cloud`) properties (`sites`, key hash only), daily snapshots, alerts; on a property, its link to the hub (`hub_links`).
+- `ISiteMetricsSource` (Shared) implemented by Sales, FrontDesk, Payments, Maintenance, HR, Events, Organisation (terminals) and Portal: each reports its own figures for a business day and live "now" figures, filtering by company and branch itself (no user).
+- Property side: link with the hub's address and site key (checked with the hub; https only except this machine), then every 5 minutes a heartbeat (version, backups, live figures, background backlog) and today's and yesterday's figures, plus the last 30 days once, 7 at a time. Errors are kept on the link and shown in Settings → Cloud.
+- Hub side: site keys (`osk_…`, SHA-256 stored, fixed-time compare), ingest with limits, owners' overview and property pages (occupancy, ADR, RevPAR, average bill and total takings worked out from sums), alerts opened, updated and cleared automatically (offline, backups failed/stale, no or failing off-site copy, sync failures, background backlog, unrecorded gateway money, overdue maintenance, short tills, heavy voids), acknowledging, new keys, cutting off. Permissions `cloud.view`, `cloud.manage`.
+- Off-site backups: each nightly dump is encrypted (AES-256-GCM in 1 MiB chunks, PBKDF2-SHA256 key from `Backups:EncryptionPassphrase`; tampering, truncation and wrong passphrases detected) and copied to a folder or S3-compatible storage (SigV4 signing written here), with pruning that always keeps the newest 3; never sent unencrypted. `decrypt-backup` command; `test-offsite` endpoint; status on the backups page and in the heartbeat.
+- Tests: keys, hub address rules, backfill, derived figures, alert rules, occupancy rule, encryption round trips and tamper/truncation/wrong-passphrase cases, the AWS SigV4 example signature, S3 list parsing and pruning, off-site settings — 154 passing. CI smoke `scripts/smoke-cloud.py` (this server as hub and linked property; folder off-site with a test file) runs after the portals smoke.
+
+### Frontend
+- **All properties** (on the hub only): overview with takings, outlet sales, rooms sold, till variance, 14-day takings chart, needs-attention list and a row per property (online state, figures, 14-day spark, backup state); property page with takings and occupancy charts, sales by outlet and payment method, live state, backups, alerts and figures by day; alerts; properties (add with key shown once, rename, new key, cut off).
+- Settings → Cloud: link to the hub, status, send now, stop. Settings → System: off-site copy status and Test.
+
+### Notes
+- CI: `ci-workflow.yml` adds `CloudDbContext` and runs with `Deployment__Mode=Cloud`, `Cloud__Worker=false` and a folder off-site destination; copy it to `.github/workflows/ci.yml`.
+- Cloud server (Option 4): `.env` gains `BACKUP_PASSPHRASE`, `OFFSITE_*`, `DEPLOYMENT_MODE=Cloud` on new installs; `restore.sh` takes `.osenc` files. Windows installer generates and keeps a backup passphrase and keeps `Backups.Offsite`.
+
 ## Sprint 4.4 — Guest and staff portals (added 9 Dec 2026)
 
 ### Backend

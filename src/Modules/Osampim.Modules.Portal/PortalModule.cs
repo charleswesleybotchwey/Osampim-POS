@@ -26,6 +26,7 @@ public sealed class PortalModule : IModule
         services.AddScoped<EnquiryService>();
         services.AddScoped<QrService>();
         services.AddScoped<StayPortalService>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, PortalSiteMetrics>();
         services.AddScoped<ChannelService>();
         services.AddScoped<PortalUpkeep>();
         services.AddScoped<PortalEventsHandler>();

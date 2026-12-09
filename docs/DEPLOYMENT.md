@@ -35,8 +35,9 @@ What you need: a Windows 10/11 PC (or server) that stays on, 8 GB RAM, SSD, on a
    backups (`C:\Osampim\Backups`) and prints the address and first admin password.
 4. In the router, give the PC a **fixed IP** (DHCP reservation). Staff open `http://<that-ip>:5000`.
 5. Tills: install the desktop app and enter the same address.
-6. Off-site copy of backups: `backup.ps1 -Destination E:\OsampimBackups` (USB/NAS/OneDrive folder); schedule it
-   daily in Task Scheduler.
+6. Off-site copy of backups: the server encrypts each nightly backup and copies it off the PC once
+   `Backups.Offsite` is set (see "Cloud management and off-site backups" below). The installer prints a backup
+   passphrase the first time: store it off this PC. `backup.ps1 -Destination E:\OsampimBackups` still works for a USB disk.
 
 Upgrade: unzip the newer package and run `install-server.ps1` again — settings and data are kept.
 
@@ -77,10 +78,10 @@ latency, which is fine for this app.
    It installs Docker and the firewall (SSH, HTTP, HTTPS only), writes `.env` with new random passwords, builds and
    starts PostgreSQL (not reachable from the internet), the app, and Caddy, which gets and renews the HTTPS
    certificate by itself. At the end it prints the address and the first admin password.
-3. Backups run every night at 02:30 into `deploy/cloud-vps/backups` (30 days kept). Copy them off the server,
-   e.g. to a Hetzner Storage Box with `rsync`, or enable Hetzner's server backups.
+3. Backups run every night at 02:30 into `deploy/cloud-vps/backups` (30 days kept). Set the `OFFSITE_*` lines in
+   `.env` and `docker compose up -d` to also send each one, encrypted, to S3-compatible storage (below).
 4. Updates: `bash update.sh` (takes a backup, pulls, rebuilds, restarts; migrations run on start).
-   Restore: `bash restore.sh backups/<file>.dump`.
+   Restore: `bash restore.sh backups/<file>.dump` (or an off-site `<file>.dump.osenc` copied into `backups/`).
 5. Switching from the free sslip.io address to your own domain later: point the domain's A record at the server,
    then run `bash setup.sh pos.myhotel.com` again (keeps passwords and data). Users then open the new address.
 
@@ -95,6 +96,43 @@ latency, which is fine for this app.
 - Test a restore once before going live.
 
 ---
+
+## Cloud management and off-site backups — Sprint 4.5
+
+**The owners' hub.** One server runs with `Deployment:Mode = Cloud` (the cloud server of Option 4 does by default):
+owners sign in there and see every property under **All properties** — today's takings, outlet sales, rooms sold,
+ADR/RevPAR, till variances, 14-day trends, each property's backups and live state, and alerts (server not heard from
+for 30 minutes, backups failed or stale, off-site copies failing, tills short, heavy voids, till operations failing to
+sync, gateway money not recorded). The hub can be a property's own server too.
+
+**Linking a property.** On the hub: All properties → Properties → Add property; it shows a key once. On that
+property's server: Settings → Cloud, enter the hub's address (https) and the key. The server then reports every
+5 minutes (`Cloud:PushMinutes`): a heartbeat and its figures for today and yesterday, and works back through the
+last 30 days once. Only figures and health go up; no guest or staff details, and nothing comes down. The server
+needs outbound https to the hub only. A leaked key: Properties → New key (the old one stops at once), then enter the
+new key on the property. Hub settings: `cloud.offline_minutes` (30), `cloud.alert_cash_short` (50), `cloud.alert_backlog` (500).
+Owners and General Managers get `cloud.view`/`cloud.manage` on new installs; on existing ones add them in Settings → Roles.
+
+**Encrypted off-site backups.** After each nightly `pg_dump` the server encrypts the dump (AES-256-GCM, key from
+`Backups:EncryptionPassphrase` via PBKDF2) and copies it off the property, then deletes off-site copies older than
+`Backups:Offsite:KeepDays` (90; the newest 3 are always kept). Nothing is sent unencrypted: without a passphrase of
+16+ characters the copy is refused and reported. The passphrase is not stored in the database (the database is
+what is being backed up) — keep it in the owner's password manager.
+
+```json
+"Backups": {
+  "EncryptionPassphrase": "<32 random characters>",
+  "Offsite": { "Provider": "S3", "Endpoint": "https://s3.eu-central-003.backblazeb2.com", "Region": "eu-central-003",
+               "Bucket": "myhotel-backups", "AccessKey": "…", "SecretKey": "…", "Prefix": "ada", "KeepDays": 90 }
+}
+```
+
+`Provider`: `None`, `Folder` (`Path`: a NAS share, USB disk or synced OneDrive/Google Drive folder) or `S3` (Backblaze
+B2, Cloudflare R2, Wasabi, AWS S3, MinIO). Give the storage key access to that bucket only; with B2/S3 turn on object
+lock or versioning so a compromised server cannot delete old copies. Settings → System → Test writes, lists and
+deletes an encrypted test file. Restoring: download the `.osenc` file, then
+`Osampim.Api.exe decrypt-backup <file>.dump.osenc <file>.dump` (Windows, in the install folder, with the passphrase)
+or `bash restore.sh backups/<file>.dump.osenc` on the cloud server, and `pg_restore` as usual.
 
 ## Payment gateways and GRA E-VAT — Sprint 4.3
 

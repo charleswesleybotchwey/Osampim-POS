@@ -11,6 +11,7 @@ const TABS = [
   { to: 'users', label: 'Users', permission: 'identity.users.view' },
   { to: 'roles', label: 'Roles', permission: 'identity.users.view' },
   { to: 'system', label: 'System', permission: 'system.backups.manage' },
+  { to: 'cloud', label: 'Cloud', permission: 'cloud.manage' },
 ]
 
 export function SettingsLayout() {

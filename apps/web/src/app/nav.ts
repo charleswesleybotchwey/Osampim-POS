@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, WalletCards, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, WalletCards, Building2, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -7,6 +7,8 @@ export interface NavItem {
   permission?: string
   /** show in the phone bottom bar */
   mobile?: boolean
+  /** only on the owners' cloud hub (Deployment:Mode = Cloud) */
+  hubOnly?: boolean
 }
 
 /**
@@ -16,6 +18,7 @@ export interface NavItem {
  */
 export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
+  { to: '/cloud', label: 'All properties', icon: Building2, permission: 'cloud.view', hubOnly: true },
   { to: '/pos', label: 'Sell', icon: ShoppingCart, permission: 'sales.sell', mobile: true },
   { to: '/kitchen', label: 'Kitchen', icon: ChefHat, permission: 'sales.kitchen.view' },
   { to: '/frontdesk', label: 'Front desk', icon: BedDouble, permission: 'frontdesk.view' },

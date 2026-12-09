@@ -48,7 +48,7 @@ docs/SRS.md (requirements), docs/DATA-MODEL.md (ERD), docs/PERMISSIONS.md (matri
 ```
 
 * **Branch mode** (default): the on-site server is authoritative for that branch. Terminals talk to it over Wi-Fi/LAN. No internet required.
-* **Cloud mode**: same binary, flagged `Deployment:Mode=Cloud`. Receives sync batches from branches, serves HQ users, never writes to branch data except configuration pushed down (prices, menus, users).
+* **Cloud mode**: same binary, flagged `Deployment:Mode=Cloud`. The owners' hub (Sprint 4.5): branches link to it with a site key and report daily figures, breakdowns and health over HTTPS (Cloud module, `ISiteMetricsSource` in each module); it serves owners' dashboards and alerts and never writes to branch data. Pushing configuration down (prices, menus, users) is planned with multi-branch (Phase 5).
 * **Standalone** (small property): the server and one terminal on the same PC.
 
 ## 5. Modules

@@ -422,6 +422,26 @@ Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api
 
 Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
 
+### Sprint 4.5 — Cloud management (`/api/cloud`)
+
+Property servers to the hub (no user; `Authorization: Bearer osk_…` site key; rate limit `RateLimits:Cloud`, 120/min): `POST /api/cloud/ingest/hello` → `{siteId, siteName, company}`;
+`POST /ingest/heartbeat` `{appVersion, branchName, branchCode, currency, timeZone, sentAt, now: {"now.*": n}, backup: {lastRunAt, nextRunAt, lastError, offsiteTarget, encrypted, lastOffsiteAt, offsiteError}}`;
+`POST /ingest/snapshots` `{snapshots: [{date, metrics: {"sales.total": n, …}, breakdowns: [{key, label, value}]}]}` (≤ 40 days; a day sent again replaces it). 401 for a missing, wrong, replaced or cut-off key; 404 when the server is not a hub.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /overview?date= | cloud.view | every active property's figures for the day (with occupancy, ADR, RevPAR, average bill, total takings worked out), totals, open alerts, 14-day trend |
+| GET | /sites/{id}?from=&to= | cloud.view | daily series (30 days by default), totals, the last day's breakdowns, health, alerts |
+| GET / POST | /alerts?open=&siteId=, /alerts/{id}/ack | cloud.view | alerts open and clear themselves; acknowledging records who saw it |
+| GET / POST / PUT | /sites, /sites/{id} | cloud.manage | add (returns the key once) / rename |
+| POST | /sites/{id}/key, /sites/{id}/revoke | cloud.manage | new key (old one stops; restores a cut-off property) / cut off |
+| GET / PUT / DELETE | /link | cloud.manage | this server's link: `{hubUrl, key}` checks both with the hub, then reports at once |
+| POST | /link/push | cloud.manage | report now |
+
+Figures (`ISiteMetricsSource` per module): sales.total/bills/covers/tax/discounts/refunds/refund_count/voids/void_total, cash.variance/sessions/short_sessions, rooms.total/available/out_of_order/occupied/revenue/revenue_estimated/other_revenue/arrivals/departures, payments.gateway/gateway_fees/gateway_count, events.held/received, online.bookings/booking_value, maint.reported/resolved, staff.attended/late; breakdowns sales.outlet and sales.method; live: now.open_bills, in_house, guest_requests_open, folio_balance, gateway_unapplied, maint_open/overdue/urgent, staff_on_duty, terminals, terminals_seen, offline_pending, offline_failed, guest_orders_waiting, outbox_backlog.
+
+`POST /api/system/backups/test-offsite` (system.backups.manage) writes, lists and deletes an encrypted test file off-site; `GET /api/system/backups` adds `offsiteTarget, encrypted, lastOffsiteAt, lastOffsiteFile, lastOffsiteBytes, offsiteError`; `GET /api/system/info` adds `cloudHub`.
+
 ### Sprint 4.4 — Guest and staff portals
 
 Guest stay page (public, rate-limited; the 22-character link made at check-in is the only key; works while in house and 3 days after check-out, read-only then):

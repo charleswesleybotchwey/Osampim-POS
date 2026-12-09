@@ -61,6 +61,11 @@ if ($existing) {
     $adminPassword = "Adm-" + (New-Secret 8)
 }
 
+# ---- Off-site backups (Sprint 4.5): the passphrase that encrypts them, and where they go (kept from an earlier install) ----
+$backupPassphrase = if ($existing -and $existing.Backups -and $existing.Backups.EncryptionPassphrase) { $existing.Backups.EncryptionPassphrase } else { New-Secret 32 }
+$newPassphrase = -not ($existing -and $existing.Backups -and $existing.Backups.EncryptionPassphrase)
+$offsite = if ($existing -and $existing.Backups -and $existing.Backups.Offsite) { $existing.Backups.Offsite } else { @{ Provider = "None" } }
+
 # ---- Files ----
 if (Get-Service $ServiceName -ErrorAction SilentlyContinue) { Write-Host "Stopping the running server..."; Stop-Service $ServiceName -Force; Start-Sleep 2 }
 New-Item -ItemType Directory -Force -Path $InstallDir, $BackupDir | Out-Null
@@ -70,7 +75,7 @@ $settings = [ordered]@{
     ConnectionStrings = @{ Default = $connection }
     Jwt = @{ Key = $jwtKey }
     Kestrel = @{ Endpoints = @{ Http = @{ Url = "http://0.0.0.0:$Port" } } }
-    Backups = @{ Enabled = $true; Directory = $BackupDir; PgDumpPath = $pgDump; KeepDays = 30 }
+    Backups = [ordered]@{ Enabled = $true; Directory = $BackupDir; PgDumpPath = $pgDump; KeepDays = 30; EncryptionPassphrase = $backupPassphrase; Offsite = $offsite }
     Swagger = @{ Enabled = $false }
     Seed = @{ CompanyName = $CompanyName }
 }
@@ -101,4 +106,6 @@ if ($ok) { Write-Host "Osampim is running." -ForegroundColor Green } else { Writ
 foreach ($ip in $ips) { Write-Host "  Open on any device on this network:  http://${ip}:$Port" }
 if ($adminPassword) { Write-Host "  First login:  admin / $adminPassword   (write it down; you will be asked to change it)" -ForegroundColor Cyan }
 Write-Host "  Nightly backups: $BackupDir  (copy them to a USB drive or cloud folder with backup.ps1)"
+if ($newPassphrase) { Write-Host "  Backup passphrase: $backupPassphrase   (store it OFF this PC, e.g. in the owner's password manager: off-site backups cannot be restored without it)" -ForegroundColor Cyan }
+Write-Host "  Off-site copies: set Backups.Offsite in $settingsFile (see DEPLOYMENT.md), then Settings > System > Test."
 Write-Host "  Give this PC a fixed IP address in the router so the address does not change."

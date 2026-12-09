@@ -18,6 +18,7 @@ public sealed class EventsModule : IModule
         services.AddModuleDbContext<EventsDbContext>(configuration, EventsDbContext.SchemaName);
         services.AddScoped<EventsContext>();
         services.AddScoped<EventService>();
+        services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, EventsSiteMetrics>();
         services.AddScoped<SetupService>();
     }
 

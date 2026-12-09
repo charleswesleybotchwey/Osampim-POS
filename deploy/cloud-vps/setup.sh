@@ -35,6 +35,18 @@ POSTGRES_PASSWORD=$(openssl rand -hex 24)
 JWT_KEY=$(openssl rand -hex 48)
 ADMIN_PASSWORD=Adm-$(openssl rand -hex 6)
 BACKUP_KEEP_DAYS=30
+# Encrypts the backups sent off this server. Keep a copy elsewhere: without it they cannot be restored.
+BACKUP_PASSPHRASE=$(openssl rand -hex 24)
+# Off-site copies (S3-compatible: Backblaze B2, Cloudflare R2, Wasabi, AWS). Leave OFFSITE_PROVIDER=None to keep backups on this server only.
+OFFSITE_PROVIDER=None
+OFFSITE_ENDPOINT=
+OFFSITE_REGION=us-east-1
+OFFSITE_BUCKET=
+OFFSITE_ACCESS_KEY=
+OFFSITE_SECRET_KEY=
+OFFSITE_PREFIX=osampim
+# Cloud = this server is also the owners' hub that other properties report to.
+DEPLOYMENT_MODE=Cloud
 ENV
   chmod 600 .env
 elif [ -n "${1:-}" ]; then
@@ -64,3 +76,4 @@ else
 fi
 echo "First login:  admin / $ADMIN_PASSWORD   (you will be asked to change it)"
 echo "This password is also in $(pwd)/.env (ADMIN_PASSWORD). Daily backups go to $(pwd)/backups."
+grep -q '^BACKUP_PASSPHRASE=' .env && echo "Backup passphrase (copy it somewhere safe, off this server): $(grep '^BACKUP_PASSPHRASE=' .env | cut -d= -f2)"
