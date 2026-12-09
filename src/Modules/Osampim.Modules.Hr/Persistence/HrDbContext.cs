@@ -28,6 +28,10 @@ public sealed class HrDbContext : ModuleDbContext
     public DbSet<Appraisal> Appraisals => Set<Appraisal>();
     public DbSet<AppraisalScore> AppraisalScores => Set<AppraisalScore>();
     public DbSet<StaffMeal> Meals => Set<StaffMeal>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<AnnouncementRead> AnnouncementReads => Set<AnnouncementRead>();
+    public DbSet<ShiftSwap> Swaps => Set<ShiftSwap>();
+    public DbSet<ProfileChange> ProfileChanges => Set<ProfileChange>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -197,6 +201,51 @@ public sealed class HrDbContext : ModuleDbContext
             b.Property(x => x.Note).HasMaxLength(128);
             b.HasIndex(x => new { x.EmployeeId, x.Date });
             b.HasIndex(x => new { x.CompanyId, x.Date });
+        });
+        mb.Entity<Announcement>(b =>
+        {
+            b.ToTable("announcements"); b.HasKey(x => x.Id);
+            b.Property(x => x.Department).HasMaxLength(64);
+            b.Property(x => x.Title).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+            b.Property(x => x.PublishedByName).HasMaxLength(128).IsRequired();
+            b.HasIndex(x => new { x.CompanyId, x.PublishedAt });
+        });
+        mb.Entity<AnnouncementRead>(b =>
+        {
+            b.ToTable("announcement_reads"); b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.AnnouncementId, x.EmployeeId }).IsUnique();
+            b.HasIndex(x => x.EmployeeId);
+        });
+        mb.Entity<ShiftSwap>(b =>
+        {
+            b.ToTable("shift_swaps"); b.HasKey(x => x.Id);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Reason).HasMaxLength(256).IsRequired();
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.DecidedByName).HasMaxLength(128);
+            b.Property(x => x.DecisionNote).HasMaxLength(256);
+            b.HasIndex(x => new { x.CompanyId, x.Status });
+            b.HasIndex(x => x.RequesterId);
+            b.HasIndex(x => x.ColleagueId);
+        });
+        mb.Entity<ProfileChange>(b =>
+        {
+            b.ToTable("profile_changes"); b.HasKey(x => x.Id);
+            b.Property(x => x.Phone).HasMaxLength(32);
+            b.Property(x => x.Email).HasMaxLength(128);
+            b.Property(x => x.Address).HasMaxLength(256);
+            b.Property(x => x.EmergencyContact).HasMaxLength(256);
+            b.Property(x => x.BankName).HasMaxLength(64);
+            b.Property(x => x.BankAccount).HasMaxLength(64);
+            b.Property(x => x.MomoNumber).HasMaxLength(32);
+            b.Property(x => x.PayMethod).HasMaxLength(16);
+            b.Property(x => x.Note).HasMaxLength(256);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.DecidedByName).HasMaxLength(128);
+            b.Property(x => x.DecisionNote).HasMaxLength(256);
+            b.HasIndex(x => new { x.CompanyId, x.Status });
+            b.HasIndex(x => x.EmployeeId);
         });
     }
 }

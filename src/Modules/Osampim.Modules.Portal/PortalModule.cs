@@ -25,6 +25,7 @@ public sealed class PortalModule : IModule
         services.AddScoped<BookingService>();
         services.AddScoped<EnquiryService>();
         services.AddScoped<QrService>();
+        services.AddScoped<StayPortalService>();
         services.AddScoped<ChannelService>();
         services.AddScoped<PortalUpkeep>();
         services.AddScoped<PortalEventsHandler>();

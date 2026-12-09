@@ -265,3 +265,6 @@ ov = call("GET", f"{P}/overview")
 assert ov["provider"] == "Simulated" and ov["evatMode"] == "simulate" and ov["paidToday"] >= 5 and ov["invoicesSignedToday"] >= 2, ov
 call("PUT", "/settings", {"branchId": None, "values": {"payments.require_gateway_momo": "false"}})
 print("payments smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-portals.py"), run_name="__main__")

@@ -62,7 +62,7 @@ public sealed class IdentitySeeder : IModuleSeeder
                 Permissions.HrSelfService, Permissions.AttendanceClock, Permissions.LeaveRequest)),
             ["HR Manager"] = ("Employees, attendance, rosters, leave, payroll preparation", P(
                 Permissions.HrView, Permissions.EmployeesManage, Permissions.AttendanceManage, Permissions.AttendanceClock, Permissions.RostersManage, Permissions.LeaveRequest, Permissions.LeaveApprove, Permissions.HrSelfService,
-                Permissions.PayrollRun, Permissions.PayrollView, Permissions.UsersView, Permissions.UsersManage, Permissions.SecurityIncidents, Permissions.ReportsView, Permissions.ReportsExport, Permissions.OrganisationView)),
+                Permissions.PayrollRun, Permissions.PayrollView, Permissions.UsersView, Permissions.UsersManage, Permissions.AnnouncementsManage, Permissions.SecurityIncidents, Permissions.ReportsView, Permissions.ReportsExport, Permissions.OrganisationView)),
             ["Housekeeper"] = ("Room cleaning tasks, inspections, minibar, lost and found, laundry", P(
                 Permissions.HousekeepingView, Permissions.HousekeepingTasks, Permissions.HousekeepingAssign, Permissions.HousekeepingInspect, Permissions.HousekeepingMinibar, Permissions.LostFound, Permissions.LaundryManage,
                 Permissions.FrontDeskView, Permissions.InventoryView, Permissions.InventoryTransferRequest, Permissions.RequisitionCreate, Permissions.MaintenanceTicketCreate, Permissions.HrSelfService, Permissions.AttendanceClock, Permissions.LeaveRequest)),

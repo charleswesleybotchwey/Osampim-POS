@@ -63,7 +63,8 @@ public sealed class SiteService
     }
 
     private static SiteDto ToDto(Site s, string code, string? url) => new(s.Id, s.BranchId, code, s.Title, s.Tagline, s.About, s.Address, s.Phone, s.Email, s.WhatsApp, s.HeroImageUrl,
-        s.AccentColor, s.BookingEnabled, s.HoldHours, s.PaymentInstructions, s.Terms, s.EnquiriesEnabled, s.QrEnabled, s.QrOrdering, s.QrSendToKitchen, s.UpdatedAt, s.UpdatedByName, url);
+        s.AccentColor, s.BookingEnabled, s.HoldHours, s.PaymentInstructions, s.Terms, s.EnquiriesEnabled, s.QrEnabled, s.QrOrdering, s.QrSendToKitchen, s.UpdatedAt, s.UpdatedByName, url,
+        s.WifiName, s.WifiPassword, s.CheckoutTime, s.RoomServiceOutletId);
 
     public async Task<Result<SiteDto>> SaveAsync(SaveSiteRequest r, CancellationToken ct)
     {
@@ -74,7 +75,8 @@ public sealed class SiteService
         if (!string.IsNullOrWhiteSpace(r.Email) && !PortalMath.IsEmail(r.Email.Trim())) return Error.Validation("The e-mail address does not look right.");
         var lengths = new (string? Value, int Max, string Name)[] { (r.Title, 128, "Title"), (r.Tagline, 256, "Tagline"), (r.About, 4000, "About"), (r.Address, 256, "Address"),
             (r.Phone, 32, "Phone"), (r.Email, 128, "E-mail"), (r.WhatsApp, 32, "WhatsApp"), (r.HeroImageUrl, 512, "Cover picture"), (r.PaymentInstructions, 1000, "Payment instructions"),
-            (r.Terms, 4000, "Terms") };
+            (r.Terms, 4000, "Terms"), (r.WifiName, 64, "Wi-Fi name"), (r.WifiPassword, 64, "Wi-Fi password") };
+        if (!string.IsNullOrWhiteSpace(r.CheckoutTime) && !TimeOnly.TryParseExact(r.CheckoutTime.Trim(), "HH:mm", out _)) return Error.Validation("Write the check-out time as HH:mm, e.g. 11:00.");
         foreach (var (value, max, field) in lengths)
             if (value?.Trim().Length > max) return Error.Validation($"{field} is too long (at most {max} characters).");
         if (r.BookingEnabled && string.IsNullOrWhiteSpace(r.PaymentInstructions))
@@ -82,12 +84,15 @@ public sealed class SiteService
 
         var branch = await _ctx.BranchAsync(r.BranchId, ct);
         if (await _ctx.Branches.FindAsync(branch, ct) is not { } info || info.CompanyId != _ctx.CompanyId) return Error.NotFound("Branch");
+        if (r.RoomServiceOutletId is { } rso && !(await _ctx.Branches.ListOutletsAsync(branch, ct)).Any(o => o.OutletId == rso && o.IsActive))
+            return Error.Validation("Room service must come from an open outlet of this branch.");
         var s = await _db.Sites.FirstOrDefaultAsync(x => x.BranchId == branch, ct);
         if (s is null) { s = new Site { CompanyId = _ctx.CompanyId, BranchId = branch }; _db.Sites.Add(s); }
         s.Title = r.Title.Trim(); s.Tagline = Clean(r.Tagline); s.About = Clean(r.About); s.Address = Clean(r.Address); s.Phone = Clean(r.Phone); s.Email = Clean(r.Email)?.ToLowerInvariant();
         s.WhatsApp = Clean(r.WhatsApp); s.HeroImageUrl = Clean(r.HeroImageUrl); s.AccentColor = Clean(r.AccentColor); s.BookingEnabled = r.BookingEnabled; s.HoldHours = r.HoldHours;
         s.PaymentInstructions = Clean(r.PaymentInstructions); s.Terms = Clean(r.Terms); s.EnquiriesEnabled = r.EnquiriesEnabled; s.QrEnabled = r.QrEnabled; s.QrOrdering = r.QrOrdering;
-        s.QrSendToKitchen = r.QrSendToKitchen; s.UpdatedAt = _ctx.Now; s.UpdatedByName = await _ctx.UserNameAsync(ct);
+        s.QrSendToKitchen = r.QrSendToKitchen; s.WifiName = Clean(r.WifiName); s.WifiPassword = Clean(r.WifiPassword); s.CheckoutTime = Clean(r.CheckoutTime);
+        s.RoomServiceOutletId = r.RoomServiceOutletId; s.UpdatedAt = _ctx.Now; s.UpdatedByName = await _ctx.UserNameAsync(ct);
         await _db.SaveChangesAsync(ct);
         return ToDto(s, info.Code, await _ctx.PublicUrlAsync(branch, ct));
     }

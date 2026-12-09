@@ -19,7 +19,7 @@ import { QrImage } from '@/features/hr/shared'
 import { useBookingDialogs } from '@/features/frontdesk/BookingDialogs'
 import type { Outlet } from '@/features/settings/types'
 import { ImageField, copy, fmtDay, fmtWhen, printQrCards, publicBase, useSite } from './shared'
-import type { BookingState, Enquiry, EnquiryStatus, OnlineBooking, Overview, QrPoint, Site } from './types'
+import type { BookingState, Enquiry, EnquiryStatus, GuideCategory, GuideEntry, OnlineBooking, Overview, QrPoint, Site } from './types'
 
 // ================= overview =================
 
@@ -282,6 +282,7 @@ export function SitePage() {
 
 function SiteForm({ site, can }: { site: Site; can: boolean }) {
   const qc = useQueryClient()
+  const outlets = useQuery({ queryKey: ['outlets'], queryFn: () => get<Outlet[]>('/api/outlets') })
   const [f, setF] = useState(site)
   const set = (p: Partial<Site>) => setF({ ...f, ...p })
   const save = useMutation({
@@ -324,6 +325,21 @@ function SiteForm({ site, can }: { site: Site; can: boolean }) {
               <SwitchField label="Take enquiries" hint="Events, group stays and questions, followed up under Enquiries." checked={f.enquiriesEnabled} onCheckedChange={(v) => set({ enquiriesEnabled: v })} />
             </Card>
             <Card className="space-y-3 p-5">
+              <h2 className="font-semibold">Guests' stay page</h2>
+              <p className="text-sm text-muted-foreground">In-house guests get a private link at check-in: requests, their bill, room service and the <Link className="underline underline-offset-2" to="/online/guide">hotel guide</Link>.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Wi-Fi name"><Input maxLength={64} value={f.wifiName ?? ''} onChange={(e) => set({ wifiName: e.target.value || null })} /></Field>
+                <Field label="Wi-Fi password"><Input maxLength={64} value={f.wifiPassword ?? ''} onChange={(e) => set({ wifiPassword: e.target.value || null })} /></Field>
+                <Field label="Check-out time"><Input type="time" value={f.checkoutTime ?? ''} onChange={(e) => set({ checkoutTime: e.target.value || null })} /></Field>
+                <Field label="Room service from" hint="Orders land in that outlet's guest orders, marked with the room.">
+                  <Select value={f.roomServiceOutletId ?? ''} onChange={(e) => set({ roomServiceOutletId: e.target.value || null })}>
+                    <option value="">No room service online</option>
+                    {outlets.data?.filter((o) => o.isActive && o.branchId === site.branchId).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </Select>
+                </Field>
+              </div>
+            </Card>
+            <Card className="space-y-3 p-5">
               <h2 className="font-semibold">Table QR codes</h2>
               <SwitchField label="QR menus in use" checked={f.qrEnabled} onCheckedChange={(v) => set({ qrEnabled: v })} />
               <SwitchField label="Guests can order" hint="Off: menu only, plus call a waiter and ask for the bill." checked={f.qrOrdering} onCheckedChange={(v) => set({ qrOrdering: v })} />
@@ -333,6 +349,95 @@ function SiteForm({ site, can }: { site: Site; can: boolean }) {
           </div>
         </fieldset>
       </form>
+    </>
+  )
+}
+
+const GUIDE_SECTIONS: { value: GuideCategory; label: string; example: string }[] = [
+  { value: 'Hotel', label: 'At the hotel', example: 'Breakfast: served in the Garden Restaurant, 6:30 to 10:00.' },
+  { value: 'Dining', label: 'Eating and drinking', example: 'Our pick for grilled tilapia: a short walk along the river.' },
+  { value: 'Wellness', label: 'Wellness', example: 'Pool open 7:00 to 19:00; towels at the pool bar.' },
+  { value: 'Transport', label: 'Getting around', example: 'Airport transfer: GHS 250 one way; ask the desk a day ahead.' },
+  { value: 'Explore', label: 'Things to do nearby', example: 'Canopy walk at Kakum, about 40 minutes by car.' },
+  { value: 'Emergency', label: 'In an emergency', example: 'Nearest hospital, police and fire numbers.' },
+]
+const EMPTY_GUIDE = { category: 'Hotel' as GuideCategory, title: '', body: '', hours: '', phone: '', url: '', sortOrder: 0, isActive: true }
+
+/** The digital concierge: what guests read on their stay page, by section. */
+export function GuidePage() {
+  const qc = useQueryClient()
+  const can = useSession((s) => s.has('portal.manage'))
+  const q = useQuery({ queryKey: ['portal-guide'], queryFn: () => get<GuideEntry[]>('/api/portal/guide') })
+  const [edit, setEdit] = useState<GuideEntry | 'new' | null>(null)
+  const [f, setF] = useState(EMPTY_GUIDE)
+  const begin = (g: GuideEntry | 'new') => {
+    setEdit(g)
+    setF(g === 'new' ? EMPTY_GUIDE : { category: g.category, title: g.title, body: g.body, hours: g.hours ?? '', phone: g.phone ?? '', url: g.url ?? '', sortOrder: g.sortOrder, isActive: g.isActive })
+  }
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { ...f, hours: f.hours || null, phone: f.phone || null, url: f.url || null }
+      return edit === 'new' ? post<GuideEntry>('/api/portal/guide', body) : put<GuideEntry>(`/api/portal/guide/${(edit as GuideEntry).id}`, body)
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['portal-guide'] }); setEdit(null); toast.success('Saved') },
+    onError: (e) => toast.error(e.message),
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => del(`/api/portal/guide/${id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['portal-guide'] }); setEdit(null); toast.success('Removed') },
+    onError: (e) => toast.error(e.message),
+  })
+  const section = GUIDE_SECTIONS.find((x) => x.value === f.category)!
+  return (
+    <>
+      <PageHeader title="Hotel guide" description="Hotel information and local tips on every in-house guest's stay page. Wi-Fi and check-out time are set under Booking site."
+        actions={can && <Button onClick={() => begin('new')}>Add entry</Button>} />
+      {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
+        (q.data ?? []).length === 0 ? (
+          <Card className="p-6 text-sm text-muted-foreground">Nothing yet. Start with what guests ask the desk most: breakfast times, the pool, the airport transfer, a good place to eat.</Card>
+        ) : (
+          <div className="space-y-6">
+            {GUIDE_SECTIONS.filter((sec) => q.data!.some((g) => g.category === sec.value)).map((sec) => (
+              <section key={sec.value}>
+                <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{sec.label}</h2>
+                <div className="divide-y divide-border rounded-lg border border-border">
+                  {q.data!.filter((g) => g.category === sec.value).map((g) => (
+                    <button key={g.id} type="button" disabled={!can} onClick={() => begin(g)} className="flex w-full items-start justify-between gap-4 px-4 py-3 text-left hover:bg-muted/40 disabled:cursor-default">
+                      <div className="min-w-0"><div className="font-medium">{g.title}</div><p className="line-clamp-2 text-sm text-muted-foreground">{g.body}</p></div>
+                      <div className="shrink-0 text-right text-sm">{g.hours && <div>{g.hours}</div>}{!g.isActive && <Badge variant="outline">Hidden</Badge>}</div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )
+      )}
+      {edit && (
+        <Dialog open onOpenChange={(o) => !o && setEdit(null)}>
+          <DialogContent title={edit === 'new' ? 'New guide entry' : 'Edit guide entry'}>
+            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+              <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+                <Field label="Section"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as GuideCategory })}>{GUIDE_SECTIONS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}</Select></Field>
+                <Field label="Order"><Input type="number" min={0} max={999} value={f.sortOrder} onChange={(e) => setF({ ...f, sortOrder: Number(e.target.value) })} /></Field>
+              </div>
+              <Field label="Title"><Input required maxLength={128} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+              <Field label="Text"><Textarea required rows={5} maxLength={2000} placeholder={section.example} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Hours (optional)"><Input maxLength={64} placeholder="7:00 to 22:00" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} /></Field>
+                <Field label="Phone (optional)"><Input maxLength={32} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+              </div>
+              <Field label="Web address (optional)"><Input type="url" maxLength={512} placeholder="https://" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
+              <SwitchField label="Show to guests" checked={f.isActive} onCheckedChange={(v) => setF({ ...f, isActive: v })} />
+              <DialogFooter>
+                {edit !== 'new' && <Button type="button" variant="ghost" className="mr-auto text-destructive" loading={remove.isPending} onClick={() => remove.mutate(edit.id)}><Trash2 /> Remove</Button>}
+                <Button type="button" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button>
+                <Button type="submit" loading={save.isPending}>Save</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   )
 }

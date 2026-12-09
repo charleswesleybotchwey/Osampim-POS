@@ -121,17 +121,17 @@ On Windows use environment variables (`Payments__Provider`, `Payments__Paystack_
 
 ## Booking site, QR menus and channel managers — Sprint 4.2
 
-Guests reach these from the internet, so the server needs a public https address (Option 2's tunnel, Option 4, or a reverse proxy) and that address in Settings → System → `crm.messaging.public_url` (e.g. `https://book.yourhotel.com`). Booking messages, the guest's link and the QR codes all use it.
+Guests reach these from the internet, so the server needs a public https address (Option 2's tunnel, Option 4, or a reverse proxy) and that address in Settings → System → `crm.messaging.public_url` (e.g. `https://book.yourhotel.com`). Booking messages, the guest's link, the QR codes and the in-house guest's stay page link (Sprint 4.4) all use it. Set `frontdesk.stay_link_on_checkin` = true to send that link by SMS/e-mail at check-in; the desk can also show it as a QR code or send it from the folio (Guest link).
 
 Only these paths need to be public; keep everything else (staff app, `/api/*` for staff, `/hubs`) on the hotel network or behind the VPN:
 
 ```
-/book  /book/*  /m/*  /guest.html  /assets/*  /favicon.svg
+/book  /book/*  /m/*  /stay/*  /guest.html  /assets/*  /favicon.svg
 /api/public/*                (includes the payment gateway callbacks, Sprint 4.3)
 /api/channel/v1/*            (only if a channel manager connects)
 ```
 
-With nginx in front: `location ~ ^/(book|m/|guest\.html|assets/|favicon\.svg|api/public/|api/channel/v1/) { proxy_pass http://127.0.0.1:5000; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }` and `location / { return 404; }` on the public name, with `Proxy:Enabled=true` so rate limits see the guest's address. The guests' pages are a separate small page (`guest.html`), so a phone scanning a table loads about 0.5 MB and none of the staff app.
+With nginx in front: `location ~ ^/(book|m/|stay/|guest\.html|assets/|favicon\.svg|api/public/|api/channel/v1/) { proxy_pass http://127.0.0.1:5000; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }` and `location / { return 404; }` on the public name, with `Proxy:Enabled=true` so rate limits see the guest's address. The guests' pages are a separate small page (`guest.html`), so a phone scanning a table loads about 0.5 MB and none of the staff app.
 
 Limits per address (appsettings `RateLimits`): `Public` 120, `PublicWrite` 15 (bookings, enquiries, table orders), `PublicAssets` 600 (pictures), `Channel` 300 requests a minute. Background work (releasing unpaid holds, closing unanswered table requests after 3 hours, sending channel webhooks) runs every 30 seconds; `Portal:Worker=false` switches it off (Online → Channel manager → Activity → Send waiting now runs it by hand).
 

@@ -42,6 +42,7 @@ export interface Site {
   id: string | null; branchId: string; branchCode: string; title: string; tagline: string | null; about: string | null; address: string | null; phone: string | null; email: string | null
   whatsApp: string | null; heroImageUrl: string | null; accentColor: string | null; bookingEnabled: boolean; holdHours: number; paymentInstructions: string | null; terms: string | null
   enquiriesEnabled: boolean; qrEnabled: boolean; qrOrdering: boolean; qrSendToKitchen: boolean; updatedAt: string | null; updatedByName: string | null; publicUrl: string | null
+  wifiName: string | null; wifiPassword: string | null; checkoutTime: string | null; roomServiceOutletId: string | null
 }
 export interface ImageRef { id: string; url: string; fileName: string; contentType: string; size: number; uploadedAt: string }
 export interface QrPoint { id: string; outletId: string; tableId: string | null; kind: QrKind; label: string; token: string; path: string; isActive: boolean; createdAt: string }
@@ -63,3 +64,7 @@ export interface Mapping { kind: MappingKind; externalCode: string; internalId: 
 export interface Push { id: string; topic: string; fromDate: string | null; toDate: string | null; reservationId: string | null; status: PushStatus; attempts: number; nextAttemptAt: string; lastError: string | null; responseCode: number | null; createdAt: string; sentAt: string | null }
 export interface ChannelLog { id: string; action: string; externalReference: string | null; ok: boolean; message: string; reservationId: string | null; at: string }
 export interface Overview { pendingRequests: number; heldBookings: number; bookingsToday: number; newEnquiries: number; activeChannels: number; failedPushes: number; siteReady: boolean; bookingEnabled: boolean; qrEnabled: boolean }
+
+/** The hotel guide shown on guests' stay pages. */
+export type GuideCategory = 'Hotel' | 'Dining' | 'Wellness' | 'Transport' | 'Explore' | 'Emergency'
+export interface GuideEntry { id: string; branchId: string; category: GuideCategory; title: string; body: string; hours: string | null; phone: string | null; url: string | null; sortOrder: number; isActive: boolean; updatedAt: string; updatedByName: string | null }

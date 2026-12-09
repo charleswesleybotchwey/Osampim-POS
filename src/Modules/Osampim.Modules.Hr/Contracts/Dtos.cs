@@ -84,3 +84,23 @@ public sealed record RecordMealRequest(Guid Id, Guid? EmployeeId, string? Employ
 public sealed record MeDto(EmployeeDto Employee, IReadOnlyList<LeaveBalanceDto> Leave, IReadOnlyList<LeaveRequestDto> LeaveRequests, IReadOnlyList<AttendanceDto> Attendance,
     IReadOnlyList<RosterCellDto> Roster, IReadOnlyList<ShiftDto> Shifts, IReadOnlyList<PayslipDto> Payslips, IReadOnlyList<LoanDto> Loans, IReadOnlyList<AppraisalDto> Appraisals,
     bool ClockedIn);
+
+// ---------- Sprint 4.4: staff portal ----------
+public sealed record AnnouncementDto(Guid Id, string Title, string Body, string? Department, Guid? BranchId, bool Pinned, bool RequiresAck, DateTimeOffset PublishedAt, string PublishedByName,
+    DateOnly? ExpiresOn, DateTimeOffset? ReadAt, DateTimeOffset? AcknowledgedAt, int Readers, int Acknowledged, int Audience);
+public sealed record SaveAnnouncementRequest(string Title, string Body, string? Department, Guid? BranchId, bool Pinned, bool RequiresAck, DateOnly? ExpiresOn);
+public sealed record AnnouncementReaderDto(Guid EmployeeId, string Name, string Department, DateTimeOffset? ReadAt, DateTimeOffset? AcknowledgedAt);
+
+public sealed record ColleagueDto(Guid Id, string Name, string Department, string Position);
+public sealed record ShiftSwapDto(Guid Id, string Kind, DateOnly Date, Guid RequesterId, string RequesterName, string? RequesterShift, Guid ColleagueId, string ColleagueName, string? ColleagueShift,
+    string Department, string Reason, string Status, DateTimeOffset RequestedAt, DateTimeOffset? AnsweredAt, string? DecidedByName, DateTimeOffset? DecidedAt, string? DecisionNote);
+public sealed record CreateSwapRequest(string Kind, DateOnly Date, Guid ColleagueId, string Reason);
+
+public sealed record ProfileChangeDto(Guid Id, Guid EmployeeId, string EmployeeName, string Department, string? Phone, string? Email, string? Address, string? EmergencyContact, string? BankName,
+    string? BankAccount, string? MomoNumber, string? PayMethod, string? Note, string Status, DateTimeOffset RequestedAt, string? DecidedByName, DateTimeOffset? DecidedAt, string? DecisionNote,
+    IReadOnlyList<string> Changes);
+/// <summary>Only the fields being changed are sent; blank ones are left as they are.</summary>
+public sealed record CreateProfileChangeRequest(string? Phone, string? Email, string? Address, string? EmergencyContact, string? BankName, string? BankAccount, string? MomoNumber, string? PayMethod, string? Note);
+
+public sealed record StaffPortalDto(IReadOnlyList<AnnouncementDto> Announcements, int Unread, IReadOnlyList<ShiftSwapDto> Swaps, IReadOnlyList<ProfileChangeDto> ProfileChanges,
+    IReadOnlyList<ColleagueDto> Colleagues);

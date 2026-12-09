@@ -186,4 +186,32 @@ public static class HrMath
             var times = g.Select(x => x.At).OrderBy(x => x).ToList();
             return (g.Key.Employee, times[0], times.Count > 1 && (times[^1] - times[0]).TotalMinutes >= 1 ? times[^1] : (DateTime?)null);
         }).OrderBy(x => x.Employee).ThenBy(x => x.Item2).ToList();
+
+    // ================= Sprint 4.4: staff portal =================
+
+    /// <summary>Why a swap or cover cannot be asked for, given both people's shifts that day (null = off), or null when it can.</summary>
+    public static string? SwapProblem(Domain.SwapKind kind, Guid? mine, Guid? theirs) => kind switch
+    {
+        Domain.SwapKind.Swap when mine is null => "You are off that day; ask a colleague to cover instead.",
+        Domain.SwapKind.Swap when theirs is null => "Your colleague is off that day; ask them to cover instead.",
+        Domain.SwapKind.Swap when mine == theirs => "You are both on the same shift that day.",
+        Domain.SwapKind.Cover when mine is null => "You are not rostered that day.",
+        Domain.SwapKind.Cover when theirs is not null => "Your colleague is already working that day; ask for a swap instead.",
+        _ => null
+    };
+
+    /// <summary>The shifts each person has after the swap: exchanged, or for a cover the colleague takes the shift and the requester is off.</summary>
+    public static (Guid? Requester, Guid? Colleague) SwapResult(Domain.SwapKind kind, Guid? mine, Guid? theirs) =>
+        kind == Domain.SwapKind.Swap ? (theirs, mine) : (null, mine);
+
+    /// <summary>What a details change would change, in words (fields left blank, or equal to what is on file, change nothing).</summary>
+    public static IReadOnlyList<string> ProfileChanges(Domain.Employee e, Domain.ProfileChange c)
+    {
+        var list = new List<string>();
+        void Check(string label, string? now, string? asked) { if (asked is not null && !string.Equals(now?.Trim(), asked.Trim(), StringComparison.Ordinal)) list.Add($"{label}: {(string.IsNullOrWhiteSpace(now) ? "—" : now)} → {asked}"); }
+        Check("Phone", e.Phone, c.Phone); Check("E-mail", e.Email, c.Email); Check("Address", e.Address, c.Address); Check("Emergency contact", e.EmergencyContact, c.EmergencyContact);
+        Check("Bank", e.BankName, c.BankName); Check("Account number", e.BankAccount, c.BankAccount); Check("Mobile money number", e.MomoNumber, c.MomoNumber);
+        Check("Paid by", e.PayMethod.ToString(), c.PayMethod);
+        return list;
+    }
 }

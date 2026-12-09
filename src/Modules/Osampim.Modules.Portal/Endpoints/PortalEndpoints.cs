@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Osampim.Modules.FrontDesk.Contracts;
 using Osampim.Modules.Portal.Domain;
 using Osampim.Modules.Portal.Dtos;
 using Osampim.Modules.Portal.Services;
@@ -49,6 +50,23 @@ public static class PortalEndpoints
         p.MapGet("/qr/{token}", async (string token, QrService s, CancellationToken ct) => (await s.PublicAsync(token, ct)).ToHttp()).RequireRateLimiting("public");
         p.MapPost("/qr/{token}/requests", async (string token, PublicRequestInput r, QrService s, CancellationToken ct) =>
             (await s.SubmitAsync(token, r, ct)).ToHttp(v => Results.Created($"/api/public/qr/{token}/requests/{v.Id}", v))).RequireRateLimiting("public-write");
+        // The in-house guest's stay page (Sprint 4.4): the link given at check-in is the only key.
+        p.MapGet("/stay/{token}", async (string token, StayPortalService s, CancellationToken ct) => (await s.ViewAsync(token, ct)).ToHttp()).RequireRateLimiting("public");
+        p.MapPost("/stay/{token}/requests", async (string token, GuestRequestInput r, StayPortalService s, CancellationToken ct) => (await s.RequestAsync(token, r, ct)).ToHttp())
+            .RequireRateLimiting("public-write");
+        p.MapPost("/stay/{token}/requests/{id:guid}/cancel", async (string token, Guid id, StayPortalService s, CancellationToken ct) => (await s.CancelRequestAsync(token, id, ct)).ToHttp())
+            .RequireRateLimiting("public-write");
+        p.MapPut("/stay/{token}/dnd", async (string token, PublicDndRequest r, StayPortalService s, CancellationToken ct) => (await s.DoNotDisturbAsync(token, r.On, ct)).ToHttp())
+            .RequireRateLimiting("public-write");
+        p.MapPost("/stay/{token}/pay", async (string token, PublicPayRequest r, StayPortalService s, CancellationToken ct) => (await s.PayAsync(token, r, ct)).ToHttp())
+            .RequireRateLimiting("public-write");
+        p.MapGet("/stay/{token}/pay/{chargeId:guid}", async (string token, Guid chargeId, StayPortalService s, CancellationToken ct) => (await s.PayStatusAsync(token, chargeId, ct)).ToHttp())
+            .RequireRateLimiting("public");
+        p.MapPost("/stay/{token}/pay/{chargeId:guid}/otp", async (string token, Guid chargeId, PublicOtpRequest r, StayPortalService s, CancellationToken ct) =>
+            (await s.PayOtpAsync(token, chargeId, r, ct)).ToHttp()).RequireRateLimiting("public-write");
+        p.MapGet("/stay/{token}/menu", async (string token, StayPortalService s, CancellationToken ct) => (await s.MenuAsync(token, ct)).ToHttp()).RequireRateLimiting("public");
+        p.MapPost("/stay/{token}/orders", async (string token, PublicRoomServiceRequest r, StayPortalService s, CancellationToken ct) => (await s.OrderAsync(token, r, ct)).ToHttp())
+            .RequireRateLimiting("public-write");
         p.MapGet("/qr/{token}/requests/{id:guid}", async (string token, Guid id, string? k, QrService s, CancellationToken ct) => (await s.StatusAsync(token, id, k, ct)).ToHttp())
             .RequireRateLimiting("public");
     }
@@ -65,6 +83,11 @@ public static class PortalEndpoints
         g.MapPut("/site", async (SaveSiteRequest r, SiteService s, CancellationToken ct) => (await s.SaveAsync(r, ct)).ToHttp()).RequireAuthorization(M);
         g.MapGet("/images", async (SiteService s, CancellationToken ct) => Results.Ok(await s.ImagesAsync(ct)));
         g.MapPost("/images", async (UploadImageRequest r, SiteService s, CancellationToken ct) => (await s.UploadAsync(r, ct)).ToHttp());
+
+        g.MapGet("/guide", async (Guid? branchId, StayPortalService s, CancellationToken ct) => Results.Ok(await s.GuideAsync(branchId, ct))).RequireAuthorization(V);
+        g.MapPost("/guide", async (SaveGuideEntryRequest r, StayPortalService s, CancellationToken ct) => (await s.SaveGuideAsync(null, r, ct)).ToHttp()).RequireAuthorization(M);
+        g.MapPut("/guide/{id:guid}", async (Guid id, SaveGuideEntryRequest r, StayPortalService s, CancellationToken ct) => (await s.SaveGuideAsync(id, r, ct)).ToHttp()).RequireAuthorization(M);
+        g.MapDelete("/guide/{id:guid}", async (Guid id, StayPortalService s, CancellationToken ct) => (await s.DeleteGuideAsync(id, ct)).ToHttp()).RequireAuthorization(M);
 
         g.MapGet("/qr", async (Guid outletId, QrService s, CancellationToken ct) => (await s.PointsAsync(outletId, ct)).ToHttp()).RequireAuthorization(Q);
         g.MapPost("/qr/generate", async (GenerateQrRequest r, QrService s, CancellationToken ct) => (await s.GenerateAsync(r, ct)).ToHttp()).RequireAuthorization(Q);

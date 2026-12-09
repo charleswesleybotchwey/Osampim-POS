@@ -22,6 +22,7 @@ public sealed class HrModule : IModule
         services.AddScoped<LeaveService>();
         services.AddScoped<PayrollService>();
         services.AddScoped<PeopleService>();
+        services.AddScoped<StaffPortalService>();
         services.AddScoped<IModuleSeeder, HrSeeder>();
     }
 

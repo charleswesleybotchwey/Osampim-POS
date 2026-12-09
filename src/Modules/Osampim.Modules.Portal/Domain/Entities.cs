@@ -2,7 +2,8 @@ using Osampim.Shared.Domain;
 
 namespace Osampim.Modules.Portal.Domain;
 
-public enum QrKind { Table = 1, Pickup = 2 }
+/// <summary>RoomService: the hidden point behind room-service orders from guests' stay pages (one per outlet; it has no public code).</summary>
+public enum QrKind { Table = 1, Pickup = 2, RoomService = 3 }
 public enum RequestKind { Order = 1, CallWaiter = 2, Bill = 3 }
 public enum RequestStatus { Pending = 1, Accepted = 2, Rejected = 3, Done = 4, Expired = 5 }
 public enum EnquiryKind { Event = 1, Group = 2, General = 3 }
@@ -36,6 +37,13 @@ public sealed class Site
     /// <summary>Off: the QR code shows the menu only (guests can still call a waiter or ask for the bill).</summary>
     public bool QrOrdering { get; set; } = true;
     public bool QrSendToKitchen { get; set; } = true;
+    // Sprint 4.4 — what in-house guests see on their stay page
+    public string? WifiName { get; set; }
+    public string? WifiPassword { get; set; }
+    /// <summary>"11:00" — shown to guests and the latest time offered without a late check-out.</summary>
+    public string? CheckoutTime { get; set; }
+    /// <summary>The outlet whose menu guests order room service from (null: no room service from the stay page).</summary>
+    public Guid? RoomServiceOutletId { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public string? UpdatedByName { get; set; }
 }
@@ -98,6 +106,8 @@ public sealed class GuestRequest : Entity
     public string? RejectReason { get; set; }
     public Guid? OrderId { get; set; }
     public string? OrderNumber { get; set; }
+    /// <summary>Room service: the stay that ordered (its page shows the order's progress).</summary>
+    public Guid? StayId { get; set; }
 }
 
 /// <summary>A booking made on the site: the guest's private link and the deposit hold.</summary>
@@ -210,4 +220,24 @@ public sealed class ChannelLog
     public string Message { get; set; } = string.Empty;
     public Guid? ReservationId { get; set; }
     public DateTimeOffset At { get; set; }
+}
+
+/// <summary>Sprint 4.4 — the digital concierge: hotel information and local recommendations shown on guests' stay pages.</summary>
+public sealed class GuideEntry : Entity
+{
+    public GuideEntry() { }
+    public GuideEntry(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    /// <summary>Hotel, Dining, Wellness, Transport, Explore, Emergency.</summary>
+    public string Category { get; set; } = "Hotel";
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public string? Hours { get; set; }
+    public string? Phone { get; set; }
+    public string? Url { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string? UpdatedByName { get; set; }
 }

@@ -24,7 +24,7 @@ Legend: ● full, ○ view only, – none. Blank areas are delivered in later ph
 | maintenance.* / assets.* | ● | ● | ● | assets ○ | ticket.create | ticket.create | – | – | ticket.create | ticket.create | – | – | – | ticket.create | ● | ticket.create | – | ○ |
 | events.* | ● | ● | ● | ○ | ● | ○ | – | – | ○ | – | – | – | – | – | – | – | – | ○ |
 | vendors.* (manage, settle, utilities) | ● | ● | ● | settle | – | – | – | – | – | – | – | – | – | – | – | – | own ○ | ○ |
-| hr.* (employees, attendance, rosters, leave) | ● | ● | ● | ○ | – | rosters own dept | self | self | self | self | self | self | ● | self | self | self | – | ○ |
+| hr.* (employees, attendance, rosters, leave; Sprint 4.4: `hr.announcements.manage` posts staff notices — HR Manager; swap approvals need `hr.rosters.manage`, details-change approvals `hr.employees.manage`; employees use notices, swaps and details changes with `hr.self`) | ● | ● | ● | ○ | – | rosters own dept | self | self | self | self | self | self | ● | self | self | self | – | ○ |
 | payroll.* (run, approve, pay) | ● | ● | approve | ● | – | – | – | – | – | – | – | – | run | – | – | – | – | ○ |
 | accounting.* (journals, periods, bank, petty cash, budgets, statements) | ● | ● | ○ + approve | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
 | crm.* (guests, loyalty, campaigns) | ● | ● | ● | ○ | ● | ● | ○ | ○ | – | – | – | – | – | – | – | – | – | ○ |

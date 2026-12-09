@@ -39,6 +39,7 @@ import { AttendancePage, RosterPage } from '@/features/hr/TimePages'
 import { LoansPage, PayrollPage } from '@/features/hr/PayPages'
 import { AppraisalsPage, LeavePage, MealsPage, SetupPage as HrSetupPage } from '@/features/hr/PeoplePages'
 import { ClockPage, MePage } from '@/features/hr/SelfPages'
+import { NoticesPage, StaffRequestsRoute } from '@/features/hr/PortalPages'
 import { VendorsLayout } from '@/features/vendors/shared'
 import { MaintenanceLayout } from '@/features/maintenance/shared'
 import { TicketsPage } from '@/features/maintenance/TicketsPage'
@@ -52,7 +53,7 @@ import { VouchersPage } from '@/features/crm/VouchersPage'
 import { FeedbackPage } from '@/features/crm/FeedbackPage'
 import { CampaignsPage } from '@/features/crm/CampaignsPage'
 import { OnlineLayout } from '@/features/online/shared'
-import { BookingsPage as OnlineBookingsPage, EnquiriesPage, OverviewPage as OnlineOverviewPage, QrPage, SitePage } from '@/features/online/OnlinePages'
+import { BookingsPage as OnlineBookingsPage, EnquiriesPage, OverviewPage as OnlineOverviewPage, GuidePage, QrPage, SitePage } from '@/features/online/OnlinePages'
 import { ChannelsPage } from '@/features/online/ChannelsPage'
 import { CallbacksPage, ChargesPage, EvatPage, PaymentsLayout, PaymentsOverviewPage, RefundsPage, SettlementsPage } from '@/features/payments/PaymentsPages'
 import { BookingsPage, EventsOverviewPage } from '@/features/events/BookingPages'
@@ -83,6 +84,7 @@ import { CorporatesPage, GuestsPage, RatePlansPage, RoomTypesPage, RoomsPage } f
 import { FrontOfficePage } from '@/features/frontdesk/FrontOfficePage'
 import { CashierPage, NightAuditPage } from '@/features/frontdesk/NightAuditPage'
 import { InvoicesPage } from '@/features/frontdesk/InvoicesPage'
+import { GuestRequestsPage } from '@/features/frontdesk/GuestStay'
 import { FloorPlanPage } from '@/features/settings/FloorPlanPage'
 import { TipsReportPage } from '@/features/reports/TipsPage'
 import { ReportsLayout } from '@/features/reports/shared'
@@ -136,6 +138,7 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, element: <Navigate to="office" replace /> },
                   { path: 'office', element: <FrontOfficePage /> },
+                  { path: 'requests', element: <GuestRequestsPage /> },
                   { path: 'calendar', element: <CalendarPage /> },
                   { path: 'invoices', element: <InvoicesPage /> },
                   { path: 'night-audit', element: <NightAuditPage /> },
@@ -211,6 +214,8 @@ export const router = createBrowserRouter([
                   { element: <RequirePermission permission="payroll.view" />, children: [{ path: 'payroll', element: <PayrollPage /> }, { path: 'loans', element: <LoansPage /> }] },
                   { path: 'meals', element: <MealsPage /> },
                   { element: <RequirePermission permission="hr.employees.manage" />, children: [{ path: 'appraisals', element: <AppraisalsPage /> }] },
+                  { element: <RequirePermission permission="hr.announcements.manage" />, children: [{ path: 'notices', element: <NoticesPage /> }] },
+                  { path: 'requests', element: <StaffRequestsRoute /> },
                   { path: 'setup', element: <HrSetupPage /> },
                 ],
               },
@@ -282,6 +287,7 @@ export const router = createBrowserRouter([
                   { path: 'overview', element: <OnlineOverviewPage /> },
                   { path: 'bookings', element: <OnlineBookingsPage /> },
                   { path: 'site', element: <SitePage /> },
+                  { path: 'guide', element: <GuidePage /> },
                   { element: <RequirePermission permission="portal.enquiries" />, children: [{ path: 'enquiries', element: <EnquiriesPage /> }] },
                   { element: <RequirePermission permission="portal.qr.manage" />, children: [{ path: 'qr', element: <QrPage /> }] },
                   { element: <RequirePermission permission="portal.manage" />, children: [{ path: 'channels', element: <ChannelsPage /> }] },

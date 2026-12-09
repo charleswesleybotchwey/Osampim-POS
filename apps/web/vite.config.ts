@@ -4,10 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig, type Plugin } from 'vite'
 
-/** The guests' pages (booking site, QR menus) are a separate light page: /book… and /m/… are served guest.html, like the API server does. */
+/** The guests' pages (booking site, QR menus, stay pages) are a separate light page: /book…, /m/… and /stay/… are served guest.html, like the API server does. */
 const guestPages = (): Plugin => {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    if (req.url && /^\/(book(\/|\?|$)|m\/)/.test(req.url)) req.url = '/guest.html'
+    if (req.url && /^\/(book(\/|\?|$)|m\/|stay\/)/.test(req.url)) req.url = '/guest.html'
     next()
   }
   return { name: 'guest-pages', configureServer: (s) => { s.middlewares.use(rewrite) }, configurePreviewServer: (s) => { s.middlewares.use(rewrite) } }
@@ -41,7 +41,7 @@ export default defineConfig({
         // App shell is precached; API calls are never cached by the SW (Dexie handles offline data).
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/hubs\//, /^\/swagger/, /^\/book(\/|$)/, /^\/m\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/hubs\//, /^\/swagger/, /^\/book(\/|$)/, /^\/m\//, /^\/stay\//],
         runtimeCaching: [],
       },
       devOptions: { enabled: false },

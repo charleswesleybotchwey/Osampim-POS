@@ -127,6 +127,7 @@ public static class Permissions
     public const string LeaveRequest = "hr.leave.request";
     public const string LeaveApprove = "hr.leave.approve";
     public const string HrSelfService = "hr.self";
+    public const string AnnouncementsManage = "hr.announcements.manage";
     public const string PayrollRun = "payroll.run";
     public const string PayrollApprove = "payroll.approve";
     public const string PayrollPay = "payroll.pay";

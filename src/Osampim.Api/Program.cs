@@ -185,6 +185,7 @@ app.MapHub<NotificationsHub>("/hubs/notifications");
 // Guests' pages (booking site /book, QR menus /m/…) are a separate small page, so a phone scanning a table's code does not load the staff app.
 app.MapFallbackToFile("book/{**path}", "guest.html");
 app.MapFallbackToFile("m/{**path}", "guest.html");
+app.MapFallbackToFile("stay/{**path}", "guest.html");
 app.MapFallbackToFile("index.html");
 
 app.Run();

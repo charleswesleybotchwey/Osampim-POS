@@ -337,3 +337,84 @@ public sealed class StaffMeal : Entity
     public DateTimeOffset RecordedAt { get; set; }
     public Guid? RecordedBy { get; set; }
 }
+
+// ======================= Sprint 4.4: staff portal =======================
+
+public enum SwapKind { Swap = 1, Cover = 2 }
+/// <summary>Requested → Accepted by the colleague → Approved by a manager (roster changed); or Declined / Rejected / Cancelled.</summary>
+public enum SwapStatus { Requested = 1, Accepted = 2, Declined = 3, Approved = 4, Rejected = 5, Cancelled = 6 }
+public enum ChangeStatus { Pending = 1, Approved = 2, Rejected = 3, Cancelled = 4 }
+
+/// <summary>A notice for staff: everyone, one branch or one department; some must be acknowledged.</summary>
+public sealed class Announcement : AuditableEntity
+{
+    public Guid CompanyId { get; set; }
+    public Guid? BranchId { get; set; }
+    public string? Department { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public bool Pinned { get; set; }
+    public bool RequiresAck { get; set; }
+    public DateTimeOffset PublishedAt { get; set; }
+    public string PublishedByName { get; set; } = string.Empty;
+    public DateOnly? ExpiresOn { get; set; }
+}
+
+public sealed class AnnouncementRead
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid AnnouncementId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public DateTimeOffset ReadAt { get; set; }
+    public DateTimeOffset? AcknowledgedAt { get; set; }
+}
+
+/// <summary>
+/// Swap: two colleagues exchange their shifts on a day. Cover: the colleague (off that day) works the requester's shift.
+/// The colleague agrees first, then a manager approves and the roster changes.
+/// </summary>
+public sealed class ShiftSwap : Entity
+{
+    public ShiftSwap() { }
+    public ShiftSwap(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public SwapKind Kind { get; set; }
+    public DateOnly Date { get; set; }
+    public Guid RequesterId { get; set; }
+    public Guid? RequesterShiftId { get; set; }
+    public Guid ColleagueId { get; set; }
+    public Guid? ColleagueShiftId { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public SwapStatus Status { get; set; } = SwapStatus.Requested;
+    public DateTimeOffset RequestedAt { get; set; }
+    public DateTimeOffset? AnsweredAt { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public string? DecidedByName { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
+}
+
+/// <summary>Contact or payment details an employee asks HR to change; applied when approved.</summary>
+public sealed class ProfileChange : Entity
+{
+    public ProfileChange() { }
+    public ProfileChange(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? Address { get; set; }
+    public string? EmergencyContact { get; set; }
+    public string? BankName { get; set; }
+    public string? BankAccount { get; set; }
+    public string? MomoNumber { get; set; }
+    public string? PayMethod { get; set; }
+    public string? Note { get; set; }
+    public ChangeStatus Status { get; set; } = ChangeStatus.Pending;
+    public DateTimeOffset RequestedAt { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public string? DecidedByName { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
+}

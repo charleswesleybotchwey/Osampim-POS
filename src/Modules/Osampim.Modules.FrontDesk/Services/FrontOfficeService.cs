@@ -164,7 +164,7 @@ public sealed class FrontOfficeService
                 {
                     CompanyId = CompanyId, BranchId = branch, ReservationId = res.Id, ReservationRoomId = line.Id, RoomId = room.Id, GuestId = guest.Id,
                     GuestName = line.GuestName ?? guest.FullName, Arrival = line.Arrival, Departure = line.Departure, CheckedInAt = _clock.UtcNow, CheckedInBy = _user.UserId,
-                    Adults = line.Adults, Children = line.Children, AllowCharges = req.AllowCharges, FolioId = folio.Id
+                    Adults = line.Adults, Children = line.Children, AllowCharges = req.AllowCharges, FolioId = folio.Id, PortalToken = GuestStayMath.Token()
                 };
                 folio.StayId = stay.Id;
                 _db.Folios.Add(folio); _db.Stays.Add(stay);
@@ -320,6 +320,30 @@ public sealed class FrontOfficeService
         posting.GatewayChargeId = r.GatewayChargeId;
         return null;
     }, ct);
+
+    /// <summary>
+    /// A payment the guest made from their stay page, recorded when the gateway confirms it (no staff involved). The charge id is the posting id,
+    /// so the page's own check and the provider's callback can both arrive without paying twice.
+    /// </summary>
+    internal async Task<Result> AddGuestGatewayPaymentAsync(Guid companyId, Guid branchId, Guid folioId, Guid chargeId, CancellationToken ct)
+    {
+        _scope.ActFor(companyId, branchId);
+        var folio = await FolioAsync(folioId, branchId, ct);
+        if (folio is null) return Result.Failure(Error.NotFound("Folio"));
+        if (folio.Postings.Any(p => p.Id == chargeId)) return Result.Success();
+        var charge = await _gateway.GetAsync(companyId, chargeId, ct);
+        if (charge is null) return Result.Failure(Error.NotFound("Gateway payment"));
+        var claim = await _gateway.ClaimAsync(companyId, chargeId, ChargePurposes.GuestFolio, folio.Id, charge.Amount, chargeId, ct);
+        if (!claim.IsSuccess) return Result.Failure(claim.Error);
+        var biz = (await BusinessDayAsync(branchId, ct)).Date;
+        var method = charge.Channel == "MobileMoney" ? DepositMethod.MobileMoney : DepositMethod.Card;
+        var note = $"Paid by the guest from their stay page, verified with {claim.Value.Provider}" + (folio.Status == FolioStatus.Closed ? " — arrived after the folio closed: refund it or move it" : "");
+        var posting = Post(folio, biz, PostingKind.Payment, $"Payment · {Label(method)}", -charge.Amount, method: method, reference: claim.Value.Reference, id: chargeId, note: note);
+        posting.GatewayChargeId = chargeId;
+        // Not released on failure: a collision here is the same charge applied at the same moment, and the claim lets the next attempt finish.
+        await _db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
 
     private async Task<bool> ManualMoMoAllowedAsync(Guid branchId, CancellationToken ct) =>
         _user.Has(Permissions.PaymentsManualVerify) || !string.Equals(await _settings.GetAsync(branchId, "payments.require_gateway_momo", ct), "true", StringComparison.OrdinalIgnoreCase)

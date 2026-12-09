@@ -46,3 +46,11 @@ public sealed record CorporateBalanceDto(Guid CorporateAccountId, string Name, d
 public sealed record CashierLineDto(string User, DepositMethod Method, string Kind, int Count, decimal Amount);
 public sealed record CashierReportDto(DateOnly From, DateOnly To, IReadOnlyList<CashierLineDto> Lines, decimal Total);
 public sealed record VoidInvoiceRequest(string Reason);
+
+// ---------- guest stay page (Sprint 4.4) ----------
+public sealed record StayRequestDto(Guid Id, Guid StayId, string RoomNumber, string GuestName, string Kind, string Label, string? Details, DateTimeOffset? RequestedFor, string Status,
+    string? Response, Guid? HousekeepingTaskId, DateTimeOffset CreatedAt, DateTimeOffset? HandledAt, string? HandledByName);
+/// <summary>Status: InProgress, Done or Declined (a decline needs the response shown to the guest).</summary>
+public sealed record UpdateStayRequest(string Status, string? Response);
+/// <summary>Path works on this server; PublicUrl is the full link when the public address is set.</summary>
+public sealed record GuestLinkDto(string Token, string Path, string? PublicUrl, string? Phone, string? Email);

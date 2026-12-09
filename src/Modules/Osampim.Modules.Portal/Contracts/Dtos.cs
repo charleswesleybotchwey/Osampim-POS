@@ -44,9 +44,11 @@ public sealed record PublicRequestDto(Guid Id, RequestKind Kind, RequestStatus S
 
 public sealed record SiteDto(Guid? Id, Guid BranchId, string BranchCode, string Title, string? Tagline, string? About, string? Address, string? Phone, string? Email, string? WhatsApp,
     string? HeroImageUrl, string? AccentColor, bool BookingEnabled, int HoldHours, string? PaymentInstructions, string? Terms, bool EnquiriesEnabled, bool QrEnabled, bool QrOrdering,
-    bool QrSendToKitchen, DateTimeOffset? UpdatedAt, string? UpdatedByName, string? PublicUrl);
+    bool QrSendToKitchen, DateTimeOffset? UpdatedAt, string? UpdatedByName, string? PublicUrl,
+    string? WifiName = null, string? WifiPassword = null, string? CheckoutTime = null, Guid? RoomServiceOutletId = null);
 public sealed record SaveSiteRequest(Guid? BranchId, string Title, string? Tagline, string? About, string? Address, string? Phone, string? Email, string? WhatsApp, string? HeroImageUrl,
-    string? AccentColor, bool BookingEnabled, int HoldHours, string? PaymentInstructions, string? Terms, bool EnquiriesEnabled, bool QrEnabled, bool QrOrdering, bool QrSendToKitchen);
+    string? AccentColor, bool BookingEnabled, int HoldHours, string? PaymentInstructions, string? Terms, bool EnquiriesEnabled, bool QrEnabled, bool QrOrdering, bool QrSendToKitchen,
+    string? WifiName = null, string? WifiPassword = null, string? CheckoutTime = null, Guid? RoomServiceOutletId = null);
 
 public sealed record UploadImageRequest(string FileName, string DataBase64);
 public sealed record ImageDto(Guid Id, string Url, string FileName, string ContentType, int Size, DateTimeOffset UploadedAt);
@@ -100,3 +102,21 @@ public sealed record AriRoomOut(string RoomCode, string Name, int Rooms, IReadOn
 /// <summary>Availability and rates sent to (or fetched by) a channel: one value per night From..To-1. A rate of 0 closes that night.</summary>
 public sealed record AriPayload(string Event, string Branch, DateOnly From, DateOnly To, string Currency, IReadOnlyList<AriRoomOut> RoomTypes);
 public sealed record ReservationPayload(string Event, string Branch, string Number, string Status, string Source, string? ExternalReference, DateOnly Arrival, DateOnly Departure);
+
+// ================= public: the guest's stay page (Sprint 4.4) =================
+
+public sealed record GuideEntryPublicDto(Guid Id, string Category, string Title, string Body, string? Hours, string? Phone, string? Url);
+/// <summary>PayOptions is null when nothing is due or online payment is off. RoomService: the page may show the room-service menu.</summary>
+public sealed record PublicStayDto(string GuestName, string RoomNumber, string RoomType, DateOnly Arrival, DateOnly Departure, string Status, bool DoNotDisturb, string Currency,
+    string HotelName, string? AccentColor, string? Phone, string? WhatsApp, string? WifiName, string? WifiPassword, string? CheckoutTime, string FolioNumber, decimal Balance,
+    IReadOnlyList<GuestFolioLine> Folio, PublicPayOptions? PayOptions, IReadOnlyList<GuestRequestView> Requests, bool RoomService, IReadOnlyList<PublicRequestDto> Orders,
+    IReadOnlyList<GuideEntryPublicDto> Guide);
+public sealed record PublicDndRequest(bool On);
+/// <summary>Id is made by the page, so a repeated tap sends the same order once.</summary>
+public sealed record PublicRoomServiceRequest(Guid Id, List<RequestItemInput>? Items, string? Note);
+
+// ================= staff: the hotel guide =================
+
+public sealed record GuideEntryDto(Guid Id, Guid BranchId, string Category, string Title, string Body, string? Hours, string? Phone, string? Url, int SortOrder, bool IsActive,
+    DateTimeOffset UpdatedAt, string? UpdatedByName);
+public sealed record SaveGuideEntryRequest(Guid? BranchId, string Category, string Title, string Body, string? Hours, string? Phone, string? Url, int SortOrder, bool IsActive);

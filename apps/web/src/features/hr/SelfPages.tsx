@@ -13,6 +13,7 @@ import { StatusBadge, hours, money, monthName, printPayslips, time } from './sha
 import { LeaveDialog } from './PeoplePages'
 import { LoanDialog } from './PayPages'
 import type { ClockResult, Me } from './types'
+import { MyPortal } from './PortalPages'
 
 // ================= clock-in terminal =================
 
@@ -83,6 +84,7 @@ export function MePage() {
     <>
       <PageHeader title={`${m.employee.firstName} ${m.employee.lastName}`} description={`${m.employee.number} · ${m.employee.position}, ${m.employee.department}`}
         actions={<Button onClick={() => clock.mutate()} loading={clock.isPending} variant={m.clockedIn ? 'outline' : 'default'}>{m.clockedIn ? <><LogOut /> Clock out</> : <><LogIn /> Clock in</>}</Button>} />
+      <MyPortal me={m.employee} />
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border bg-card p-4">
           <div className="mb-2 flex items-center justify-between"><h3 className="font-semibold">My leave {new Date().getFullYear()}</h3><Button size="sm" variant="outline" onClick={() => setLeave(true)}><Plus /> Ask for leave</Button></div>

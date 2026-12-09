@@ -18,6 +18,8 @@ const TABS = [
   { to: 'loans', label: 'Loans & advances', permission: 'payroll.view' },
   { to: 'meals', label: 'Staff meals', permission: 'hr.view' },
   { to: 'appraisals', label: 'Appraisals', permission: 'hr.employees.manage' },
+  { to: 'notices', label: 'Notices', permission: 'hr.announcements.manage' },
+  { to: 'requests', label: 'Staff requests', permission: 'hr.view' },
   { to: 'setup', label: 'Setup', permission: 'hr.view' },
 ]
 
@@ -73,7 +75,7 @@ export function DepartmentSelect({ value, onChange, className, all }: { value: s
 
 const V: Record<string, 'warning' | 'success' | 'outline' | 'secondary' | 'destructive' | 'accent'> = {
   Pending: 'warning', Draft: 'outline', Shared: 'warning', Approved: 'accent', Active: 'success', Paid: 'success', Settled: 'secondary', Acknowledged: 'success',
-  Rejected: 'destructive', Cancelled: 'outline', Terminated: 'outline', Suspended: 'warning',
+  Rejected: 'destructive', Cancelled: 'outline', Requested: 'warning', Accepted: 'accent', Declined: 'destructive', Terminated: 'outline', Suspended: 'warning',
 }
 export const StatusBadge = ({ status }: { status: string }) => <Badge variant={V[status] ?? 'outline'}>{status}</Badge>
 

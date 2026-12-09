@@ -47,7 +47,7 @@ public sealed class QrService
     public async Task<Result<IReadOnlyList<QrPointDto>>> PointsAsync(Guid outletId, CancellationToken ct)
     {
         if (await OutletAllowedAsync(outletId, ct) is { } err) return err;
-        var rows = await _db.QrPoints.AsNoTracking().Where(p => p.CompanyId == _ctx.CompanyId && p.OutletId == outletId).ToListAsync(ct);
+        var rows = await _db.QrPoints.AsNoTracking().Where(p => p.CompanyId == _ctx.CompanyId && p.OutletId == outletId && p.Kind != QrKind.RoomService).ToListAsync(ct);
         return rows.OrderBy(p => p.Kind).ThenBy(p => p.Label.Length).ThenBy(p => p.Label).Select(ToDto).ToList();
     }
 
@@ -134,7 +134,7 @@ public sealed class QrService
     private async Task<(QrPoint Point, Site Site)?> ActiveAsync(string token, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(token) || token.Length > 32) return null;
-        var p = await _db.QrPoints.AsNoTracking().FirstOrDefaultAsync(x => x.Token == token && x.IsActive, ct);
+        var p = await _db.QrPoints.AsNoTracking().FirstOrDefaultAsync(x => x.Token == token && x.IsActive && x.Kind != QrKind.RoomService, ct);
         if (p is null) return null;
         var site = await _db.Sites.AsNoTracking().FirstOrDefaultAsync(x => x.BranchId == p.BranchId && x.QrEnabled, ct);
         return site is null ? null : (p, site);
@@ -252,8 +252,8 @@ public sealed class QrService
         catch (DbUpdateConcurrencyException) { return Error.Conflict("Someone else is handling this order."); }
 
         var items = Items(r);
-        var placed = await _intake.PlaceAsync(new IntakeRequest(r.OutletId, r.TableId, a.TargetOrderId, r.CustomerName ?? (r.TableId is null ? r.Label : null), r.CustomerPhone,
-            r.Note is null ? $"QR order ({r.Label})" : $"QR order ({r.Label}): {r.Note}",
+        var placed = await _intake.PlaceAsync(new IntakeRequest(r.OutletId, r.TableId, a.TargetOrderId, r.StayId is not null ? r.Label : r.CustomerName ?? (r.TableId is null ? r.Label : null), r.CustomerPhone,
+            (r.StayId is not null ? "Room service" : "QR order") + (r.Note is null ? $" ({r.Label})" : $" ({r.Label}): {r.Note}"),
             items.Select(i => new IntakeLine(i.ProductId, i.Qty, i.ModifierIds, i.Notes)).ToList(), a.SendToKitchen ?? site?.QrSendToKitchen ?? true, r.Id), ct);
         if (placed.IsFailure)
         {

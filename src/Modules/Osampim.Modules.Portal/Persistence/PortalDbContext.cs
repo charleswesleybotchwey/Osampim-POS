@@ -21,6 +21,7 @@ public sealed class PortalDbContext : ModuleDbContext
     public DbSet<ChannelMapping> ChannelMappings => Set<ChannelMapping>();
     public DbSet<ChannelPush> ChannelPushes => Set<ChannelPush>();
     public DbSet<ChannelLog> ChannelLogs => Set<ChannelLog>();
+    public DbSet<GuideEntry> GuideEntries => Set<GuideEntry>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -36,6 +37,9 @@ public sealed class PortalDbContext : ModuleDbContext
             b.Property(x => x.WhatsApp).HasMaxLength(32);
             b.Property(x => x.HeroImageUrl).HasMaxLength(512);
             b.Property(x => x.AccentColor).HasMaxLength(16);
+            b.Property(x => x.WifiName).HasMaxLength(64);
+            b.Property(x => x.WifiPassword).HasMaxLength(64);
+            b.Property(x => x.CheckoutTime).HasMaxLength(8);
             b.Property(x => x.PaymentInstructions).HasMaxLength(1000);
             b.Property(x => x.Terms).HasMaxLength(4000);
             b.Property(x => x.UpdatedByName).HasMaxLength(128);
@@ -73,6 +77,7 @@ public sealed class PortalDbContext : ModuleDbContext
             b.Property(x => x.AccessKey).HasMaxLength(32).IsRequired();
             b.Property(x => x.HandledByName).HasMaxLength(128);
             b.Property(x => x.RejectReason).HasMaxLength(256);
+            b.HasIndex(x => x.StayId);
             b.Property(x => x.OrderNumber).HasMaxLength(32);
             b.HasIndex(x => new { x.OutletId, x.Status });
             b.HasIndex(x => new { x.QrPointId, x.CreatedAt });
@@ -143,6 +148,18 @@ public sealed class PortalDbContext : ModuleDbContext
             b.Property(x => x.ExternalReference).HasMaxLength(64);
             b.Property(x => x.Message).HasMaxLength(512).IsRequired();
             b.HasIndex(x => new { x.ConnectionId, x.At });
+        });
+        mb.Entity<GuideEntry>(b =>
+        {
+            b.ToTable("guide_entries"); b.HasKey(x => x.Id);
+            b.Property(x => x.Category).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Title).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Body).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.Hours).HasMaxLength(64);
+            b.Property(x => x.Phone).HasMaxLength(32);
+            b.Property(x => x.Url).HasMaxLength(512);
+            b.Property(x => x.UpdatedByName).HasMaxLength(128);
+            b.HasIndex(x => new { x.BranchId, x.Category });
         });
     }
 }

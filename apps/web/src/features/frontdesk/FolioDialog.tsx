@@ -17,6 +17,7 @@ import { Table, THead, TBody, TR, TH, TD } from '@/components/ui/table'
 import { useRooms } from './hooks'
 import { DEPOSIT_LABEL, addDays, fmtDay, todayIso, type DepositMethod } from './types'
 import { KIND_LABEL, printFolio, type Folio, type Posting, type Stay } from './office'
+import { GuestLinkButton } from './GuestStay'
 import { GatewayPrompt, MoMoModeSwitch, useGateway } from '@/features/payments/gateway'
 import type { Charge } from '@/features/payments/types'
 
@@ -174,6 +175,7 @@ export function FolioDialog({ folioId, stay, onClose }: { folioId: string | null
               {open && has('frontdesk.folio.transfer') && <Button variant="outline" onClick={() => setAction('transfer')}><ArrowRightLeft /> Transfer</Button>}
               {inHouse && has('frontdesk.room_move') && <Button variant="outline" onClick={() => setAction('move')}><MoveRight /> Move room</Button>}
               {inHouse && has('frontdesk.checkin') && <Button variant="outline" onClick={() => setAction('dates')}><CalendarPlus /> Change dates</Button>}
+              {inHouse && stay && has('frontdesk.checkin') && <GuestLinkButton stayId={stay.id} />}
               {inHouse && has('frontdesk.checkout') && <Button onClick={() => setAction('checkout')}><LogOut /> Check out</Button>}
             </DialogFooter>
           </div>

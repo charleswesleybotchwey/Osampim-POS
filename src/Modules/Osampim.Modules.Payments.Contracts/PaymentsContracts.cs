@@ -12,7 +12,8 @@ public static class ChargePurposes
     public const string OnlineBooking = "OnlineBooking"; // a deposit paid by the guest on the booking site (applied automatically)
     public const string Event = "Event";           // an event's deposit or invoice (Events)
     public const string Invoice = "Invoice";       // a company (city-ledger) invoice (FrontDesk)
-    public static readonly string[] All = { Order, Deposit, Folio, OnlineBooking, Event, Invoice };
+    public const string GuestFolio = "GuestFolio"; // the in-house guest paying their bill from their stay page (applied automatically)
+    public static readonly string[] All = { Order, Deposit, Folio, OnlineBooking, Event, Invoice, GuestFolio };
 }
 
 /// <summary>Start a charge: a mobile-money prompt to the payer's phone, or a payment link (card or mobile money on the provider's page).</summary>

@@ -4,6 +4,7 @@ import { useSession } from '@/stores/session'
 
 const TABS = [
   { to: 'office', label: 'Front office', permission: 'frontdesk.view' },
+  { to: 'requests', label: 'Guest requests', permission: 'frontdesk.view' },
   { to: 'calendar', label: 'Calendar', permission: 'frontdesk.view' },
   { to: 'reservations', label: 'Reservations', permission: 'frontdesk.view' },
   { to: 'invoices', label: 'Company accounts', permission: 'frontdesk.view' },

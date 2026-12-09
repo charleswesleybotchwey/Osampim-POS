@@ -12,10 +12,10 @@ import type { MenuItem, PublicQr, PublicRequest, RequestKind } from '@/features/
 import { pget, ppost, remember, safeImage } from './api'
 import { GuestShell, NotFound, Stepper, money } from './shared'
 
-type Line = { key: string; item: MenuItem; qty: number; modifierIds: string[]; notes: string }
+export type Line = { key: string; item: MenuItem; qty: number; modifierIds: string[]; notes: string }
 type Sent = { id: string; key: string; kind: RequestKind; at: string }
 
-const unitPrice = (l: { item: MenuItem; modifierIds: string[] }) =>
+export const unitPrice = (l: { item: MenuItem; modifierIds: string[] }) =>
   l.item.price + l.item.groups.flatMap((g) => g.options).filter((o) => l.modifierIds.includes(o.id)).reduce((a, o) => a + o.priceDelta, 0)
 
 export function QrMenu() {
@@ -117,7 +117,7 @@ function RequestLine({ s, r, currency }: { s: Sent; r?: PublicRequest; currency:
   )
 }
 
-function ItemDialog({ item, currency, onClose, onAdd }: { item: MenuItem; currency: string; onClose: () => void; onAdd: (l: Line) => void }) {
+export function ItemDialog({ item, currency, onClose, onAdd }: { item: MenuItem; currency: string; onClose: () => void; onAdd: (l: Line) => void }) {
   const [chosen, setChosen] = useState<string[]>(() => item.groups.filter((g) => g.minSelect > 0 && g.maxSelect === 1).map((g) => g.options[0].id))
   const [qty, setQty] = useState(1)
   const [notes, setNotes] = useState('')

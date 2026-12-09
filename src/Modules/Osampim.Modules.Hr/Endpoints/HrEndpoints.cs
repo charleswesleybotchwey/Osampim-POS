@@ -88,6 +88,22 @@ public static class HrEndpoints
         // Self service
         string S = Permissions.HrSelfService;
         g.MapGet("/me", async (PeopleService s, CancellationToken ct) => (await s.MeDtoAsync(ct)).ToHttp()).RequireAuthorization(S);
+        // Sprint 4.4: notice board, shift swaps, details changes
+        g.MapGet("/me/portal", async (StaffPortalService s, CancellationToken ct) => (await s.MineAsync(ct)).ToHttp()).RequireAuthorization(S);
+        g.MapPost("/me/notices/{id:guid}/read", async (Guid id, bool? acknowledge, StaffPortalService s, CancellationToken ct) => (await s.ReadAsync(id, acknowledge == true, ct)).ToHttp()).RequireAuthorization(S);
+        g.MapPost("/me/swaps", async (CreateSwapRequest r, StaffPortalService s, CancellationToken ct) => (await s.RequestSwapAsync(r, ct)).ToHttp()).RequireAuthorization(S);
+        g.MapPost("/me/swaps/{id:guid}/{action:regex(^(accept|decline|cancel)$)}", async (Guid id, string action, StaffPortalService s, CancellationToken ct) => (await s.AnswerSwapAsync(id, action, ct)).ToHttp()).RequireAuthorization(S);
+        g.MapPost("/me/profile-changes", async (CreateProfileChangeRequest r, StaffPortalService s, CancellationToken ct) => (await s.RequestChangeAsync(r, ct)).ToHttp()).RequireAuthorization(S);
+        g.MapPost("/me/profile-changes/{id:guid}/cancel", async (Guid id, StaffPortalService s, CancellationToken ct) => (await s.CancelChangeAsync(id, ct)).ToHttp()).RequireAuthorization(S);
+        g.MapGet("/notices", async (StaffPortalService s, CancellationToken ct) => Results.Ok(await s.ListAsync(ct))).RequireAuthorization(Permissions.AnnouncementsManage);
+        g.MapGet("/notices/{id:guid}/readers", async (Guid id, StaffPortalService s, CancellationToken ct) => Results.Ok(await s.ReadersAsync(id, ct))).RequireAuthorization(Permissions.AnnouncementsManage);
+        g.MapPost("/notices", async (SaveAnnouncementRequest r, StaffPortalService s, CancellationToken ct) => (await s.SaveAnnouncementAsync(null, r, ct)).ToHttp()).RequireAuthorization(Permissions.AnnouncementsManage);
+        g.MapPut("/notices/{id:guid}", async (Guid id, SaveAnnouncementRequest r, StaffPortalService s, CancellationToken ct) => (await s.SaveAnnouncementAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.AnnouncementsManage);
+        g.MapDelete("/notices/{id:guid}", async (Guid id, StaffPortalService s, CancellationToken ct) => (await s.DeleteAnnouncementAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.AnnouncementsManage);
+        g.MapGet("/swaps", async (string? status, StaffPortalService s, CancellationToken ct) => Results.Ok(await s.SwapsAsync(status, ct))).RequireAuthorization(Permissions.RostersManage);
+        g.MapPost("/swaps/{id:guid}/decide", async (Guid id, DecisionRequest r, StaffPortalService s, CancellationToken ct) => (await s.DecideSwapAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.RostersManage);
+        g.MapGet("/profile-changes", async (string? status, StaffPortalService s, CancellationToken ct) => Results.Ok(await s.ChangesAsync(status, ct))).RequireAuthorization(Permissions.EmployeesManage);
+        g.MapPost("/profile-changes/{id:guid}/decide", async (Guid id, DecisionRequest r, StaffPortalService s, CancellationToken ct) => (await s.DecideChangeAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.EmployeesManage);
         g.MapPost("/me/clock", async (PeopleService s, CancellationToken ct) => (await s.ClockAsync(ct)).ToHttp()).RequireAuthorization(Permissions.AttendanceClock);
         g.MapPost("/me/leave", async (CreateLeaveRequest r, PeopleService s, CancellationToken ct) => (await s.RequestLeaveAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.LeaveRequest);
         g.MapPost("/me/leave/{id:guid}/cancel", async (Guid id, PeopleService s, CancellationToken ct) => (await s.CancelLeaveAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.LeaveRequest);

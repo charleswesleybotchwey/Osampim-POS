@@ -67,9 +67,19 @@ public static class FrontDeskEndpoints
 
         // Front office: stays, folios
         g.MapGet("/business-date", async (FrontOfficeService s, CancellationToken ct) => Results.Ok(await s.BusinessDateAsync(ct))).RequireAuthorization(V);
-        g.MapPost("/reservations/{id:guid}/check-in", async (Guid id, CheckInRequest r, FrontOfficeService s, CancellationToken ct) => (await s.CheckInAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapPost("/reservations/{id:guid}/check-in", async (Guid id, CheckInRequest r, FrontOfficeService s, GuestStayService guest, CancellationToken ct) =>
+        {
+            var done = await s.CheckInAsync(id, r, ct);
+            if (done.IsSuccess) await guest.OnCheckedInAsync(done.Value.Select(x => x.Id).ToList(), ct);
+            return done.ToHttp();
+        }).RequireAuthorization(Permissions.CheckIn);
         g.MapGet("/stays", async (StayStatus? status, Guid? reservationId, FrontOfficeService s, CancellationToken ct) =>
             Results.Ok(await s.StaysAsync(reservationId is null ? status ?? StayStatus.InHouse : null, ct, reservationId: reservationId))).RequireAuthorization(V);
+        // Guest stay page (Sprint 4.4): the guest's link, and their requests
+        g.MapGet("/stays/{id:guid}/guest-link", async (Guid id, bool? renew, GuestStayService s, CancellationToken ct) => (await s.LinkAsync(id, renew == true, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapPost("/stays/{id:guid}/guest-link/send", async (Guid id, GuestStayService s, CancellationToken ct) => (await s.SendLinkAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapGet("/stay-requests", async (string? status, GuestStayService s, CancellationToken ct) => Results.Ok(await s.ListAsync(status, ct))).RequireAuthorization(Permissions.FrontDeskView);
+        g.MapPut("/stay-requests/{id:guid}", async (Guid id, UpdateStayRequest r, GuestStayService s, CancellationToken ct) => (await s.UpdateAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FrontDeskView);
         g.MapPost("/stays/{id:guid}/move", async (Guid id, MoveRoomRequest r, FrontOfficeService s, CancellationToken ct) => (await s.MoveAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.RoomMove);
         g.MapPut("/stays/{id:guid}/departure", async (Guid id, ChangeDepartureRequest r, FrontOfficeService s, CancellationToken ct) => (await s.ChangeDepartureAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
         g.MapPut("/stays/{id:guid}/charges", async (Guid id, SetChargesRequest r, FrontOfficeService s, CancellationToken ct) => (await s.SetChargesAsync(id, r.AllowCharges, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);

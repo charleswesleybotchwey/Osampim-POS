@@ -269,6 +269,8 @@ public sealed class Stay : AuditableEntity, IBranchScoped
     /// <summary>Whether outlets may charge bills to this room.</summary>
     public bool AllowCharges { get; set; } = true;
     public Guid FolioId { get; set; }
+    /// <summary>The guest's private link to their stay page (Sprint 4.4); made at check-in, replaced to retire a shared link.</summary>
+    public string? PortalToken { get; set; }
 }
 
 /// <summary>A guest or company bill. Postings are append-only; a correction is a new posting that points at the one it reverses.</summary>

@@ -19,9 +19,15 @@ const okPhone = (phone: string) => /^0[25]\d{8}$/.test(phone.replace(/\D/g, '').
  * The guest pays the deposit from their booking page: a prompt to their mobile money phone, or the gateway's card page.
  * The booking is confirmed only when the gateway confirms the money — the page just waits and shows what the gateway says.
  */
-export function PayDeposit({ token, pay, currency }: { token: string; pay: PublicPayOptions; currency: string }) {
+export function PayDeposit({ token, pay, currency, base = `/bookings/${token}`, refresh = ['booking', token] }: {
+  token: string; pay: PublicPayOptions; currency: string
+  /** The public path the payment hangs off (a booking by default; a stay page passes /stay/{token}). */
+  base?: string
+  /** The query to reload once the money arrives. */
+  refresh?: unknown[]
+}) {
   const qc = useQueryClient()
-  const key = `osp-pay-${token}`
+  const key = `osp-pay-${base}`
   const [tab, setTab] = useState<'momo' | 'card'>(pay.mobileMoney ? 'momo' : 'card')
   const [phone, setPhone] = useState('')
   const [network, setNetwork] = useState('')
@@ -30,24 +36,24 @@ export function PayDeposit({ token, pay, currency }: { token: string; pay: Publi
   const net = network || guess(phone)
 
   const charge = useQuery({
-    queryKey: ['pay', token, chargeId], enabled: !!chargeId, queryFn: () => pget<PublicCharge>(`/bookings/${token}/pay/${chargeId}`),
+    queryKey: ['pay', base, chargeId], enabled: !!chargeId, queryFn: () => pget<PublicCharge>(`${base}/pay/${chargeId}`),
     refetchInterval: (q) => (!q.state.data || q.state.data.status === 'Pending' ? 3_000 : false), retry: false,
   })
   const start = useMutation({
-    mutationFn: (channel: 'MobileMoney' | 'Link') => ppost<PublicCharge>(`/bookings/${token}/pay`, { channel, phone: channel === 'MobileMoney' ? phone : null, network: channel === 'MobileMoney' ? net : null }),
+    mutationFn: (channel: 'MobileMoney' | 'Link') => ppost<PublicCharge>(`${base}/pay`, { channel, phone: channel === 'MobileMoney' ? phone : null, network: channel === 'MobileMoney' ? net : null }),
     onSuccess: (c) => {
-      remember(key, c.id); setChargeId(c.id); qc.setQueryData(['pay', token, c.id], c)
+      remember(key, c.id); setChargeId(c.id); qc.setQueryData(['pay', base, c.id], c)
       if (c.checkoutUrl && c.status === 'Pending') window.location.assign(c.checkoutUrl)   // the gateway's own payment page; it sends the guest back here
     },
   })
   const sendOtp = useMutation({
-    mutationFn: () => ppost<PublicCharge>(`/bookings/${token}/pay/${chargeId}/otp`, { otp }),
-    onSuccess: (c) => { qc.setQueryData(['pay', token, c.id], c); setOtp('') },
+    mutationFn: () => ppost<PublicCharge>(`${base}/pay/${chargeId}/otp`, { otp }),
+    onSuccess: (c) => { qc.setQueryData(['pay', base, c.id], c); setOtp('') },
   })
   const c = charge.data
   useEffect(() => {
-    if (c?.status === 'Succeeded') { remember(key, ''); void qc.invalidateQueries({ queryKey: ['booking', token] }) }
-  }, [c?.status, key, qc, token])
+    if (c?.status === 'Succeeded') { remember(key, ''); void qc.invalidateQueries({ queryKey: refresh }) }
+  }, [c?.status, key, qc])
   useEffect(() => { if (charge.error) { remember(key, ''); setChargeId(null) } }, [charge.error, key])
 
   const again = () => { remember(key, ''); setChargeId(null); start.reset() }

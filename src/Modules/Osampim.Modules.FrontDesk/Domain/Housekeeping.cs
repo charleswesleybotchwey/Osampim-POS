@@ -201,3 +201,31 @@ public sealed class LinenMovement
     public Guid? By { get; set; }
     public string? ByName { get; set; }
 }
+
+// ======================= Sprint 4.4: guest self-service =======================
+
+public enum StayRequestKind { Cleaning = 1, Towels = 2, Amenities = 3, Turndown = 4, Maintenance = 5, LateCheckout = 6, WakeUp = 7, Transport = 8, Concierge = 9, Checkout = 10 }
+public enum StayRequestStatus { New = 1, InProgress = 2, Done = 3, Declined = 4, Cancelled = 5 }
+
+/// <summary>Something an in-house guest asked for from their stay page. Cleaning-type requests open a housekeeping task; maintenance ones a ticket.</summary>
+public sealed class StayRequest : Entity, IBranchScoped
+{
+    public StayRequest() { }
+    public StayRequest(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid StayId { get; set; }
+    public Guid RoomId { get; set; }
+    public string RoomNumber { get; set; } = string.Empty;
+    public string GuestName { get; set; } = string.Empty;
+    public StayRequestKind Kind { get; set; }
+    public string? Details { get; set; }
+    public DateTimeOffset? RequestedFor { get; set; }
+    public StayRequestStatus Status { get; set; } = StayRequestStatus.New;
+    public string? Response { get; set; }
+    public Guid? HousekeepingTaskId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? HandledAt { get; set; }
+    public Guid? HandledBy { get; set; }
+    public string? HandledByName { get; set; }
+}

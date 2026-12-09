@@ -587,6 +587,10 @@ namespace Osampim.Modules.Portal.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("table_id");
 
+                    b.Property<Guid?>("StayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stay_id");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -604,6 +608,9 @@ namespace Osampim.Modules.Portal.Migrations
 
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_guest_requests_status_created_at");
+
+                    b.HasIndex("StayId")
+                        .HasDatabaseName("ix_guest_requests_stay_id");
 
                     b.ToTable("guest_requests", "portal");
                 });
@@ -939,6 +946,25 @@ namespace Osampim.Modules.Portal.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("whats_app");
 
+                    b.Property<string>("WifiName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("wifi_name");
+
+                    b.Property<string>("WifiPassword")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("wifi_password");
+
+                    b.Property<string>("CheckoutTime")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("checkout_time");
+
+                    b.Property<Guid?>("RoomServiceOutletId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_service_outlet_id");
+
                     b.HasKey("Id")
                         .HasName("pk_sites");
 
@@ -950,6 +976,85 @@ namespace Osampim.Modules.Portal.Migrations
                         .HasDatabaseName("ix_sites_company_id");
 
                     b.ToTable("sites", "portal");
+                });
+
+            modelBuilder.Entity("Osampim.Modules.Portal.Domain.GuideEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Hours")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hours");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("updated_by_name");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("url");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_guide_entries");
+
+                    b.HasIndex("BranchId", "Category")
+                        .HasDatabaseName("ix_guide_entries_branch_id_category");
+
+                    b.ToTable("guide_entries", "portal");
                 });
 
 #pragma warning restore 612, 618

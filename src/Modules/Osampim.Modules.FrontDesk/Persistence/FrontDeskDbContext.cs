@@ -42,6 +42,7 @@ public sealed class FrontDeskDbContext : ModuleDbContext
     public DbSet<LaundryOrderLine> LaundryOrderLines => Set<LaundryOrderLine>();
     public DbSet<LinenType> LinenTypes => Set<LinenType>();
     public DbSet<LinenMovement> LinenMovements => Set<LinenMovement>();
+    public DbSet<StayRequest> StayRequests => Set<StayRequest>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -164,6 +165,8 @@ public sealed class FrontDeskDbContext : ModuleDbContext
         {
             b.ToTable("stays"); b.HasKey(x => x.Id);
             b.Property(x => x.GuestName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.PortalToken).HasMaxLength(32);
+            b.HasIndex(x => x.PortalToken);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             b.HasIndex(x => new { x.BranchId, x.Status });
             b.HasIndex(x => x.ReservationRoomId);
@@ -342,6 +345,19 @@ public sealed class FrontDeskDbContext : ModuleDbContext
             b.Property(x => x.Note).HasMaxLength(256);
             b.Property(x => x.ByName).HasMaxLength(128);
             b.HasIndex(x => new { x.BranchId, x.LinenTypeId });
+        });
+        mb.Entity<StayRequest>(b =>
+        {
+            b.ToTable("stay_requests"); b.HasKey(x => x.Id);
+            b.Property(x => x.RoomNumber).HasMaxLength(16).IsRequired();
+            b.Property(x => x.GuestName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Details).HasMaxLength(512);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Response).HasMaxLength(256);
+            b.Property(x => x.HandledByName).HasMaxLength(128);
+            b.HasIndex(x => new { x.BranchId, x.Status });
+            b.HasIndex(x => x.StayId);
         });
     }
 }

@@ -75,10 +75,10 @@ public sealed class PeopleService
 
     // ================= self service =================
 
-    private async Task<Employee?> MeAsync(CancellationToken ct) =>
+    internal async Task<Employee?> MeAsync(CancellationToken ct) =>
         _ctx.UserId is { } uid ? await _db.Employees.Include(e => e.PayItems).FirstOrDefaultAsync(e => e.UserId == uid && e.CompanyId == _ctx.CompanyId, ct) : null;
 
-    private static Error NotLinked => Error.NotFound("Your employee record (ask HR to link your login)");
+    internal static Error NotLinked => Error.NotFound("Your employee record (ask HR to link your login)");
 
     public async Task<Result<MeDto>> MeDtoAsync(CancellationToken ct)
     {

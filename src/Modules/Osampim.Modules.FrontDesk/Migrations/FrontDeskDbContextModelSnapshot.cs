@@ -2798,6 +2798,11 @@ namespace Osampim.Modules.FrontDesk.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<string>("PortalToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("portal_token");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -2818,6 +2823,9 @@ namespace Osampim.Modules.FrontDesk.Migrations
 
                     b.HasIndex("FolioId")
                         .HasDatabaseName("ix_stays_folio_id");
+
+                    b.HasIndex("PortalToken")
+                        .HasDatabaseName("ix_stays_portal_token");
 
                     b.ToTable("stays", "frontdesk");
                 });
@@ -3023,6 +3031,105 @@ namespace Osampim.Modules.FrontDesk.Migrations
                 {
                     b.Navigation("Lines");
                 });
+            modelBuilder.Entity("Osampim.Modules.FrontDesk.Domain.StayRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("details");
+
+                    b.Property<string>("GuestName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("guest_name");
+
+                    b.Property<DateTimeOffset?>("HandledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("handled_at");
+
+                    b.Property<Guid?>("HandledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("handled_by");
+
+                    b.Property<string>("HandledByName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("handled_by_name");
+
+                    b.Property<Guid?>("HousekeepingTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("housekeeping_task_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("RequestedFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_for");
+
+                    b.Property<string>("Response")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("response");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<string>("RoomNumber")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("room_number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stay_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stay_requests");
+
+                    b.HasIndex("BranchId", "Status")
+                        .HasDatabaseName("ix_stay_requests_branch_id_status");
+
+                    b.HasIndex("StayId")
+                        .HasDatabaseName("ix_stay_requests_stay_id");
+
+                    b.ToTable("stay_requests", "frontdesk");
+                });
+
 #pragma warning restore 612, 618
         }
     }

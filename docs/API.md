@@ -422,6 +422,23 @@ Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api
 
 Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
 
+### Sprint 4.4 — Guest and staff portals
+
+Guest stay page (public, rate-limited; the 22-character link made at check-in is the only key; works while in house and 3 days after check-out, read-only then):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /api/public/stay/{token} | room, dates, Wi-Fi, check-out time, bill lines and balance, `payOptions` (null when nothing is due), requests, room-service orders, hotel guide |
+| POST | /api/public/stay/{token}/requests | `{id, kind, details, requestedFor}`; kind Cleaning/Towels/Amenities/Turndown (opens or adds to a housekeeping task, lifts DND), Maintenance (opens a High maintenance ticket with the request's id), LateCheckout/WakeUp/Transport (need a time), Concierge, Checkout. Repeating the id returns the same request; 10 open at most |
+| POST | /api/public/stay/{token}/requests/{id}/cancel | only while New |
+| PUT | /api/public/stay/{token}/dnd | `{on}` |
+| POST / GET / POST | /api/public/stay/{token}/pay, …/pay/{chargeId}, …/pay/{chargeId}/otp | the amount is the balance now (purpose `GuestFolio`); recorded on the folio when the gateway confirms (page, callback or background check), once |
+| GET / POST | /api/public/stay/{token}/menu, …/orders | room service from the site's room-service outlet; `{id, items, note}` lands in that outlet's guest orders labelled "Room 204 · Name" |
+
+Staff: `GET /api/frontdesk/stays/{id}/guest-link?renew=` and `POST …/guest-link/send` (frontdesk.checkin); `GET /api/frontdesk/stay-requests?status=Open|Done|Declined`, `PUT /api/frontdesk/stay-requests/{id}` `{status: InProgress|Done|Declined, response}` (frontdesk.view; a decline needs the response). `GET/POST/PUT/DELETE /api/portal/guide[/{id}]` (view: portal.view, change: portal.manage). `PUT /api/portal/site` also takes `wifiName, wifiPassword, checkoutTime (HH:mm), roomServiceOutletId`.
+
+Staff portal (`/api/hr`): `GET /me/portal` (notices, unread count, swaps, details changes, colleagues), `POST /me/notices/{id}/read?acknowledge=`, `POST /me/swaps` `{kind: Swap|Cover, date, colleagueId, reason}`, `POST /me/swaps/{id}/accept|decline|cancel`, `POST /me/profile-changes` (only changed fields), `POST /me/profile-changes/{id}/cancel` — all hr.self. `GET/POST/PUT/DELETE /notices`, `GET /notices/{id}/readers` (hr.announcements.manage); `GET /swaps?status=`, `POST /swaps/{id}/decide` `{approve, note}` (hr.rosters.manage; the roster is checked again and changed for both); `GET /profile-changes?status=`, `POST /profile-changes/{id}/decide` (hr.employees.manage; applied to the employee).
+
 ## Planned endpoint groups (added per sprint; each ships with Swagger schemas and tests)
 
 | Sprint | Group | Key endpoints |

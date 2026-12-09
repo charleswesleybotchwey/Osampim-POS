@@ -17,6 +17,7 @@ const TABS = [
   { to: 'qr', label: 'QR codes', permission: 'portal.qr.manage' },
   { to: 'channels', label: 'Channel manager', permission: 'portal.manage' },
   { to: 'site', label: 'Booking site', permission: 'portal.view' },
+  { to: 'guide', label: 'Hotel guide', permission: 'portal.view' },
 ]
 
 export function OnlineLayout() {

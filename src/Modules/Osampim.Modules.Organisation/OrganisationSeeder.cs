@@ -142,6 +142,8 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "gra.evat.tin", Value = "", Description = "The business's TIN as registered with GRA E-VAT" },
             new Setting { Key = "gra.evat.levy_map", Value = "NHIL=A,GETF=B,COVID=C,CST=D,TL=E,TOURISM=E", Description = "Which GRA levy slot (A–E) each tax code goes into; confirm against GRA's current integration guide" },
             new Setting { Key = "gra.evat.vat_codes", Value = "VAT", Description = "Tax codes reported as VAT (comma-separated)" },
+            // Guest and staff portals (Sprint 4.4)
+            new Setting { Key = "frontdesk.stay_link_on_checkin", Value = "false", Description = "true: at check-in the guest is sent their stay page link by SMS/e-mail (needs crm.messaging.public_url)" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

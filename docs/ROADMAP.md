@@ -26,7 +26,7 @@ placeholder: a module is either absent from the navigation or fully functional.
 | **4 Digital expansion** | 4.1 ✅ CRM & loyalty | Guest profiles across departments, VIP tiers, points, vouchers/coupons, birthdays, complaints/feedback, consent-based SMS/email/WhatsApp | 16 |
 | | 4.2 ✅ Online booking & QR | Public booking site, QR menus & customer ordering, channel-manager hooks | 04, 05 |
 | | 4.3 ✅ Payment gateways | MTN MoMo / Telecel Cash / AT Money via gateway (Paystack/Hubtel), provider-side verification, reversals, GRA e-invoicing where applicable | 17, 12 |
-| | 4.4 Guest & staff portals | Guest self-service, digital concierge, employee portal (payslips, shifts, leave) | 11, 25 |
+| | 4.4 ✅ Guest & staff portals | Guest self-service, digital concierge, employee portal (payslips, shifts, leave) | 11, 25 |
 | | 4.5 Cloud management | Cloud deployment mode, branch→cloud replication, owner remote dashboards, encrypted off-site backups | 22 |
 | **5 Enterprise & intelligence** | 5.1 Multi-branch & tenants | Consolidated reporting, inter-branch transfers, commercial subscriptions, white labelling, public API | 25 |
 | | 5.2 Intelligence | Management assistant & daily summaries, demand/purchasing/occupancy forecasts, pricing suggestions, fraud flags, invoice scanning — advisory only, human approval for anything consequential | 24 |

@@ -1,5 +1,23 @@
 # Phase 4 — Digital expansion: status
 
+## Sprint 4.4 — Guest and staff portals (added 9 Dec 2026)
+
+### Backend
+- Front desk: `stays.portal_token` (migration `20261212110000_GuestPortal`) made at check-in; `stay_requests` (migration `20261212111000_StayRequests`). `IGuestStays` in FrontDesk.Contracts serves the guest's stay: bill, requests, Do Not Disturb, payment. Cleaning, towels, amenities and turndown open (or add to) the room's housekeeping task; a fault raises `GuestIssueReported` and Maintenance opens a High ticket for the room; the rest go to the desk's request board (live `guest.request`). The link can be shown, sent (CRM message queue) or replaced; `frontdesk.stay_link_on_checkin` sends it at check-in.
+- Payments: purpose `GuestFolio` — the guest pays the balance from their page; the payment is posted to the folio when the gateway confirms it, once, from the page or the callback.
+- Portal: site fields Wi-Fi, check-out time and room-service outlet, `guest_requests.stay_id` (migration `20261212120000_StayPortal`), hotel guide `guide_entries` (migration `20261212121000_GuideEntries`); room-service orders land in the outlet's guest orders through a hidden request point (never a public code) and are accepted at the till like QR orders.
+- HR: notices with read/acknowledge tracking, shift swaps and covers (colleague agrees, roster manager approves, the roster is re-checked and changed for both), details changes approved into the employee record (migration `20261212100000_StaffPortal`); permission `hr.announcements.manage` (HR Manager).
+- Tests: stay links, request routing and checks, ticket titles, guide entries, swap rules, details changes — 142 passing. CI smoke `scripts/smoke-portals.py` runs after the payments smoke.
+
+### Frontend
+- Guest stay page `/stay/{token}` (guest.html): room and dates, Do Not Disturb, Wi-Fi with copy, call/WhatsApp the desk, ten request types with live status and cancel, room service menu and cart, the bill with pay-now (mobile money or card), the hotel guide.
+- Front desk: Guest requests board (on it / done / decline with a reason); Guest link in the folio (QR, copy, send, replace).
+- Online: Wi-Fi, check-out time and room-service outlet on the site page; Hotel guide editor.
+- HR: My work shows the notice board, shift swaps and details changes; HR → Notices (readers) and Staff requests (swap and details approvals).
+
+### Notes
+- Public paths gain `/stay/*` (DEPLOYMENT.md). Payslips, shifts and leave were already on My work (Sprint 3.3).
+
 ## Sprint 4.3 — Payment gateways and GRA E-VAT (added 9 Dec 2026)
 
 ### Backend
