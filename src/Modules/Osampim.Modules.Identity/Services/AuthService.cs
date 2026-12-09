@@ -39,17 +39,23 @@ public sealed class AuthService
     public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request, CancellationToken ct)
     {
         var user = await LoadUserAsync(request.Username, ct);
-        if (user is null) return await FailAsync(request.Username, null, "password", "Invalid username or password.", null, ct);
-        if (!user.IsActive) return await FailAsync(request.Username, user.Id, "password", "Account is disabled.", null, ct);
-        if (user.IsLocked(_clock.UtcNow)) return await FailAsync(request.Username, user.Id, "password", "Account is temporarily locked. Try again later.", null, ct);
+        if (user is null)
+        {
+            _hasher.VerifyHashedPassword(Dummy, DummyHash, request.Password ?? ""); // same time taken whether or not the name exists
+            return await FailAsync(request.Username, null, "password", "Invalid username or password.", null, ct);
+        }
+        // A locked account is not tried at all (that is the point of the lock); the wording does not say whether the name exists.
+        if (user.IsLocked(_clock.UtcNow)) return await FailAsync(request.Username, user.Id, "password", TooManyTries, null, ct);
 
-        var verify = _hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+        var verify = _hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password ?? "");
         if (verify == PasswordVerificationResult.Failed)
         {
             await RegisterFailureAsync(user, ct);
             return await FailAsync(request.Username, user.Id, "password", "Invalid username or password.", null, ct);
         }
-        if (verify == PasswordVerificationResult.SuccessRehashNeeded) user.PasswordHash = _hasher.HashPassword(user, request.Password);
+        // Only someone who knows the password learns that the account is switched off.
+        if (!user.IsActive) return await FailAsync(request.Username, user.Id, "password", "Account is disabled.", null, ct);
+        if (verify == PasswordVerificationResult.SuccessRehashNeeded) user.PasswordHash = _hasher.HashPassword(user, request.Password!);
 
         var terminal = await ResolveTerminalAsync(request.DeviceKey, ct);
         if (request.DeviceKey is not null && terminal is null) return Error.Validation("This device is not registered. Ask a manager to register the terminal.");
@@ -64,18 +70,29 @@ public sealed class AuthService
         if (terminal is null) return Error.Validation("PIN login requires a registered terminal.");
 
         var user = await LoadUserAsync(request.Username, ct);
-        if (user is null || user.PinHash is null) return await FailAsync(request.Username, user?.Id, "pin", "Invalid PIN.", terminal.TerminalId, ct);
-        if (!user.IsActive) return await FailAsync(request.Username, user.Id, "pin", "Account is disabled.", terminal.TerminalId, ct);
-        if (user.IsLocked(_clock.UtcNow)) return await FailAsync(request.Username, user.Id, "pin", "Account is temporarily locked.", terminal.TerminalId, ct);
-        if (!UserMayUseOutlet(user, terminal)) return Error.Forbidden("You are not allowed to work in this outlet.");
+        if (user is null || user.PinHash is null)
+        {
+            _hasher.VerifyHashedPassword(Dummy, DummyHash, request.Pin ?? "");
+            return await FailAsync(request.Username, user?.Id, "pin", "Invalid PIN.", terminal.TerminalId, ct);
+        }
+        if (user.IsLocked(_clock.UtcNow)) return await FailAsync(request.Username, user.Id, "pin", TooManyTries, terminal.TerminalId, ct);
 
-        if (_hasher.VerifyHashedPassword(user, user.PinHash, request.Pin) == PasswordVerificationResult.Failed)
+        if (_hasher.VerifyHashedPassword(user, user.PinHash, request.Pin ?? "") == PasswordVerificationResult.Failed)
         {
             await RegisterFailureAsync(user, ct);
             return await FailAsync(request.Username, user.Id, "pin", "Invalid PIN.", terminal.TerminalId, ct);
         }
+        if (!user.IsActive) return await FailAsync(request.Username, user.Id, "pin", "Account is disabled.", terminal.TerminalId, ct);
+        if (!UserMayUseOutlet(user, terminal)) return Error.Forbidden("You are not allowed to work in this outlet.");
         return await IssueAsync(user, terminal, "pin", request.DeviceInfo, ct);
     }
+
+    private const string TooManyTries = "Too many wrong tries. Wait a few minutes and try again.";
+    private static readonly User Dummy = new() { Username = "-" };
+    private static readonly string DummyHash = new PasswordHasher<User>().HashPassword(Dummy, Guid.NewGuid().ToString());
+
+    /// <summary>How long after a refresh the old token may still turn up (another tab, a retried request) without being treated as stolen.</summary>
+    public static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(60);
 
     public async Task<Result<AuthResponse>> RefreshAsync(string refreshToken, CancellationToken ct)
     {
@@ -83,10 +100,36 @@ public sealed class AuthService
         var token = await _db.RefreshTokens.Include(t => t.User).ThenInclude(u => u.Roles).ThenInclude(r => r.Role)
             .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
         var now = _clock.UtcNow;
-        if (token is null || !token.IsActive(now) || !token.User.IsActive)
+        if (token is null) return Error.Unauthorized("Session expired. Please sign in again.");
+
+        // A token that was already swapped for a new one is being used again: someone kept a copy. End every session of that account.
+        if (Osampim.Shared.Security.AuthRules.IsReplay(token.RevokedAt, token.ReplacedByTokenHash, now, ReuseGrace))
+        {
+            var live = await _db.RefreshTokens.Where(t => t.UserId == token.UserId && t.RevokedAt == null).ToListAsync(ct);
+            foreach (var t in live) t.RevokedAt = now;
+            _db.LoginAudits.Add(new LoginAudit
+            {
+                At = now, Username = token.User.Username, UserId = token.UserId, Success = false, Method = "refresh",
+                Reason = "An old sign-in token was used again; all sessions were ended.", IpAddress = _http.HttpContext?.Connection.RemoteIpAddress?.ToString(), TerminalId = token.TerminalId
+            });
+            await _db.SaveChangesAsync(ct);
+            return Error.Unauthorized("Session expired. Please sign in again.");
+        }
+        if (!token.IsActive(now) || !token.User.IsActive || token.User.IsLocked(now))
             return Error.Unauthorized("Session expired. Please sign in again.");
 
-        TerminalInfo? terminal = token.TerminalId is null ? null : await _terminals.FindByIdAsync(token.TerminalId.Value, ct);
+        TerminalInfo? terminal = null;
+        if (token.TerminalId is { } tid)
+        {
+            // A till that was switched off or removed cannot keep its sessions alive.
+            terminal = await _terminals.FindByIdAsync(tid, ct);
+            if (terminal is not { IsActive: true } || !UserMayUseOutlet(token.User, terminal))
+            {
+                token.RevokedAt = now;
+                await _db.SaveChangesAsync(ct);
+                return Error.Unauthorized("This device is no longer registered. Please sign in again.");
+            }
+        }
 
         // rotate
         token.RevokedAt = now;

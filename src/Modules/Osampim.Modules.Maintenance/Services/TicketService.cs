@@ -82,11 +82,12 @@ public sealed class TicketService
     private static Result<TicketPhoto> Photo(Guid ticketId, PhotoUpload p, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(p.Data)) return Error.Validation("A photo is empty.");
-        if (!(p.ContentType ?? "").StartsWith("image/")) return Error.Validation("Photos must be images.");
-        int size;
-        try { size = Convert.FromBase64String(p.Data).Length; } catch (FormatException) { return Error.Validation("A photo could not be read."); }
-        if (size > MaxPhotoBytes) return Error.Validation("Photos can be up to 3 MB each.");
-        return new TicketPhoto { TicketId = ticketId, Name = string.IsNullOrWhiteSpace(p.Name) ? "photo.jpg" : (p.Name.Length > 128 ? p.Name[..128] : p.Name), ContentType = p.ContentType!, Data = p.Data, UploadedAt = now };
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(p.Data); } catch (FormatException) { return Error.Validation("A photo could not be read."); }
+        if (bytes.Length > MaxPhotoBytes) return Error.Validation("Photos can be up to 3 MB each.");
+        // The type comes from the picture itself: an SVG or web page dressed up as "image/…" could run scripts when opened.
+        if (Osampim.Shared.FileKinds.Image(bytes) is not { } type) return Error.Validation("Photos must be JPEG, PNG, GIF or WebP pictures.");
+        return new TicketPhoto { TicketId = ticketId, Name = string.IsNullOrWhiteSpace(p.Name) ? "photo.jpg" : (p.Name.Length > 128 ? p.Name[..128] : p.Name), ContentType = type, Data = p.Data, UploadedAt = now };
     }
 
     internal async Task<Ticket> NewTicketAsync(Guid id, Guid branch, string title, string? description, string category, TicketPriority priority, string? location, Guid? roomId, string? roomNumber,

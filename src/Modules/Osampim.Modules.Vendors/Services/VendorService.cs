@@ -151,7 +151,7 @@ public sealed class VendorService
         try { bytes = Convert.FromBase64String(r.Data); } catch (FormatException) { return Error.Validation("The file could not be read."); }
         if (bytes.Length > MaxDocumentBytes) return Error.Validation("Documents can be up to 5 MB.");
         var d = new VendorDocument(r.Id) { CompanyId = _ctx.CompanyId, VendorId = vendorId, Name = r.Name.Trim(), Kind = string.IsNullOrWhiteSpace(r.Kind) ? "Other" : r.Kind.Trim(),
-            ContentType = string.IsNullOrWhiteSpace(r.ContentType) ? "application/octet-stream" : r.ContentType.Trim(), Size = bytes.Length, Data = r.Data, ExpiresOn = r.ExpiresOn,
+            ContentType = Osampim.Shared.FileKinds.Document(bytes), Size = bytes.Length, Data = r.Data, ExpiresOn = r.ExpiresOn,
             UploadedAt = _ctx.Now, UploadedBy = _ctx.UserId };
         _db.Documents.Add(d);
         await _db.SaveChangesAsync(ct);

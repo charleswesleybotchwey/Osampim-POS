@@ -48,7 +48,9 @@ public sealed class OrganisationSeeder : IModuleSeeder
                 BranchId = branch.Id, OutletId = outlets[0].Id, Outlet = outlets[0], Code = "T01", Name = "Front Desk PC",
                 DeviceKeyHash = TerminalDirectory.HashKey(key), Platform = "windows"
             });
-            log.LogWarning("Seeded first terminal T01 (Front Desk). DEVICE KEY: {Key} — enter this on the device; it is not shown again.", key);
+            // The key is never written to the log (logs are copied, mailed and kept): devices join through Settings → Terminals,
+            // and a manager can give T01 a fresh key there.
+            log.LogInformation("Seeded first terminal T01 (Front Desk). Pair devices from Settings → Terminals → Join requests.");
         }
 
         if (!await db.TaxComponents.AnyAsync(ct))

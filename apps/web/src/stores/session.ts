@@ -71,4 +71,6 @@ export const useSession = create<SessionState>()(
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => useSession.getState().setOnline(true))
   window.addEventListener('offline', () => useSession.getState().setOnline(false))
+  // Sign-in tokens are swapped on every refresh and an old one used again ends every session, so all tabs share the newest.
+  window.addEventListener('storage', (e) => { if (e.key === 'osampim.session') void useSession.persist.rehydrate() })
 }

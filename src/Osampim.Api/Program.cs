@@ -224,6 +224,19 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Swagger:Enabl
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/swagger/v1/swagger.json", "Osampim POS API v1"));
 }
 
+// Basic browser protections. The staff app may only be framed by itself (its print previews); guest pages may sit inside the hotel's own website.
+app.Use((ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["Referrer-Policy"] = "same-origin";
+    if (!Osampim.Infrastructure.Onboarding.SetupRules.IsGuestPage(ctx.Request.Path.Value))
+    {
+        h["X-Frame-Options"] = "SAMEORIGIN";
+        h["Content-Security-Policy"] = "frame-ancestors 'self'";
+    }
+    return next(ctx);
+});
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();

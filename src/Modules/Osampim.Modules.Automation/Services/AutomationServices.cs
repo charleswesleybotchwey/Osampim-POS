@@ -470,7 +470,7 @@ public sealed class FieldService
         if (!_c.HasAny(e.View) && !_c.HasAny(e.Edit)) return Error.Forbidden();
         var fields = await _c.Db.Fields.AsNoTracking().Where(f => f.CompanyId == _c.CompanyId && f.Entity == entity && f.Active).OrderBy(f => f.Sort).ThenBy(f => f.Label).ToListAsync(ct);
         var ids = fields.Select(f => f.Id).ToList();
-        var values = await _c.Db.Values.AsNoTracking().Where(v => v.RecordId == recordId && ids.Contains(v.FieldId)).ToDictionaryAsync(v => v.FieldId, ct);
+        var values = await _c.Db.Values.AsNoTracking().Where(v => v.CompanyId == _c.CompanyId && v.RecordId == recordId && ids.Contains(v.FieldId)).ToDictionaryAsync(v => v.FieldId, ct);
         return new RecordFieldsDto(entity, recordId, _c.HasAny(e.Edit), fields.Select(f =>
         {
             var v = values.GetValueOrDefault(f.Id);
@@ -496,7 +496,7 @@ public sealed class FieldService
             normalised[fieldId] = value;
         }
         var ids = normalised.Keys.ToList();
-        var existing = await _c.Db.Values.Where(v => v.RecordId == recordId && ids.Contains(v.FieldId)).ToDictionaryAsync(v => v.FieldId, ct);
+        var existing = await _c.Db.Values.Where(v => v.CompanyId == _c.CompanyId && v.RecordId == recordId && ids.Contains(v.FieldId)).ToDictionaryAsync(v => v.FieldId, ct);
         var who = await _c.NameAsync(ct);
         foreach (var (fieldId, value) in normalised)
         {

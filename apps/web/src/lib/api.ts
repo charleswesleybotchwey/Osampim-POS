@@ -27,7 +27,12 @@ async function refreshTokens(): Promise<boolean> {
         const res = await fetch(`${apiBase()}/api/auth/refresh`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }),
         })
-        if (!res.ok) { clear(); return false }
+        if (!res.ok) {
+          // Another tab may have just swapped the same token: use the one it saved instead of signing out.
+          await useSession.persist.rehydrate()
+          if (useSession.getState().refreshToken !== refreshToken) return true
+          clear(); return false
+        }
         setAuth((await res.json()) as AuthResponse)
         return true
       } catch { return false } finally { refreshing = null }

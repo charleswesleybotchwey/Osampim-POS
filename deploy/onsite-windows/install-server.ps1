@@ -37,6 +37,28 @@ $bundledData = Join-Path $root "Data\postgres"
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw "Run PowerShell as Administrator."
 }
+
+# ---- Folder permissions ----
+# Folders made under C:\ let every signed-in user change them. The server and its database run as Windows services from here,
+# so only Administrators and SYSTEM may change these files; other users may run nothing they could have swapped, and may not
+# read the data, logs, backups or downloaded updates at all.
+$Admins = "*S-1-5-32-544"; $System = "*S-1-5-18"; $UsersGroup = "*S-1-5-32-545"; $NetSvc = "*S-1-5-20"
+function Lock-Tree([string]$path) {
+    New-Item -ItemType Directory -Force -Path $path | Out-Null
+    icacls $path /inheritance:r /grant:r "${Admins}:(OI)(CI)F" "${System}:(OI)(CI)F" "${UsersGroup}:(OI)(CI)RX" /C /Q | Out-Null
+}
+function Lock-Private([string]$path) {
+    New-Item -ItemType Directory -Force -Path $path | Out-Null
+    icacls $path /inheritance:r /grant:r "${Admins}:(OI)(CI)F" "${System}:(OI)(CI)F" /C /Q | Out-Null
+}
+# Only a folder of our own is locked down as a whole (never, say, C:\Program Files if the server was put directly inside it).
+if ((Split-Path $root -Leaf) -eq "Osampim") { Lock-Tree $root } else { Lock-Tree $InstallDir }
+Lock-Private (Join-Path $root "Data")
+if (Test-Path $bundledData) { icacls $bundledData /grant "${NetSvc}:(OI)(CI)F" /C /Q | Out-Null }
+Lock-Private $BackupDir
+Lock-Private (Join-Path $InstallDir "logs")
+Lock-Private (Join-Path $InstallDir "updates")
+
 $exe = Join-Path $InstallDir "Osampim.Api.exe"
 if ($SkipCopy) { if (-not (Test-Path $exe)) { throw "Server files not found in $InstallDir." } }
 elseif (-not (Test-Path (Join-Path $source "Osampim.Api.exe"))) { throw "Server files not found in $source. Run this from the unzipped Osampim-Server package." }
@@ -91,7 +113,7 @@ if ($existing) {
     if ($LASTEXITCODE -ne 0) { throw "Creating the database failed (initdb)." }
     Add-Content -Path (Join-Path $bundledData "postgresql.conf") -Value "`r`n# Osampim`r`nport = $pgPort`r`nlisten_addresses = 'localhost'`r`n"
     # The database service runs as NETWORK SERVICE (S-1-5-20), which must own its folder.
-    icacls $bundledData /grant "*S-1-5-20:(OI)(CI)F" /T /Q | Out-Null
+    icacls $bundledData /grant "${NetSvc}:(OI)(CI)F" /T /Q | Out-Null
     if (-not (Get-Service $DbServiceName -ErrorAction SilentlyContinue)) {
         & (Join-Path $bin "pg_ctl.exe") register -N $DbServiceName -D $bundledData -S auto -U "NT AUTHORITY\NetworkService" | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "Registering the database service failed." }

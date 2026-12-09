@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Osampim.Modules.Organisation.Contracts;
 using Osampim.Shared.Abstractions;
 
 namespace Osampim.Api.Hubs;
@@ -12,7 +13,8 @@ namespace Osampim.Api.Hubs;
 public sealed class NotificationsHub : Hub
 {
     private readonly ICurrentUser _user;
-    public NotificationsHub(ICurrentUser user) => _user = user;
+    private readonly IBranchDirectory _branches;
+    public NotificationsHub(ICurrentUser user, IBranchDirectory branches) { _user = user; _branches = branches; }
 
     public override async Task OnConnectedAsync()
     {
@@ -24,7 +26,13 @@ public sealed class NotificationsHub : Hub
     }
 
     /// <summary>Kitchen displays and managers may subscribe to outlets other than their own.</summary>
-    public Task SubscribeOutlet(Guid outletId) => Groups.AddToGroupAsync(Context.ConnectionId, $"outlet:{outletId}");
+    /// Only outlets in the caller's own branch (or company, for staff not tied to a branch): another property's orders stay private.
+    public async Task SubscribeOutlet(Guid outletId)
+    {
+        var mine = await _branches.ListOutletsAsync(_user.BranchId, Context.ConnectionAborted);
+        if (!mine.Any(o => o.OutletId == outletId)) throw new HubException("That outlet is not one of yours.");
+        await Groups.AddToGroupAsync(Context.ConnectionId, $"outlet:{outletId}");
+    }
     public Task UnsubscribeOutlet(Guid outletId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, $"outlet:{outletId}");
 }
 

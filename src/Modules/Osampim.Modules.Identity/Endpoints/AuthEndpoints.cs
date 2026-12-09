@@ -37,7 +37,7 @@ public static class AuthEndpoints
 
         group.MapGet("/terminal-users", async (string deviceKey, AuthService auth, CancellationToken ct) =>
             Results.Ok(await auth.TerminalUsersAsync(deviceKey, ct)))
-            .AllowAnonymous();
+            .AllowAnonymous().RequireRateLimiting("public");
 
         group.MapGet("/me", async (ICurrentUser current, IdentityDbContext db, ITerminalDirectory terminals, CancellationToken ct) =>
         {

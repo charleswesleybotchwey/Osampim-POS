@@ -92,4 +92,20 @@ u = call("GET", "/system/update")
 print("update state:", {k: u[k] for k in ("current", "phase", "error", "canInstall")})
 assert u["current"] and u["phase"] == "idle", u
 call("POST", "/system/update/install", {}, expect=409)  # nothing to install
+# ---- security audit (Dec 2026) ----
+# A web page on another site cannot post the set-up form through the browser, even on the server PC itself.
+req = urllib.request.Request(API + "/setup", method="POST", data=json.dumps({"businessName": "Hijack Ltd", "fullName": "Eve", "username": "eve",
+    "password": "Eve12345678", "pin": None, "setupCode": None}).encode(), headers={"Content-Type": "application/json", "Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"})
+try: urllib.request.urlopen(req); raise AssertionError("cross-site set-up was accepted")
+except urllib.error.HTTPError as e: assert e.code == 403, e.code
+print("cross-site set-up refused")
+def headers(url):  # the web files may not be built into this run, so a 404 page still counts
+    try:
+        with urllib.request.urlopen(url) as r: return r.headers
+    except urllib.error.HTTPError as e: return e.headers
+h = headers(ROOT + "/health")
+assert h["X-Content-Type-Options"] == "nosniff" and h["X-Frame-Options"] == "SAMEORIGIN", dict(h)
+h = headers(ROOT + "/book")
+assert h["X-Frame-Options"] is None and h["X-Content-Type-Options"] == "nosniff", dict(h)
+print("security headers present (guest pages may be framed)")
 print("onboarding smoke passed")

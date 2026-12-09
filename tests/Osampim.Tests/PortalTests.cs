@@ -128,12 +128,14 @@ public class PortalTests
             new(G(2), 3, null, null)
         });
         error.Should().BeNull();
-        items!.Should().HaveCount(2);
-        items[0].UnitPrice.Should().Be(105m);            // 85 + large 15 + egg 5
-        items[0].LineTotal.Should().Be(210m);
-        items[0].Notes.Should().Be("no pepper");
-        items[0].Modifiers.Should().Equal("Large", "Egg");
-        PortalMath.Estimate(items).Should().Be(285m);
+        (items is null).Should().BeFalse();
+        var lines = items!;
+        lines.Should().HaveCount(2);
+        lines[0].UnitPrice.Should().Be(105m);            // 85 + large 15 + egg 5
+        lines[0].LineTotal.Should().Be(210m);
+        lines[0].Notes.Should().Be("no pepper");
+        lines[0].Modifiers.Should().Equal("Large", "Egg");
+        PortalMath.Estimate(lines).Should().Be(285m);
     }
 
     [Fact]

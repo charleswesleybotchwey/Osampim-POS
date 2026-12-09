@@ -22,12 +22,15 @@ public static class SetupEndpoints
         g.MapGet("/", async (IdentityDbContext db, HttpContext http, SetupGate gate, CancellationToken ct) =>
         {
             var needed = !await db.Users.IgnoreQueryFilters().AnyAsync(ct);
-            return Results.Ok(new { needed, local = needed && gate.Allows(http.Connection.RemoteIpAddress, null) });
+            return Results.Ok(new { needed, local = needed && gate.Allows(TrustedRemote(http), null) });
         });
 
         g.MapPost("/", async (SetupRequest req, IdentityDbContext idb, OrganisationDbContext odb, HttpContext http, SetupGate gate, IHostEnvironment env, ILoggerFactory logs, CancellationToken ct) =>
         {
-            if (!gate.Allows(http.Connection.RemoteIpAddress, req.SetupCode))
+            // A web page open on the server PC could otherwise post here from the browser and claim the server.
+            if (!SetupRules.SameSite(http.Request.Headers.Origin, http.Request.Headers["Sec-Fetch-Site"], http.Request.Host.Value))
+                return Results.Problem("Finish set-up from the Osampim page itself.", statusCode: 403);
+            if (!gate.Allows(TrustedRemote(http), req.SetupCode))
                 return Results.Problem(string.IsNullOrWhiteSpace(req.SetupCode)
                     ? "Enter the set-up code. It is in the file setup-code.txt in the server's folder, and in the server log."
                     : "That set-up code is not right. Check setup-code.txt in the server's folder.", statusCode: 403);
@@ -60,6 +63,11 @@ public static class SetupEndpoints
             finally { Once.Release(); }
         }).RequireRateLimiting("auth");
     }
+
+    /// <summary>The caller's address, or null when a proxy on this PC relayed it (the real caller may be anywhere).</summary>
+    private static System.Net.IPAddress? TrustedRemote(HttpContext http) =>
+        http.Request.Headers.ContainsKey("X-Forwarded-For") || http.Request.Headers.ContainsKey("Forwarded") || http.Request.Headers.ContainsKey("X-Original-For")
+            ? null : http.Connection.RemoteIpAddress;
 
     public static string CodeFile(IHostEnvironment env) => Path.Combine(env.ContentRootPath, "setup-code.txt");
 

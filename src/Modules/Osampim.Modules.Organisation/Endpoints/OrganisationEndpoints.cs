@@ -256,7 +256,7 @@ public static class OrganisationEndpoints
             foreach (var s in settings.Where(s => s.BranchId != null)) merged[s.Key] = s.Value;
             var branchOutletCount = await db.Outlets.CountAsync(o => o.BranchId == t.BranchId, ct);
             return Results.Ok(new TerminalBootstrapDto(ToDto(company), ToDto(t.Outlet.Branch, branchOutletCount), ToDto(t.Outlet, 0), ToDto(t), outlets, taxes, merged));
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("public");
     }
 
     // ---------- Taxes ----------

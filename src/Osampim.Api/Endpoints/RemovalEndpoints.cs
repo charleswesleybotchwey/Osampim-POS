@@ -99,24 +99,40 @@ public static class RemovalEndpoints
 
             var goes = new List<string>();
             foreach (var t in k.GoesWith) if (await ColumnExistsAsync(db, t, k.Column, ct)) goes.Add(t);
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-            foreach (var t in goes)
-                    await db.Database.ExecuteSqlRawAsync($"DELETE FROM {Quote(t)} WHERE \"{k.Column}\" = {{0}}", new object[] { id }, ct);
-            foreach (var sql in k.After) await db.Database.ExecuteSqlRawAsync(sql.Replace("@id", "{0}"), new object[] { id }, ct);
-            FreeCodes(entity, id);
-            db.Remove(entity);
-            try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException e)
+
+            // The database connection retries on failure, so the whole delete runs as one retryable unit (a hand-made transaction
+            // outside it is refused by EF).
+            var strategy = db.Database.CreateExecutionStrategy();
+            var outcome = await strategy.ExecuteAsync(async () =>
             {
-                // Something in its own module still points at it (a link this check does not know by name): keep it, switched off.
-                await tx.RollbackAsync(ct);
                 db.ChangeTracker.Clear();
-                var again = await db.FindAsync(k.Entity, new object[] { id }, ct);
-                if (again?.GetType().GetProperty("IsActive") is { } flag && flag.GetValue(again) is true) { flag.SetValue(again, false); await db.SaveChangesAsync(ct); }
-                logs.CreateLogger("Removal").LogInformation(e, "Could not delete {Kind} {Id}; switched off", k.Label, id);
+                var item = await db.FindAsync(k.Entity, new object[] { id }, ct);
+                if (item is null) return "gone";
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+#pragma warning disable EF1002 // table and column names come from the fixed list above and information_schema, never from the request; the id is a parameter
+                foreach (var t in goes)
+                    await db.Database.ExecuteSqlRawAsync($"DELETE FROM {Quote(t)} WHERE \"{k.Column}\" = {{0}}", new object[] { id }, ct);
+#pragma warning restore EF1002
+                foreach (var sql in k.After) await db.Database.ExecuteSqlRawAsync(sql.Replace("@id", "{0}"), new object[] { id }, ct);
+                FreeCodes(item, id);
+                db.Remove(item);
+                try { await db.SaveChangesAsync(ct); }
+                catch (DbUpdateException e)
+                {
+                    // Something in its own module still points at it (a link this check does not know by name): keep it, switched off.
+                    await tx.RollbackAsync(ct);
+                    db.ChangeTracker.Clear();
+                    var again = await db.FindAsync(k.Entity, new object[] { id }, ct);
+                    if (again?.GetType().GetProperty("IsActive") is { } flag && flag.GetValue(again) is true) { flag.SetValue(again, false); await db.SaveChangesAsync(ct); }
+                    logs.CreateLogger("Removal").LogInformation(e, "Could not delete {Kind} {Id}; switched off", k.Label, id);
+                    return "linked";
+                }
+                await tx.CommitAsync(ct);
+                return "deleted";
+            });
+            if (outcome == "gone") return Results.Problem($"That {k.Label} no longer exists.", statusCode: 404);
+            if (outcome == "linked")
                 return Results.Ok(new RemovalResult("switched-off", $"{name} is still linked to other set-up, so it was switched off instead of deleted.", Array.Empty<Use>()));
-            }
-            await tx.CommitAsync(ct);
             logs.CreateLogger("Removal").LogInformation("{User} deleted {Kind} {Name} ({Id})", user.Username, k.Label, name, id);
             return Results.Ok(new RemovalResult("deleted", $"{name} was deleted.", Array.Empty<Use>()));
         }).RequireAuthorization().WithTags("Setup");
@@ -136,8 +152,14 @@ public static class RemovalEndpoints
 
     public static string Tag(string value, Guid id) => value[..Math.Min(value.Length, 9)] + "~" + id.ToString("N")[..6];
 
-    private static bool SameCompany(object entity, ICurrentUser user) =>
-        entity.GetType().GetProperty("CompanyId")?.GetValue(entity) is not Guid c || user.CompanyId is null || c == user.CompanyId;
+    /// <summary>The item is this user's to remove: same company and, for someone tied to one branch, that branch.</summary>
+    private static bool SameCompany(object entity, ICurrentUser user)
+    {
+        if (user.CompanyId is null) return false;
+        if (entity.GetType().GetProperty("CompanyId")?.GetValue(entity) is Guid c && c != user.CompanyId) return false;
+        if (user.BranchId is { } mine && entity.GetType().GetProperty("BranchId")?.GetValue(entity) is Guid b && b != mine) return false;
+        return true;
+    }
 
     private static string Quote(string schemaTable) => string.Join('.', schemaTable.Split('.').Select(p => $"\"{p}\""));
 

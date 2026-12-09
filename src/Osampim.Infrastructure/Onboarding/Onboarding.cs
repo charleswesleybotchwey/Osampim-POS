@@ -38,6 +38,24 @@ public static partial class SetupRules
     [GeneratedRegex("^[a-z0-9._-]{3,32}$")] private static partial Regex UsernamePattern();
     [GeneratedRegex("^[0-9]{4,6}$")] private static partial Regex PinPattern();
 
+    /// <summary>
+    /// False when a browser says the request came from another site. Our own page, the desktop app and tools
+    /// without a browser (no Origin header) pass.
+    /// </summary>
+    public static bool SameSite(string? origin, string? fetchSite, string? host)
+    {
+        if (string.IsNullOrWhiteSpace(origin)) return !string.Equals(fetchSite, "cross-site", StringComparison.OrdinalIgnoreCase);
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var o)) return false;
+        if (o.Scheme == "tauri" || o.Host is "tauri.localhost") return true;
+        if (o.IsLoopback || o.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        return !string.IsNullOrEmpty(host) && string.Equals(o.Authority, host, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The guests' pages (booking site, QR menus, stay pages) and the public API they call.</summary>
+    public static bool IsGuestPage(string? path) =>
+        path is not null && (path == "/book" || path.StartsWith("/book/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/m/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/stay/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/api/public", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Null when the request can be used; otherwise what to fix, in words for the person filling the form.</summary>
     public static string? Check(SetupRequest r)
     {
@@ -157,6 +175,20 @@ public static class Discovery
 {
     public const int DefaultPort = 5001;
     public const string Probe = "OSAMPIM-DISCOVER-1";
+
+    /// <summary>
+    /// Only devices on the property's own network get an answer: a probe with a forged internet address would otherwise
+    /// make the server send its reply to a stranger (and could be used to flood someone).
+    /// </summary>
+    public static bool FromLocalNetwork(IPAddress? ip)
+    {
+        if (ip is null) return false;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (IPAddress.IsLoopback(ip)) return true;
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6) return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6UniqueLocal;
+        var b = ip.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] >= 64 && b[1] <= 127);
+    }
 
     public static bool IsProbe(ReadOnlySpan<byte> data) => data.Length < 64 && Encoding.ASCII.GetString(data).Trim() == Probe;
 

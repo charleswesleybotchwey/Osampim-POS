@@ -1,5 +1,37 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Security audit — version 0.23.1 (added 9 Dec 2026)
+
+Fixed:
+- **Set-up wizard claimable from a web page** on the server PC (it trusts the PC itself, and the API accepts any origin): posts whose
+  `Origin` is another site, or that a browser marks `Sec-Fetch-Site: cross-site`, are refused; a request relayed by a proxy on the PC
+  no longer counts as "on the server itself".
+- **Local privilege escalation through `C:\Osampim`**: folders under C:\ let every signed-in user change them, and the server, the
+  database and updates run as services from there. The installer now sets Administrators/SYSTEM full control, Users read and run;
+  `Data`, `Backups`, `Server\logs` and `Server\updates` are Administrators/SYSTEM only (NETWORK SERVICE keeps the database folder).
+- **T01's device key was written to the log**: no longer logged; devices join through Settings → Terminals.
+- **Refresh tokens**: an exchanged token used again more than 60 s later ends every session of that account (stolen-token
+  detection); a session on a till that was switched off or removed, or a locked account, can no longer be refreshed. The web app
+  shares the newest token across tabs so this never fires by accident.
+- **Sign-in told strangers which accounts exist** ("disabled", "locked" before the password, and quicker answers for unknown names):
+  "disabled" only after the right password, a neutral "too many tries", and the same hashing time for unknown names.
+- **Uploads**: maintenance photos and vendor documents take their type from the file itself (JPEG/PNG/GIF/WebP; PDF; otherwise a
+  plain download), so an SVG or HTML file cannot run scripts when opened.
+- **Live updates**: a user could subscribe to any outlet's events; now only outlets in their own branch (or company).
+- **Delete any item**: refused without a company, and across branches for staff tied to one branch.
+- Custom field values are also filtered by company; `/terminals/bootstrap` and `/auth/terminal-users` are rate limited;
+  Swagger is off unless switched on; discovery answers only private, link-local and loopback addresses; every response sends
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and, outside the guest pages, `X-Frame-Options: SAMEORIGIN`.
+- Tests: `SecurityTests` (5); the onboarding smoke checks the cross-site refusal and the headers.
+
+Checked and sound: portal and stay tokens (128-bit, expire), payment callbacks verified with the provider (Paystack HMAC),
+webhooks only to public addresses, parameterised SQL, device keys (128-bit, stored hashed), idempotency keys bound to user and
+route, printouts escape names, permission checks on every staff endpoint, update downloads checked against their SHA-256.
+
+Left as they are (noted): ZKTeco clocks are known by serial number only (keep them on the property network); the update manifest
+is trusted over https from GitHub (no separate signature); the desktop app has no content security policy; the API allows any
+origin on the LAN (sign-in uses bearer tokens, not cookies, so other sites cannot act as a user).
+
 ## Sprint 5.5 — Facilities and clean-up (added 9 Dec 2026)
 
 Asked for by the owner: memberships are often for one facility (people who only use the gym, and are not hotel guests), and the sample

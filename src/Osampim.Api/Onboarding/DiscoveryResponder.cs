@@ -35,7 +35,7 @@ public sealed class DiscoveryResponder(IServiceProvider services, IConfiguration
                 try { got = await udp.ReceiveAsync(stoppingToken); }
                 catch (OperationCanceledException) { break; }
                 catch (SocketException) { continue; }
-                if (!Discovery.IsProbe(got.Buffer)) continue;
+                if (!Discovery.IsProbe(got.Buffer) || !Discovery.FromLocalNetwork(got.RemoteEndPoint.Address)) continue;
                 try
                 {
                     if (who is null || DateTimeOffset.UtcNow - whoAt > TimeSpan.FromMinutes(5))
