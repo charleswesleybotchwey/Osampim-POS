@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { DepartmentSelect, money, useItems, useSuppliers } from './shared'
 import type { Budget, PricePoint, SupplierProfile } from './types'
+import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
 
 // ================= suppliers =================
 
@@ -102,6 +103,7 @@ function SupplierDialog({ s, onClose, onHistory }: { s: SupplierProfile | null; 
             {f.isBlocked && <Field label="Why blocked"><Input value={f.blockReason} onChange={(e) => set({ blockReason: e.target.value })} required /></Field>}
             <Field label="Notes"><Textarea rows={2} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
           </fieldset>
+          {s && <CustomFieldsPanel entity="supplier" recordId={s.supplierId} />}
           <DialogFooter>
             {s && <Button type="button" variant="outline" onClick={() => onHistory(s)}><LineChart /> Prices</Button>}
             {can && <Button type="submit" loading={save.isPending}>Save</Button>}

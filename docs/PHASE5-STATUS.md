@@ -1,5 +1,27 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Sprint 5.3 — Hardware and integrations (added 9 Dec 2026)
+
+Decisions: room locks through the lock vendor's own encoder program, run by the desktop app (keys tracked and voided at check-out); ZKTeco network push for time clocks (file import stays); rules are built by managers in the app (when–if–then, covering notification rules); UPS monitoring not needed (dropped).
+
+### Backend
+- New **Devices** module (schema `devices`, migration `20261217100000_Initial`): ZKTeco ADMS push on `/iclock` (handshake, punch logs, commands, results) — new clocks wait to be accepted, may be locked to their address, at most 20 waiting, rate-limited; punches kept once and matched by clock number; staff get clock numbers (the digits of their staff number when free) and are sent to the clocks of their branch, leavers removed; offline clocks reported once per outage. **Room keys** per stay: recorded from the encoder or by hand (at most 8 working, no card in two rooms), returned / lost / voided, expired at check-out and room move, flagged when an extension outruns them.
+- New **Automation** module (schema `automation`, migration `20261217110000_Initial`): the **inbox** (`IInbox` in Shared; pushed live), managers' **rules** on 12 triggers (sales, tills, bookings, check-outs, guest issues, online payments, coupons, clocks offline, lost keys) with conditions, quiet time and actions — inbox notice, SMS/e-mail/WhatsApp (through the guest-messaging services), follow-up task (overdue flagged once); a try-it check that sends nothing; run history; each event acts once. **Custom fields** on guests, staff, products, suppliers, rooms and members (text, number, date, choice, yes/no), values under the record's own permissions.
+- HR: `IStaffClock` — clock punches become clock-ins and clock-outs at the clock's time with the usual lateness and overtime. FrontDesk: `IStayKeys`, event `StayRoomReleased`. Identity: roles and active users for rules. Organisation: till hardware settings (migration `20261217130000_TerminalHardware`). Catalogue: products sold by weight (migration `20261217120000_SoldByWeight`).
+- Permissions `devices.manage` (HR Manager, who now also gets `org.view` to reach Settings), `devices.keys` (Receptionist), `automation.manage`; licence features `devices` (Hotel plan up) and `automation` (Group plan up). The CI licence was re-signed with both.
+- Desktop app 0.2.0: serial ports for scales and pole displays, the lock-encoder bridge (configured on the PC only; checked values; no shell), the customer display window.
+- Tests: the clock protocol (punch lines, options, commands, results, clock numbers, offline reports), keys, till hardware settings, rule conditions, templates, event keys, rule checks, custom field values, licence — 203 passing; encoder argument filling tested in Rust. CI smoke `scripts/smoke-hardware.py` (after the insights smoke) plays a time clock end to end, cuts and closes keys through a check-out, and checks a rule's notice and task.
+
+### Frontend
+- Settings → **Devices** (clocks to accept and name, staff clock numbers, sending staff to the clocks, the day's punches), **Rules** (builder with conditions, people and roles, message wording with the event's values, quiet time, try it, history), **Custom fields**; Settings → Terminals → **Other hardware** (label printer, scale, pole display, customer screen, lock encoder; lists the PC's serial ports).
+- Front desk → **Room keys** (in-house rooms, cut keys through the encoder or record them, handed back / lost, the key log).
+- The **inbox bell** at the top with live notices, and `/inbox` with tasks and notices; **"Other details"** on guests, staff, products, suppliers, rooms and members.
+- Sell: products **sold by weight** open a weighing dialog (scale or typed weight); the **customer screen** (`/display`) and the pole display follow the order and show the change. Catalogue → **Labels** (name, price, barcode; ZPL or TSPL).
+
+### Notes
+- CI: `ci-workflow.yml` adds `DevicesDbContext` and `AutomationDbContext`; copy it to `.github/workflows/ci.yml`. Their workers stay on in CI.
+- Rebuild and reinstall the desktop app on tills that use scales, pole displays, customer screens or the lock encoder.
+
 ## Sprint 5.2 — Insights (added 9 Dec 2026)
 
 Decisions: the AI service is optional for both the assistant and invoice scanning (built-in answers without it); room price suggestions are applied by a manager, never automatically.

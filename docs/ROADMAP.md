@@ -30,6 +30,6 @@ placeholder: a module is either absent from the navigation or fully functional.
 | | 4.5 ✅ Cloud management | Cloud deployment mode, branch→cloud replication, owner remote dashboards, encrypted off-site backups | 22 |
 | **5 Enterprise & intelligence** | 5.1 ✅ Multi-branch & tenants | Consolidated reporting, inter-branch transfers, commercial subscriptions, white labelling, public API | 25 |
 | | 5.2 ✅ Intelligence | Management assistant & daily summaries, demand/purchasing/occupancy forecasts, pricing suggestions, fraud flags, invoice scanning — advisory only, human approval for anything consequential | 24 |
-| | 5.3 Hardware & integrations | Biometric devices, RFID/door locks, scales, label printers, customer displays, UPS monitoring; workflow builder, custom fields, notification rules | 23, 25 |
+| | 5.3 ✅ Hardware & integrations | Biometric devices, RFID/door locks, scales, label printers, customer displays; workflow builder, custom fields, notification rules (UPS monitoring dropped at the owner's request) | 23, 25 |
 
 Cross-cutting in every sprint: validation, error handling, access control, audit, tests (unit + integration), docs.

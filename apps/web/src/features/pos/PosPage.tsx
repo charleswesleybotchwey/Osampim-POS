@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet, LayoutGrid, Bike, MoreVertical, Printer, Split, Combine, MoveRight, UserRound, ChefHat, Flame, GlassWater, BadgeCheck, Ticket, X } from 'lucide-react'
+import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet, LayoutGrid, Bike, MoreVertical, Printer, Split, Combine, MoveRight, UserRound, ChefHat, Flame, GlassWater, BadgeCheck, Ticket, X, MonitorSmartphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
 import { ErrorBox, Loading } from '@/components/ui/page'
@@ -26,6 +26,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { DrawerMenu, OpenSessionDialog, useCashSession } from './session'
 import { SentMark, WastageDialog, useKitchenReady } from './bar'
 import { QrRequestsButton } from './qr'
+import { WeighDialog, useCustomerDisplay } from './hardware'
+import { openCustomerDisplay } from '@/lib/hardware'
 
 export function PosPage() {
   const qc = useQueryClient()
@@ -42,6 +44,7 @@ export function PosPage() {
   const [search, setSearch] = useState('')
   const [pane, setPane] = useState<'menu' | 'cart'>('menu')
   const [modifierFor, setModifierFor] = useState<Product | null>(null)
+  const [weighFor, setWeighFor] = useState<Product | null>(null)
   const [editLine, setEditLine] = useState<CartLine | null>(null)
   const [discountOpen, setDiscountOpen] = useState(false)
   const [guestOpen, setGuestOpen] = useState(false)
@@ -94,6 +97,8 @@ export function PosPage() {
   ), [shown, cart.discountType, cart.discountValue, cart.type, config.data])
 
   const priceOf = (p: Product) => resolvePrice(p.prices, outletId, cart.priceLevel)
+  useCustomerDisplay(config.data?.companyName ?? '', config.data?.hardware,
+    shown.map((l, i) => ({ name: l.name, qty: l.qty, total: totals.lines[i]?.lineTotal ?? 0 })), totals)
 
   const addProduct = (p: Product) => {
     if (p.isSoldOut) return toast.warning(`${p.name} is sold out`)
@@ -102,6 +107,7 @@ export function PosPage() {
     if (left !== undefined && inCart >= left) toast.warning(left <= 0 ? `${p.name}: no stock left at this outlet` : `${p.name}: only ${left} left in stock`)
     const price = priceOf(p)
     if (!price) return toast.error(`${p.name} has no price for this outlet`)
+    if (p.soldByWeight) return setWeighFor(p)
     if (p.modifierGroupIds.some((id) => groups.some((g) => g.id === id && g.isActive))) setModifierFor(p)
     else { cart.addProduct(p, price, []); setSearch('') }
   }
@@ -280,6 +286,7 @@ export function PosPage() {
           {online && <Button variant="ghost" size="icon" title="Deliveries" onClick={() => setDeliveriesOpen(true)}><Bike /></Button>}
           {online && outletId && <QrRequestsButton outletId={outletId} onOpenBill={(id) => void loadBill(id)} />}
           {online && has('sales.bar.wastage') && <Button variant="ghost" size="icon" title="Record wastage" onClick={() => setWastageOpen(true)}><GlassWater /></Button>}
+          {config.data?.hardware?.customerScreen && <Button variant="ghost" size="icon" title="Customer screen" onClick={() => openCustomerDisplay().catch((e: Error) => toast.error(e.message))}><MonitorSmartphone /></Button>}
           <Button variant="ghost" size="icon" title="Orders" onClick={() => setOrdersOpen(true)}><ListOrdered /></Button>
           <Button variant="ghost" size="icon" title="Refresh menu" onClick={() => { qc.invalidateQueries({ queryKey: ['catalogue-snapshot'] }); qc.invalidateQueries({ queryKey: ['pos-config'] }) }}><RefreshCw /></Button>
           <OnlineBadge className="hidden sm:inline-flex" />
@@ -426,6 +433,8 @@ export function PosPage() {
         <button className={cn('py-3 text-sm font-medium', pane === 'cart' ? 'text-accent' : 'text-muted-foreground')} onClick={() => setPane('cart')}>Order ({lineCount}) · {formatMoney(totals.total)}</button>
       </nav>
 
+      <WeighDialog product={weighFor} pricePerKg={weighFor ? priceOf(weighFor)?.amount ?? 0 : 0} hardware={config.data?.hardware} onClose={() => setWeighFor(null)}
+        onConfirm={(kg) => { const price = priceOf(weighFor!); if (price) cart.addProduct(weighFor!, price, [], kg); setWeighFor(null); setSearch('') }} />
       <ModifierDialog product={modifierFor} groups={groups} onClose={() => setModifierFor(null)} onConfirm={(mods) => { const price = priceOf(modifierFor!); if (price) cart.addProduct(modifierFor!, price, mods); setModifierFor(null); setSearch('') }} />
       <LineDialog line={editLine} canDiscount={canDiscount} canVoid={has('sales.void')} canComp={has('sales.complimentary') && online && !cart.isQuotation}
         onClose={() => setEditLine(null)} onSave={(patch) => { cart.setLine(editLine!.id, patch); setEditLine(null) }} onRemove={() => { cart.removeLine(editLine!.id); setEditLine(null) }}

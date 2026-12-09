@@ -434,6 +434,7 @@ public sealed class FrontOfficeService
             if (await SettingAsync(branch, "housekeeping.auto_tasks", true, ct)) await HousekeepingService.EnsureTaskAsync(_db, CompanyId, from, Today, HkTaskKind.Departure, ct);
             target.IsOccupied = true;
             _db.RoomMoves.Add(new RoomMove { StayId = stay.Id, FromRoomId = from.Id, ToRoomId = target.Id, Reason = req.Reason.Trim(), MovedAt = _clock.UtcNow, MovedBy = _user.UserId });
+            stay.Raise(new StayRoomReleased(CompanyId, branch, stay.Id, from.Id, from.Number, stay.GuestName, "room move"));
             stay.RoomId = target.Id; line.RoomId = target.Id;
             var folio = await _db.Folios.FirstAsync(f => f.Id == stay.FolioId, ct);
             folio.Name = $"{stay.GuestName} · Room {target.Number}";
@@ -543,6 +544,7 @@ public sealed class FrontOfficeService
             stay.Raise(new Osampim.Modules.Crm.Contracts.CustomerActivity(CompanyId, branch, stay.GuestId, Osampim.Modules.Crm.Contracts.ActivityChannels.Stay, stay.Id, null, res.Number,
                 $"Stay in room {room.Number}, {stay.Arrival:d MMM} – {stay.Departure:d MMM yyyy}", spent, _clock.UtcNow));
             room.IsOccupied = false; room.Housekeeping = HousekeepingStatus.Dirty; room.DoNotDisturb = false; room.DndSince = null;
+            stay.Raise(new StayRoomReleased(CompanyId, branch, stay.Id, room.Id, room.Number, stay.GuestName, "check-out"));
             if (await SettingAsync(branch, "housekeeping.auto_tasks", true, ct)) await HousekeepingService.EnsureTaskAsync(_db, CompanyId, room, Today, HkTaskKind.Departure, ct);
             var stays = await _db.Stays.Where(s => s.ReservationId == res.Id).ToListAsync(ct);
             var open = res.Rooms.Where(r => !r.IsCancelled).Any(r => stays.All(s => s.ReservationRoomId != r.Id) || stays.Any(s => s.ReservationRoomId == r.Id && s.Status == StayStatus.InHouse));

@@ -191,6 +191,10 @@ public static class Permissions
     public const string IntelligenceFlags = "intelligence.flags";
     public const string MembershipsManage = "memberships.manage";
     public const string MembershipsCheckIn = "memberships.checkin";
+    // Sprint 5.3
+    public const string DevicesManage = "devices.manage";
+    public const string KeysIssue = "devices.keys";
+    public const string AutomationManage = "automation.manage";
     public const string LicenceManage = "system.licence.manage";
     public const string BrandingManage = "system.branding.manage";
     public const string ApiManage = "system.api.manage";

@@ -48,6 +48,12 @@ import { MetersPage, OverviewPage as MaintenanceOverviewPage, PreventivePage } f
 import { EventsLayout } from '@/features/events/shared'
 import { AssistantPage, FlagsPage, ForecastsPage, InsightsLayout, PricingPage, ScansPage } from '@/features/insights/InsightsPages'
 import { AiSettingsPage } from '@/features/insights/AiSettingsPage'
+import { DevicesPage } from '@/features/devices/DevicesPage'
+import { KeysPage } from '@/features/devices/KeysPage'
+import { RulesPage } from '@/features/automation/RulesPage'
+import { FieldsPage } from '@/features/automation/FieldsPage'
+import { InboxPage } from '@/features/automation/InboxPage'
+import { CustomerDisplayPage } from '@/features/pos/CustomerDisplayPage'
 import { CheckInPage, MemberPage, MembersPage, MembershipsLayout, PlansPage } from '@/features/memberships/MembershipPages'
 import { CrmLayout } from '@/features/crm/shared'
 import { GuestsPage as CrmGuestsPage } from '@/features/crm/GuestsPage'
@@ -106,6 +112,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/pin', element: <PinLoginPage /> },
   { path: '/device-setup', element: <DeviceSetupPage /> },
+  { path: '/display', element: <CustomerDisplayPage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -117,6 +124,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <DashboardPage /> },
           { path: '/sync', element: <SyncPage /> },
+          { path: '/inbox', element: <InboxPage /> },
           {
             element: <RequirePermission permission="cloud.view" />,
             children: [
@@ -174,6 +182,7 @@ export const router = createBrowserRouter([
                   { path: 'rates', element: <RatePlansPage /> },
                   { path: 'corporates', element: <CorporatesPage /> },
                   { path: 'guests', element: <GuestsPage /> },
+                  { element: <RequirePermission permission="devices.keys" />, children: [{ path: 'keys', element: <KeysPage /> }] },
                 ],
               },
             ],
@@ -466,6 +475,8 @@ export const router = createBrowserRouter([
                   { element: <RequirePermission permission="system.branding.manage" />, children: [{ path: 'branding', element: <BrandingPage /> }] },
                   { element: <RequirePermission permission="system.api.manage" />, children: [{ path: 'api', element: <ApiPage /> }] },
                   { element: <RequirePermission permission="intelligence.manage" />, children: [{ path: 'ai', element: <AiSettingsPage /> }] },
+                  { element: <RequirePermission permission="devices.manage" />, children: [{ path: 'devices', element: <DevicesPage /> }] },
+                  { element: <RequirePermission permission="automation.manage" />, children: [{ path: 'rules', element: <RulesPage /> }, { path: 'fields', element: <FieldsPage /> }] },
                 ],
               },
             ],

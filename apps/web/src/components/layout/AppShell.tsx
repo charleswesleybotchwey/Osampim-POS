@@ -13,6 +13,7 @@ import { get, post } from '@/lib/api'
 import { useQuery } from '@tanstack/react-query'
 import { stopHub } from '@/lib/signalr'
 import { useState } from 'react'
+import { InboxBell } from '@/features/automation/InboxPage'
 
 function useLogout() {
   const navigate = useNavigate()
@@ -144,6 +145,7 @@ export function AppShell() {
           <div className="font-semibold md:hidden">{brandInfo.shortName}</div>
           <div className="ml-auto flex items-center gap-1">
             <OnlineBadge />
+            <InboxBell />
             <ThemeMenu />
             <div className="md:hidden"><UserMenu /></div>
           </div>

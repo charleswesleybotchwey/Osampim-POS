@@ -8,7 +8,7 @@ export interface Price { id?: string; level: PriceLevel; outletId?: string | nul
 export interface Product {
   id: string; sku: string; name: string; shortName?: string | null; kind: ProductKind; categoryId: string; categoryName: string; description?: string | null
   imageUrl?: string | null; station?: string | null; trackStock: boolean; taxExempt: boolean; isActive: boolean; isSoldOut: boolean; sortOrder: number
-  barcodes: string[]; outletIds: string[]; prices: Price[]; modifierGroupIds: string[]
+  barcodes: string[]; outletIds: string[]; prices: Price[]; modifierGroupIds: string[]; soldByWeight?: boolean
 }
 export interface Modifier { id?: string; name: string; priceDelta: number; isActive: boolean; sortOrder: number }
 export interface ModifierGroup { id: string; name: string; minSelect: number; maxSelect: number; isActive: boolean; modifiers: Modifier[] }

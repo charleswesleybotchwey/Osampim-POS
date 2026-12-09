@@ -80,6 +80,8 @@ public sealed class Terminal : AuditableEntity, IBranchScoped
     public DateTimeOffset? LastSeenAt { get; set; }
     public string? LastIpAddress { get; set; }
     public string? ReceiptPrinter { get; set; }        // printer name / IP for this terminal
+    /// <summary>Sprint 5.3 — other hardware on this till (label printer, scale, pole display, customer screen, lock encoder), as JSON (TerminalHardware).</summary>
+    public string? HardwareJson { get; set; }
     public bool AllowOffline { get; set; } = true;
     public int NextLocalSequence { get; set; } = 1;
     /// <summary>Reported by the device heartbeat: work waiting to reach the server, and items the server refused.</summary>

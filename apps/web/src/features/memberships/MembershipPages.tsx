@@ -20,6 +20,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table
 import { GatewayPrompt, useGateway } from '@/features/payments/gateway'
 import { qrSvg } from '@/features/hr/shared'
 import { PERIOD_LABEL, STATUS_LABEL, type CheckInResult, type Invoice, type MemberDetail, type MemberRow, type MemberStatus, type MoneyAccount, type Plan, type Summary } from './types'
+import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
 
 const TABS = [{ to: 'members', label: 'Members' }, { to: 'check-in', label: 'Check-in' }, { to: 'plans', label: 'Plans' }]
 
@@ -316,6 +317,7 @@ function EditDialog({ d, onClose, onDone }: { d: MemberDetail; onClose: () => vo
           </Field>
           <SwitchField label="Renew automatically" checked={f.autoRenew} onCheckedChange={(v) => setF({ ...f, autoRenew: v })} />
           <Field label="Notes"><Textarea rows={3} maxLength={512} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+          <CustomFieldsPanel entity="member" recordId={m.id} />
           <DialogFooter><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
         </form>
       </DialogContent>

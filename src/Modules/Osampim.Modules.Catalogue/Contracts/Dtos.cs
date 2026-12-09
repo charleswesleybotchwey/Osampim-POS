@@ -11,11 +11,11 @@ public sealed record SavePriceRequest(Guid? Id, PriceLevel Level, Guid? OutletId
 
 public sealed record ProductDto(Guid Id, string Sku, string Name, string? ShortName, ProductKind Kind, Guid CategoryId, string CategoryName, string? Description,
     string? ImageUrl, string? Station, bool TrackStock, bool TaxExempt, bool IsActive, bool IsSoldOut, int SortOrder,
-    IReadOnlyList<string> Barcodes, IReadOnlyList<Guid> OutletIds, IReadOnlyList<PriceDto> Prices, IReadOnlyList<Guid> ModifierGroupIds);
+    IReadOnlyList<string> Barcodes, IReadOnlyList<Guid> OutletIds, IReadOnlyList<PriceDto> Prices, IReadOnlyList<Guid> ModifierGroupIds, bool SoldByWeight = false);
 
 public sealed record SaveProductRequest(string Sku, string Name, string? ShortName, ProductKind Kind, Guid CategoryId, string? Description, string? ImageUrl,
     string? Station, bool TrackStock, bool TaxExempt, bool IsActive, bool IsSoldOut, int SortOrder,
-    List<string>? Barcodes, List<Guid>? OutletIds, List<SavePriceRequest>? Prices, List<Guid>? ModifierGroupIds);
+    List<string>? Barcodes, List<Guid>? OutletIds, List<SavePriceRequest>? Prices, List<Guid>? ModifierGroupIds, bool SoldByWeight = false);
 
 public sealed record ModifierDto(Guid Id, string Name, decimal PriceDelta, bool IsActive, int SortOrder);
 public sealed record ModifierGroupDto(Guid Id, string Name, int MinSelect, int MaxSelect, bool IsActive, IReadOnlyList<ModifierDto> Modifiers);

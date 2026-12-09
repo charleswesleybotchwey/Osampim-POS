@@ -171,7 +171,7 @@ public static class CatalogueEndpoints
         {
             p.Name = req.Name.Trim(); p.ShortName = string.IsNullOrWhiteSpace(req.ShortName) ? null : req.ShortName.Trim();
             p.Kind = req.Kind; p.Description = req.Description; p.ImageUrl = req.ImageUrl; p.Station = Clean(req.Station);
-            p.TrackStock = req.TrackStock; p.TaxExempt = req.TaxExempt; p.IsActive = req.IsActive; p.IsSoldOut = req.IsSoldOut; p.SortOrder = req.SortOrder;
+            p.TrackStock = req.TrackStock; p.TaxExempt = req.TaxExempt; p.SoldByWeight = req.SoldByWeight; p.IsActive = req.IsActive; p.IsSoldOut = req.IsSoldOut; p.SortOrder = req.SortOrder;
             p.Barcodes = (req.Barcodes ?? new()).Select(b => b.Trim()).Where(b => b.Length > 0).Distinct().ToList();
             p.OutletIds = req.OutletIds ?? new();
 
@@ -299,7 +299,7 @@ public static class CatalogueEndpoints
     internal static ProductDto ToDto(Product p) => new(p.Id, p.Sku, p.Name, p.ShortName, p.Kind, p.CategoryId, p.Category?.Name ?? string.Empty, p.Description, p.ImageUrl,
         p.Station ?? p.Category?.Station, p.TrackStock, p.TaxExempt, p.IsActive, p.IsSoldOut, p.SortOrder, p.Barcodes, p.OutletIds,
         p.Prices.OrderBy(x => x.Level).Select(x => new PriceDto(x.Id, x.Level, x.OutletId, x.Amount, x.FromTime, x.ToTime, x.ValidFrom, x.ValidTo)).ToList(),
-        p.ModifierGroups.OrderBy(x => x.SortOrder).Select(x => x.GroupId).ToList());
+        p.ModifierGroups.OrderBy(x => x.SortOrder).Select(x => x.GroupId).ToList(), p.SoldByWeight);
     internal static ModifierGroupDto ToDto(ModifierGroup g) => new(g.Id, g.Name, g.MinSelect, g.MaxSelect, g.IsActive,
         g.Modifiers.OrderBy(m => m.SortOrder).ThenBy(m => m.Name).Select(m => new ModifierDto(m.Id, m.Name, m.PriceDelta, m.IsActive, m.SortOrder)).ToList());
 }

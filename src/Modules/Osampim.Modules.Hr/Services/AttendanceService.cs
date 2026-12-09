@@ -59,6 +59,32 @@ public sealed class AttendanceService
         return new ClockResultDto(e.Id, EmployeeService.Name(e), "in", now, rec.LateMinutes, 0, 0, name);
     }
 
+    /// <summary>
+    /// Sprint 5.3 — a punch from a time clock at its own time (it may arrive late from a clock that was offline). Within 20 hours of an open clock-in it
+    /// clocks out; a punch inside a recorded shift, or within a minute of the last punch, is a repeat. Returns "in", "out" or "repeat"; not saved here.
+    /// </summary>
+    internal async Task<string> PunchAsync(Employee e, DateTimeOffset at, CancellationToken ct)
+    {
+        // The batch may hold earlier punches not saved yet: take whichever record is latest.
+        var stored = await _db.Attendance.Where(a => a.EmployeeId == e.Id && a.ClockIn <= at.AddMinutes(1)).OrderByDescending(a => a.ClockIn).FirstOrDefaultAsync(ct);
+        var pending = _db.Attendance.Local.Where(a => a.EmployeeId == e.Id && a.ClockIn <= at.AddMinutes(1)).OrderByDescending(a => a.ClockIn).FirstOrDefault();
+        var last = pending is not null && (stored is null || pending.ClockIn >= stored.ClockIn) ? pending : stored;
+        if (last is not null)
+        {
+            if (Math.Abs((at - last.ClockIn).TotalMinutes) < 1) return "repeat";
+            if (last.ClockOut is null && (at - last.ClockIn).TotalHours < 20)
+            {
+                var shift = last.ShiftTypeId is { } sid ? await _db.Shifts.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid, ct) : null;
+                await CloseAsync(last, at, shift, ct);
+                return "out";
+            }
+            if (last.ClockOut is { } o && at <= o.AddMinutes(1)) return "repeat";
+            if (last.ClockOut is null) last.Note = (last.Note + " No clock-out recorded.").Trim();
+        }
+        await OpenAsync(e, at, ClockMethod.Biometric, ct);
+        return "in";
+    }
+
     private async Task<AttendanceRecord> OpenAsync(Employee e, DateTimeOffset at, ClockMethod method, CancellationToken ct, Guid? id = null)
     {
         var local = _ctx.Local(at);

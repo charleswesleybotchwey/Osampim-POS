@@ -45,7 +45,8 @@ interface CartState {
   amountPaid: number
 
   newOrder: (terminalCode?: string | null) => void
-  addProduct: (p: Product, price: { amount: number; level: PriceLevel }, modifiers: CartLine['modifiers']) => void
+  /** weighedQty: kilograms from the scale (Sprint 5.3); a weighed item is always its own line. */
+  addProduct: (p: Product, price: { amount: number; level: PriceLevel }, modifiers: CartLine['modifiers'], weighedQty?: number) => void
   setQty: (lineId: string, qty: number) => void
   removeLine: (lineId: string) => void
   voidLine: (lineId: string, reason: string) => void
@@ -74,12 +75,12 @@ export const useCart = create<CartState>()(
           openedAt: new Date(deviceNow()).toISOString(), type: get().type, priceLevel: 'Regular', customerName: '', customerId: null, couponCode: '', tableName: '', tableId: null, covers: 0, waiterId: null, customerPhone: '', deliveryAddress: '', roomNumber: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, tabLimit: null, lines: [], dirty: false, queued: false, amountPaid: 0,
         })
       },
-      addProduct: (p, price, modifiers) => {
+      addProduct: (p, price, modifiers, weighedQty) => {
         const lines = [...get().lines]
         const key = modifiers.map((m) => m.modifierId).sort().join(',')
-        const existing = lines.find((l) => l.productId === p.id && l.modifierIds.slice().sort().join(',') === key && !l.notes && l.discountType === 'None')
+        const existing = weighedQty ? undefined : lines.find((l) => l.productId === p.id && l.modifierIds.slice().sort().join(',') === key && !l.notes && l.discountType === 'None')
         if (existing) existing.qty += 1
-        else lines.push({ id: uuid(), productId: p.id, name: p.shortName || p.name, unitPrice: price.amount, priceLevel: price.level, qty: 1, modifierIds: modifiers.map((m) => m.modifierId), modifiers, notes: '', discountType: 'None', discountValue: 0, taxExempt: p.taxExempt, station: p.station })
+        else lines.push({ id: uuid(), productId: p.id, name: p.shortName || p.name, unitPrice: price.amount, priceLevel: price.level, qty: weighedQty ?? 1, modifierIds: modifiers.map((m) => m.modifierId), modifiers, notes: '', discountType: 'None', discountValue: 0, taxExempt: p.taxExempt, station: p.station })
         set({ lines, dirty: true })
       },
       setQty: (id, qty) => set({ lines: get().lines.map((l) => (l.id === id ? { ...l, qty: Math.max(0.001, qty) } : l)), dirty: true }),

@@ -18,6 +18,10 @@ using Osampim.Modules.Hr;
 using Osampim.Modules.Hr.Persistence;
 using Osampim.Modules.Vendors;
 using Osampim.Modules.Vendors.Persistence;
+using Osampim.Modules.Automation;
+using Osampim.Modules.Automation.Persistence;
+using Osampim.Modules.Devices;
+using Osampim.Modules.Devices.Persistence;
 using Osampim.Modules.Intelligence;
 using Osampim.Modules.Intelligence.Persistence;
 using Osampim.Modules.Memberships;
@@ -80,7 +84,7 @@ builder.Host.UseWindowsService(o => o.ServiceName = "Osampim POS Server");
 builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
 
 // ---- Modules (order matters only for seeding, handled by IModuleSeeder.Order) ----
-var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule(), new PaymentsModule(), new CloudModule(), new PlatformModule(), new MembershipsModule(), new IntelligenceModule() };
+var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule(), new PaymentsModule(), new CloudModule(), new PlatformModule(), new MembershipsModule(), new IntelligenceModule(), new DevicesModule(), new AutomationModule() };
 
 builder.Services.AddOsampimInfrastructure(builder.Configuration);
 foreach (var module in modules) module.ConfigureServices(builder.Services, builder.Configuration);
@@ -144,6 +148,9 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Api", 300), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("cloud", ctx => RateLimitPartition.GetFixedWindowLimiter("k:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Cloud", 120), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Sprint 5.3: biometric time clocks on the LAN call every few seconds.
+    o.AddPolicy("clocks", ctx => RateLimitPartition.GetFixedWindowLimiter("t:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Clocks", 240), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("channel", ctx => RateLimitPartition.GetFixedWindowLimiter("c:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Channel", 300), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
@@ -178,7 +185,7 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
     {
         sp.GetRequiredService<InfrastructureDbContext>(), sp.GetRequiredService<IdentityDbContext>(), sp.GetRequiredService<OrganisationDbContext>(),
         sp.GetRequiredService<CatalogueDbContext>(), sp.GetRequiredService<SalesDbContext>(), sp.GetRequiredService<InventoryDbContext>(),
-        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<IntelligenceDbContext>(), sp.GetRequiredService<MembershipsDbContext>(), sp.GetRequiredService<PlatformDbContext>(), sp.GetRequiredService<CloudDbContext>(), sp.GetRequiredService<PaymentsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
+        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<AutomationDbContext>(), sp.GetRequiredService<DevicesDbContext>(), sp.GetRequiredService<IntelligenceDbContext>(), sp.GetRequiredService<MembershipsDbContext>(), sp.GetRequiredService<PlatformDbContext>(), sp.GetRequiredService<CloudDbContext>(), sp.GetRequiredService<PaymentsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
     };
     foreach (var context in contexts)
     {

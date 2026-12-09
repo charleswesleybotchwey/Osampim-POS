@@ -190,3 +190,5 @@ assert not off["aiReady"] and off["apiKeyHint"] is None
 assert call("POST", f"{I}/ask", {"question": "How did we do yesterday?", "branchId": None})["source"] == "Built-in"
 srv.shutdown()
 print("insights smoke test passed")
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-hardware.py"), run_name="__main__")

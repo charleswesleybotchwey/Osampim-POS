@@ -12,7 +12,7 @@ U = lambda: str(uuid.uuid4())
 today = date.today()
 iso = lambda d: d.isoformat()
 # Signed with the vendor key for CI only: group plan, 1 branch, every module except memberships, until 2030 (insights included).
-CI_LICENCE = "OSL1.eyJpZCI6IkNJLTAwMDEiLCJjdXN0b21lciI6Ik9zYW1waW0gQ0kiLCJwbGFuIjoiZ3JvdXAiLCJpc3N1ZWQiOiIyMDI2LTEyLTAxIiwiZXhwaXJlcyI6IjIwMzAtMTItMzEiLCJncmFjZURheXMiOjE0LCJsaW1pdHMiOnsiYnJhbmNoZXMiOjEsInVzZXJzIjowLCJ0ZXJtaW5hbHMiOjB9LCJmZWF0dXJlcyI6WyJmcm9udGRlc2siLCJhY2NvdW50aW5nIiwicHJvY3VyZW1lbnQiLCJociIsInZlbmRvcnMiLCJtYWludGVuYW5jZSIsImV2ZW50cyIsImNybSIsIm9ubGluZSIsInBheW1lbnRzIiwiY2xvdWRIdWIiLCJwdWJsaWNBcGkiLCJ3aGl0ZUxhYmVsIiwiaW50ZWxsaWdlbmNlIl19.z2swdmwkzqBkgpe9hZyWoriBsMfNnKssMQFa-B6twIfqvQimZec_YSl8ERuSE0sFzChVJSxs-vTtUEPYB4ZncA"
+CI_LICENCE = "OSL1.eyJpZCI6IkNJLTAwMDEiLCJjdXN0b21lciI6Ik9zYW1waW0gQ0kiLCJwbGFuIjoiZ3JvdXAiLCJpc3N1ZWQiOiIyMDI2LTEyLTAxIiwiZXhwaXJlcyI6IjIwMzAtMTItMzEiLCJncmFjZURheXMiOjE0LCJsaW1pdHMiOnsiYnJhbmNoZXMiOjEsInVzZXJzIjowLCJ0ZXJtaW5hbHMiOjB9LCJmZWF0dXJlcyI6WyJmcm9udGRlc2siLCJhY2NvdW50aW5nIiwicHJvY3VyZW1lbnQiLCJociIsInZlbmRvcnMiLCJtYWludGVuYW5jZSIsImV2ZW50cyIsImNybSIsIm9ubGluZSIsInBheW1lbnRzIiwiY2xvdWRIdWIiLCJwdWJsaWNBcGkiLCJ3aGl0ZUxhYmVsIiwiaW50ZWxsaWdlbmNlIiwiZGV2aWNlcyIsImF1dG9tYXRpb24iXX0.D4D-Oi9POxrHX2A12YIbuoOI53l1qDvRx28YlJXVjeSe_VvTxAqaP38P-yON8MJTUuxHo9Q8Zq7g2lzygCX5Ng"
 
 def call(method, path, body=None, expect=None, token=None, headers=None, raw=False, form=None):
     h = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json", **(headers or {})}

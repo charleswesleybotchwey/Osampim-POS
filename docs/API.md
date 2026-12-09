@@ -422,6 +422,74 @@ Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api
 
 Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
 
+### Sprint 5.3 — Hardware and integrations
+
+**Time clocks and room keys (`/api/devices`)** — writes need the licence feature `devices` (Hotel, Group and Enterprise plans).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /clocks | devices.manage | clocks that called in: `status` Pending / Active / Disabled, `online` (in touch within 30 min), last address, punches, commands waiting |
+| PUT | /clocks/{id} | devices.manage | `{name, branchId, lockToIp}` — lockToIp refuses calls claiming to be this clock from any other address |
+| POST | /clocks/{id}/accept · /clocks/{id}/disable | devices.manage | only accepted clocks may send punches |
+| DELETE | /clocks/{id} | devices.manage | only a clock that never sent punches (409 otherwise: turn it off) |
+| GET | /clocks/{id}/commands | devices.manage | add/remove-person commands and whether the clock confirmed them |
+| GET | /staff | devices.manage | active staff with their clock number (`pin`), and people who left |
+| PUT | /staff/{employeeNumber}/pin | devices.manage | `{pin}` 1–99999999 — match someone already enrolled under another number; 409 if taken |
+| POST | /staff/sync | devices.manage | gives clock numbers (the digits of the staff number when free), queues names for the clocks at each person's branch and removals for leavers; `{pinsGiven, queued, removed, clocks}` |
+| GET | /punches?day= | devices.manage | punches received that day: `outcome` recorded / repeat / unknown (number not matched) / old (before the clock was accepted) |
+| GET | /keys/in-house?branchId= | devices.keys | in-house rooms, working keys, `needsRecut` when the stay was extended past what the keys were cut for |
+| GET | /keys/stay/{stayId} | devices.keys | the stay's keys and `encode {room, from, until (local yyyy-MM-ddTHH:mm, until = check-out time on departure), guest (plain ASCII, 24 chars)}` for the lock encoder |
+| POST | /keys/stay/{stayId} | devices.keys | `{method: Encoder/Manual, cards: [{cardNumber?}] (1–6), terminal?}` — in-house stays only; at most 8 working keys per stay; a card number working for another room is refused |
+| POST | /keys/{id}/close | devices.keys | `{status: Returned/Lost/Voided, reason}` (reason required unless Returned); Lost raises `KeyCardLost` |
+| GET | /keys?from&to&status&branchId | devices.keys | the key log |
+
+Keys still working when the guest checks out or moves room become **Expired** ("not handed back") through the FrontDesk event `StayRoomReleased`.
+
+**The clocks' own protocol (`/iclock`, ZKTeco ADMS push)** — no login; the clock is known by its serial number (`SN`), must be accepted under Settings → Devices,
+and is rate-limited per address (`RateLimits:Clocks`, default 240 a minute). Plain-text answers.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /cdata?SN=…&options=all | registers a new clock as Pending (at most 20 waiting); answers its options: where its punch log stands (`ATTLOGStamp`), send in real time |
+| POST | /cdata?SN=…&table=ATTLOG&Stamp=… | punch lines `PIN \t yyyy-MM-dd HH:mm:ss \t state \t verify …` in the property's local time; 403 until accepted (the clock keeps them and retries); each punch kept once; matched punches become clock-ins and clock-outs (HR `IStaffClock`); answers `OK: n` |
+| POST | /cdata?…&table=OPERLOG (or other) | taken and ignored (`OK: n`) |
+| GET | /getrequest?SN=… | up to 20 waiting commands `C:seq:DATA UPDATE USERINFO PIN=…\tName=…` / `DATA DELETE USERINFO PIN=…`, or `OK`; a command not confirmed within 10 minutes is sent again |
+| POST | /devicecmd?SN=… | `ID=seq&Return=code&CMD=…` lines; Return ≥ 0 is done, below 0 failed |
+
+The `.aspx` forms of these paths are accepted too. Bodies over 1 MB are refused (413).
+
+**Rules, custom fields (`/api/automation`)** — writes need the licence feature `automation` (Group and Enterprise plans).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /catalogue | automation.manage | triggers with the values each carries (`number`, `text`, `yesno`), roles, active users, branches |
+| GET / POST | /rules | automation.manage | `{name, branchId?, trigger, matchAll, conditions: [{field, op, value}] (≤10; ops eq/ne/gt/gte/lt/lte for numbers, eq/ne/contains for text), actions: [1–5], active, cooldownMinutes (0–1440)}` |
+| PUT / DELETE | /rules/{id} | automation.manage | |
+| POST | /rules/{id}/active?on= | automation.manage | |
+| GET | /rules/{id}/runs | automation.manage | the last 100 times it matched: Done / Quiet (inside the quiet time) / Failed, with what it did |
+| POST | /rules/test | automation.manage | `{rule, values: {field: text}}` → `{matches, conditions (✓/✗ each), actions (as they would read), problem}`; sends nothing |
+| GET | /fields?entity= | signed in | custom field definitions (entity guest, employee, product, supplier, room or member) |
+| POST / PUT | /fields(/{id}) | automation.manage | `{entity, label, type: text/number/date/choice/yesno, options[] (choice: 2–30), sort, active}`; the key comes from the label; type is fixed once records have values |
+| GET | /values/{entity}/{recordId} | the record's view permission | `{canEdit, fields: [{fieldId, label, type, options, value, updatedAt, updatedByName}]}` |
+| PUT | /values/{entity}/{recordId} | the record's edit permission | `{values: {fieldId: text}}`; empty removes; numbers stored with a dot, dates yyyy-MM-dd, yes/no as true/false |
+
+Actions: `{kind: "notify", roleIds, userIds, title, body, severity: info/warning/critical}` (inbox), `{kind: "message", channel: Sms/Email/WhatsApp, to, subject (e-mail), body}`
+(through the messaging services, once per event), `{kind: "task", roleIds, userIds, title, body, dueHours (1–720)}` (a follow-up task plus a notice). `{field}` in a title or body is filled
+in from the event (amounts as GH₵1,234.50), `{rule}` with the rule's name. Triggers: order.closed, order.refunded, order.voided, payment.reversed, till.closed, reservation.changed,
+stay.ended, guest.issue, payment.received, coupon.redeemed, clock.offline, key.lost. Rules act after the event; they never block or change it. A redelivered event acts once.
+
+**Inbox (`/api/inbox`)** — every signed-in user, every plan. New notices are also pushed on the notifications hub as `inbox`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | ?unread=&take= | `{unread, openTasks, items}` |
+| POST | /{id}/read · /read-all | own notices only (404 for someone else's) |
+| GET | /tasks?done=&all= | my open (or done) follow-up tasks; `all=true` shows everyone's to automation.manage |
+| POST | /tasks/{id}/done | `{note?}` (≤ 512) — anyone the task was given to, or automation.manage; 409 when already closed |
+
+**Also:** terminals take `hardware {labelPrinter, labelLanguage zpl/tspl, labelWidthMm 20–120, labelHeightMm 10–200, scalePort, scaleBaud, scaleProtocol continuous/request-w/request-enq,
+polePort, poleBaud, customerScreen, lockEncoder}` (returned in the terminal and its bootstrap); products take `soldByWeight` (priced per kg; the till weighs it).
+
 ### Sprint 5.2 — Insights (`/api/intelligence`)
 
 Advice only: nothing here changes rates, stock, bills or people's records until a person acts. Writes need the licence feature `intelligence`.

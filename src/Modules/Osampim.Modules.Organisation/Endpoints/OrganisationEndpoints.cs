@@ -147,6 +147,7 @@ public static class OrganisationEndpoints
 
         g.MapPost("/", async (SaveTerminalRequest req, OrganisationDbContext db, Osampim.Shared.Abstractions.ILicenceGuard licence, CancellationToken ct) =>
         {
+            if (TerminalHardwareRules.Check(req.Hardware) is { } bad) return Results.Problem(bad, statusCode: 400);
             if (req.IsActive && await licence.CanAddAsync("terminals", await db.Terminals.CountAsync(t => t.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
             var outlet = await db.Outlets.FirstOrDefaultAsync(o => o.Id == req.OutletId, ct);
             if (outlet is null) return Results.Problem("Outlet not found.", statusCode: 400);
@@ -156,7 +157,8 @@ public static class OrganisationEndpoints
             var t = new Terminal
             {
                 BranchId = outlet.BranchId, OutletId = outlet.Id, Outlet = outlet, Code = code, Name = req.Name.Trim(),
-                IsActive = req.IsActive, ReceiptPrinter = req.ReceiptPrinter, AllowOffline = req.AllowOffline, DeviceKeyHash = TerminalDirectory.HashKey(key)
+                IsActive = req.IsActive, ReceiptPrinter = req.ReceiptPrinter, AllowOffline = req.AllowOffline, DeviceKeyHash = TerminalDirectory.HashKey(key),
+                HardwareJson = TerminalHardwareRules.Store(req.Hardware)
             };
             db.Terminals.Add(t);
             await db.SaveChangesAsync(ct);
@@ -170,7 +172,8 @@ public static class OrganisationEndpoints
             var outlet = await db.Outlets.FirstOrDefaultAsync(o => o.Id == req.OutletId, ct);
             if (outlet is null) return Results.Problem("Outlet not found.", statusCode: 400);
             t.OutletId = outlet.Id; t.Outlet = outlet; t.BranchId = outlet.BranchId; t.Name = req.Name.Trim(); t.IsActive = req.IsActive;
-            t.ReceiptPrinter = req.ReceiptPrinter; t.AllowOffline = req.AllowOffline;
+            if (TerminalHardwareRules.Check(req.Hardware) is { } bad) return Results.Problem(bad, statusCode: 400);
+            t.ReceiptPrinter = req.ReceiptPrinter; t.AllowOffline = req.AllowOffline; t.HardwareJson = TerminalHardwareRules.Store(req.Hardware);
             await db.SaveChangesAsync(ct);
             return Results.Ok(ToDto(t));
         }).RequireAuthorization(Permissions.TerminalsManage);
@@ -330,6 +333,6 @@ public static class OrganisationEndpoints
         string.IsNullOrWhiteSpace(value) ? null : value.Trim().Length > max ? value.Trim()[..max] : value.Trim();
 
     internal static TerminalDto ToDto(Terminal t) => new(t.Id, t.BranchId, t.OutletId, t.Outlet.Name, t.Code, t.Name, t.IsActive, t.Platform, t.AppVersion, t.LastSeenAt, t.LastIpAddress, t.ReceiptPrinter, t.AllowOffline,
-        t.NextLocalSequence, t.PendingOperations, t.FailedOperations, t.LastSyncAt);
+        t.NextLocalSequence, t.PendingOperations, t.FailedOperations, t.LastSyncAt, TerminalHardwareRules.Read(t.HardwareJson));
     internal static TaxComponentDto ToDto(TaxComponent t) => new(t.Id, t.Code, t.Name, t.Rate, t.Mode, t.ApplyOrder, t.IsActive, t.IncludedInPrice, t.EffectiveFrom, t.EffectiveTo);
 }

@@ -62,6 +62,7 @@ public sealed class OrganisationDbContext : ModuleDbContext
             b.Property(x => x.AppVersion).HasMaxLength(32);
             b.Property(x => x.LastIpAddress).HasMaxLength(64);
             b.Property(x => x.ReceiptPrinter).HasMaxLength(128);
+            b.Property(x => x.HardwareJson).HasMaxLength(2000);
         });
         mb.Entity<TaxComponent>(b =>
         {

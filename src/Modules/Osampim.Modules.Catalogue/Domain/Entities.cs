@@ -34,6 +34,8 @@ public sealed class Product : AuditableEntity
     public string? Station { get; set; }        // overrides category station
     public bool TrackStock { get; set; }
     public bool TaxExempt { get; set; }
+    /// <summary>Sprint 5.3 — priced per kilogram; the till weighs it on the scale (or the weight is typed in).</summary>
+    public bool SoldByWeight { get; set; }
     public bool IsActive { get; set; } = true;
     public bool IsSoldOut { get; set; }
     public int SortOrder { get; set; }

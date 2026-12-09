@@ -26,4 +26,23 @@ public sealed class UserDirectory : IUserDirectory
             .Select(u => new { u.Id, u.FullName, u.Username }).ToListAsync(ct);
         return users.Select(u => new UserRef(u.Id, string.IsNullOrWhiteSpace(u.FullName) ? u.Username : u.FullName)).OrderBy(u => u.Name).ToList();
     }
+
+    public async Task<IReadOnlyList<RoleRef>> RolesAsync(CancellationToken ct) =>
+        (await _db.Roles.AsNoTracking().Select(r => new { r.Id, r.Name }).ToListAsync(ct)).Select(r => new RoleRef(r.Id, r.Name)).OrderBy(r => r.Name).ToList();
+
+    public async Task<IReadOnlyList<UserRef>> InRolesAsync(IReadOnlyCollection<Guid> roleIds, Guid? branchId, CancellationToken ct)
+    {
+        if (roleIds.Count == 0) return Array.Empty<UserRef>();
+        var ids = roleIds.ToList();
+        var users = await _db.Users.AsNoTracking().Where(u => u.IsActive && u.Roles.Any(r => ids.Contains(r.RoleId)) && (branchId == null || u.BranchId == null || u.BranchId == branchId))
+            .Select(u => new { u.Id, u.FullName, u.Username }).ToListAsync(ct);
+        return users.Select(u => new UserRef(u.Id, string.IsNullOrWhiteSpace(u.FullName) ? u.Username : u.FullName)).OrderBy(u => u.Name).ToList();
+    }
+
+    public async Task<IReadOnlyList<UserRef>> ActiveAsync(Guid? branchId, CancellationToken ct)
+    {
+        var users = await _db.Users.AsNoTracking().Where(u => u.IsActive && (branchId == null || u.BranchId == null || u.BranchId == branchId))
+            .Select(u => new { u.Id, u.FullName, u.Username }).ToListAsync(ct);
+        return users.Select(u => new UserRef(u.Id, string.IsNullOrWhiteSpace(u.FullName) ? u.Username : u.FullName)).OrderBy(u => u.Name).ToList();
+    }
 }

@@ -97,6 +97,46 @@ latency, which is fine for this app.
 
 ---
 
+## Time clocks, room keys and till hardware — Sprint 5.3
+
+**Time clocks (ZKTeco and compatible, push/ADMS firmware).** On the clock: Menu → Comm. → Cloud Server Setting → server address = this server's address on the
+property network, port = the port Osampim listens on, HTTPS off unless the server has a certificate the clock trusts. The clock appears under Settings → Devices as
+"waiting"; check its serial number and accept it, then press "Send staff to clocks" and enrol fingers or faces on the clock against each person's clock number.
+* Keep `/iclock` reachable from the clocks only: on a cloud or internet-facing server, allow it from the property's address (reverse proxy or firewall) and turn on
+  "Only accept it from its current address" for each clock (give the clocks fixed addresses first). Clocks send in plain HTTP; never route them over the open internet.
+* Clocks keep punches while the server is unreachable and send them later; punches older than a day before a clock was accepted are kept but not counted.
+* Settings: `Devices:Worker=false` stops the offline check; `RateLimits:Clocks` (default 240 calls a minute per address).
+
+**Room keys.** Osampim does not write lock cards itself: each lock brand's encoder writes its own secret format. On the front-desk PC that has the encoder, install the
+desktop app and create `lock-encoder.json` in the app's configuration folder (on Windows `%APPDATA%\com.osampim.pos\`):
+
+```json
+{
+  "program": "C:\\LockSystem\\encoder.exe",
+  "issue": ["/issue", "/room={room}", "/from={from:yyyyMMddHHmm}", "/to={until:yyyyMMddHHmm}", "/name={guest}"],
+  "erase": ["/erase"],
+  "read": ["/read"],
+  "cardPrefix": "CARD=",
+  "timeoutSeconds": 60
+}
+```
+
+Use the command-line options your lock vendor documents for its encoder program (ask them for the "PMS interface" or command-line encoder). Placeholders: `{room}`,
+`{guest}`, `{count}`, `{card}`, `{from:FORMAT}`, `{until:FORMAT}` (yyyy yy MM dd HH mm). `cardPrefix` picks the card number out of the program's output. The program
+runs directly (no shell) with checked values; the web app cannot choose the program or its options. Then switch on "Room-lock encoder" for that till under Settings → Terminals.
+Without it, staff cut keys on the vendor's program and record them under Front desk → Room keys.
+
+**Scales, label printers, pole displays, customer screens** are set per till under Settings → Terminals → Other hardware:
+* Scales on a serial or USB-serial port (COM3, /dev/ttyUSB0): set the speed and whether the scale streams its weight or answers W/ENQ. Mark products "Sold by weight"
+  (price per kg). In a browser without the desktop app, Chrome and Edge can reach the scale through Web Serial (the browser asks for the port once).
+* Label printers: like the receipt printer (`TCP:address` or the Windows printer name), language TSPL (TSC, Xprinter and most others) or ZPL (Zebra), label size in mm.
+* Pole displays (2 × 20, Epson DM-D command set) on a serial port.
+* Customer screen: a second monitor; the till's screen button opens the display there (full screen in the desktop app).
+
+The desktop app must be rebuilt and reinstalled (version 0.2.0) for serial devices, the encoder and the customer window.
+
+**Rules and the inbox.** Rules use the same e-mail/SMS/WhatsApp settings as guest messages (`Messaging:*`). `Automation:Worker=false` stops the overdue-task check.
+
 ## Insights and the AI service — Sprint 5.2
 
 Insights (forecasts, room price suggestions, till flags, the morning brief and the assistant) work on the server alone; no outside service is needed.

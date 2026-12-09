@@ -1,6 +1,10 @@
-//! Osampim POS desktop shell: a window around the web app plus native printing (see printing.rs).
+//! Osampim POS desktop shell: a window around the web app plus native printing (printing.rs), serial scales and pole displays (serial.rs),
+//! the room-lock encoder bridge (encoder.rs) and the customer display window (hardware.rs).
 
+mod encoder;
+mod hardware;
 mod printing;
+mod serial;
 
 #[tauri::command]
 fn app_version() -> String {
@@ -11,7 +15,17 @@ fn app_version() -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![app_version, printing::print_tcp, printing::print_raw])
+        .invoke_handler(tauri::generate_handler![
+            app_version,
+            printing::print_tcp,
+            printing::print_raw,
+            serial::serial_ports,
+            serial::serial_exchange,
+            serial::serial_write,
+            hardware::encoder_status,
+            hardware::encoder_run,
+            hardware::open_customer_display
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Osampim POS");
 }

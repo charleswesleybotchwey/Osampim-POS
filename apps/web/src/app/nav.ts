@@ -14,7 +14,7 @@ export interface NavItem {
 /**
  * Only modules that are implemented and tested appear here (blueprint rule: no placeholder features).
  * Each sprint adds its entry: POS (1.1), Kitchen/Tables (2.3–2.4), Front desk (2.1), Inventory (1.3), Procurement (3.2),
- * HR (3.3), Accounting (3.1), Vendors (3.4), Housekeeping (2.5), Maintenance/Events (3.5), Guests (4.1), Online (4.2), Reports (1.5), Memberships (5.1), Insights (5.2).
+ * HR (3.3), Accounting (3.1), Vendors (3.4), Housekeeping (2.5), Maintenance/Events (3.5), Guests (4.1), Online (4.2), Reports (1.5), Memberships (5.1), Insights (5.2). Sprint 5.3 adds no menu entry: the inbox is the bell at the top, devices and rules are under Settings, room keys under Front desk.
  */
 export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, mobile: true },

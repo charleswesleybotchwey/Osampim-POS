@@ -499,6 +499,10 @@ namespace Osampim.Modules.Catalogue.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<bool>("SoldByWeight")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sold_by_weight");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()

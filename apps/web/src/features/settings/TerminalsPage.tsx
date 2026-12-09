@@ -14,11 +14,55 @@ import { SwitchField } from '@/components/ui/switch'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { useSession } from '@/stores/session'
 import { formatDateTime } from '@/lib/utils'
+import { BAUDS, SCALE_PROTOCOLS, type LabelLanguage, type ScaleProtocol, type TerminalHardware } from '@/lib/hardware'
+import { isDesktopApp } from '@/lib/printer'
 
 /** Devices send a heartbeat every minute; three missed beats means the device is off or cut off. */
 const isOnline = (t: Terminal) => !!t.lastSeenAt && Date.now() - new Date(t.lastSeenAt).getTime() < 3 * 60_000
 
-type Form = { outletId: string; code: string; name: string; isActive: boolean; receiptPrinter: string; allowOffline: boolean }
+type Form = { outletId: string; code: string; name: string; isActive: boolean; receiptPrinter: string; allowOffline: boolean; hardware: TerminalHardware }
+
+const NO_HARDWARE: TerminalHardware = { labelPrinter: '', labelLanguage: 'tspl', labelWidthMm: 50, labelHeightMm: 30, scalePort: '', scaleBaud: 9600, scaleProtocol: 'continuous', polePort: '', poleBaud: 9600, customerScreen: false, lockEncoder: false }
+const hardwareForm = (h?: TerminalHardware | null): TerminalHardware => ({ ...NO_HARDWARE, ...(h ?? {}), labelPrinter: h?.labelPrinter ?? '', scalePort: h?.scalePort ?? '', polePort: h?.polePort ?? '',
+  labelLanguage: h?.labelLanguage ?? 'tspl', scaleBaud: h?.scaleBaud ?? 9600, scaleProtocol: h?.scaleProtocol ?? 'continuous', poleBaud: h?.poleBaud ?? 9600, labelWidthMm: h?.labelWidthMm ?? 50, labelHeightMm: h?.labelHeightMm ?? 30 })
+
+/** Sprint 5.3 — the till's other hardware. Serial ports and the lock encoder need the desktop app on that PC. */
+function HardwareFields({ value, onChange }: { value: TerminalHardware; onChange: (h: TerminalHardware) => void }) {
+  const set = (p: Partial<TerminalHardware>) => onChange({ ...value, ...p })
+  const [ports, setPorts] = useState<string[] | null>(null)
+  const listPorts = async () => {
+    if (!isDesktopApp()) { toast.info('Open this page in the desktop app on that till to see its ports.'); return }
+    try { const { invoke } = await import('@tauri-apps/api/core'); setPorts(await invoke<string[]>('serial_ports')) } catch (e) { toast.error(String(e)) }
+  }
+  return (
+    <details className="rounded-lg border p-3" open={!!(value.labelPrinter || value.scalePort || value.polePort || value.customerScreen || value.lockEncoder)}>
+      <summary className="cursor-pointer text-sm font-semibold">Other hardware on this till</summary>
+      <div className="mt-3 space-y-3">
+        <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+          <Field label="Label printer" hint="Like the receipt printer: TCP:10.0.0.9 or the Windows printer name"><Input value={value.labelPrinter ?? ''} onChange={(e) => set({ labelPrinter: e.target.value })} /></Field>
+          <Field label="Language"><Select value={value.labelLanguage ?? 'tspl'} onChange={(e) => set({ labelLanguage: e.target.value as LabelLanguage })}><option value="tspl">TSPL</option><option value="zpl">ZPL (Zebra)</option></Select></Field>
+        </div>
+        {value.labelPrinter && <div className="grid grid-cols-2 gap-3">
+          <Field label="Label width (mm)"><Input type="number" min={20} max={120} value={value.labelWidthMm ?? 50} onChange={(e) => set({ labelWidthMm: Number(e.target.value) })} /></Field>
+          <Field label="Label height (mm)"><Input type="number" min={10} max={200} value={value.labelHeightMm ?? 30} onChange={(e) => set({ labelHeightMm: Number(e.target.value) })} /></Field>
+        </div>}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Scale port" hint="COM3, /dev/ttyUSB0"><Input value={value.scalePort ?? ''} onChange={(e) => set({ scalePort: e.target.value })} /></Field>
+          <Field label="Speed"><Select value={value.scaleBaud ?? 9600} onChange={(e) => set({ scaleBaud: Number(e.target.value) })}>{BAUDS.map((b) => <option key={b} value={b}>{b}</option>)}</Select></Field>
+          <Field label="The scale…"><Select value={value.scaleProtocol ?? 'continuous'} onChange={(e) => set({ scaleProtocol: e.target.value as ScaleProtocol })}>{SCALE_PROTOCOLS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select></Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Pole display port" hint="Two-line display at the counter"><Input value={value.polePort ?? ''} onChange={(e) => set({ polePort: e.target.value })} /></Field>
+          <Field label="Speed"><Select value={value.poleBaud ?? 9600} onChange={(e) => set({ poleBaud: Number(e.target.value) })}>{BAUDS.map((b) => <option key={b} value={b}>{b}</option>)}</Select></Field>
+          <div className="flex items-end"><Button type="button" variant="outline" size="sm" onClick={listPorts}>Ports on this PC</Button></div>
+        </div>
+        {ports && <p className="text-xs text-muted-foreground">{ports.length ? `Serial ports here: ${ports.join(', ')}` : 'No serial ports found on this PC.'}</p>}
+        <SwitchField label="Customer screen" hint="A second screen facing the customer shows the order and the change" checked={value.customerScreen} onCheckedChange={(v) => set({ customerScreen: v })} />
+        <SwitchField label="Room-lock encoder" hint="The lock vendor's encoder is set up on this PC (lock-encoder.json)" checked={value.lockEncoder} onCheckedChange={(v) => set({ lockEncoder: v })} />
+      </div>
+    </details>
+  )
+}
 type Created = { terminal: Terminal; deviceKey: string }
 
 export function TerminalsPage() {
@@ -30,7 +74,11 @@ export function TerminalsPage() {
   const [created, setCreated] = useState<Created | null>(null)
 
   const save = useMutation({
-    mutationFn: ({ id, form }: { id?: string; form: Form }): Promise<Created | Terminal> => (id ? put<Terminal>(`/api/terminals/${id}`, form) : post<Created>('/api/terminals', form)),
+    mutationFn: ({ id, form }: { id?: string; form: Form }): Promise<Created | Terminal> => {
+      const h = form.hardware
+      const body = { ...form, hardware: { ...h, labelPrinter: h.labelPrinter?.trim() || null, scalePort: h.scalePort?.trim() || null, polePort: h.polePort?.trim() || null } }
+      return id ? put<Terminal>(`/api/terminals/${id}`, body) : post<Created>('/api/terminals', body)
+    },
     onSuccess: (res, vars) => {
       qc.invalidateQueries({ queryKey: ['terminals'] }); qc.invalidateQueries({ queryKey: ['outlets'] }); setEdit(null)
       if (!vars.id && 'deviceKey' in res) setCreated(res); else toast.success('Terminal saved')
@@ -51,7 +99,7 @@ export function TerminalsPage() {
       <PageHeader
         title="Terminals"
         description="Every POS PC, tablet or phone is registered once with a device key. The key is shown only when created."
-        actions={can && <Button onClick={() => setEdit({ form: { outletId: outlets.data?.[0]?.id ?? '', code: '', name: '', isActive: true, receiptPrinter: '', allowOffline: true } })}><Plus /> Terminal</Button>}
+        actions={can && <Button onClick={() => setEdit({ form: { outletId: outlets.data?.[0]?.id ?? '', code: '', name: '', isActive: true, receiptPrinter: '', allowOffline: true, hardware: hardwareForm() } })}><Plus /> Terminal</Button>}
       />
       <Table>
         <THead><TR><TH>Code</TH><TH>Name</TH><TH>Outlet</TH><TH>Connection</TH><TH>Sync</TH><TH>Platform</TH><TH>Offline</TH><TH>Status</TH><TH /></TR></THead>
@@ -76,7 +124,7 @@ export function TerminalsPage() {
                 {can && (
                   <>
                     <Button variant="ghost" size="sm" title="New device key" onClick={() => { if (confirm('Rotate the device key? The device must be set up again.')) rotate.mutate(t.id) }}><KeyRound /></Button>
-                    <Button variant="ghost" size="sm" onClick={() => setEdit({ id: t.id, form: { outletId: t.outletId, code: t.code, name: t.name, isActive: t.isActive, receiptPrinter: t.receiptPrinter ?? '', allowOffline: t.allowOffline } })}><Pencil /></Button>
+                    <Button variant="ghost" size="sm" onClick={() => setEdit({ id: t.id, form: { outletId: t.outletId, code: t.code, name: t.name, isActive: t.isActive, receiptPrinter: t.receiptPrinter ?? '', allowOffline: t.allowOffline, hardware: hardwareForm(t.hardware) } })}><Pencil /></Button>
                   </>
                 )}
               </TD>
@@ -100,6 +148,7 @@ export function TerminalsPage() {
                 <Field label="Name" className="col-span-2"><Input value={edit.form.name} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, name: e.target.value } })} required /></Field>
               </div>
               <Field label="Receipt printer" hint="Printer name (desktop) or IP address (network printer)"><Input value={edit.form.receiptPrinter} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, receiptPrinter: e.target.value } })} /></Field>
+              <HardwareFields value={edit.form.hardware} onChange={(h) => setEdit({ ...edit, form: { ...edit.form, hardware: h } })} />
               <SwitchField label="Allow offline sales" checked={edit.form.allowOffline} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, allowOffline: v } })} />
               <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
               <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>

@@ -29,6 +29,7 @@ public sealed class FrontDeskModule : IModule
         services.AddScoped<HousekeepingService>();
         services.AddScoped<GuestLaundryService>();
         services.AddScoped<IRoomChargeDirectory, RoomChargeDirectory>();
+        services.AddScoped<IStayKeys, StayKeyDirectory>();
         services.AddScoped<IRoomBlocks, RoomBlocks>();
         services.AddScoped<IGuestDirectory, GuestDirectory>();
         services.AddScoped<GuestStayService>();

@@ -9,7 +9,7 @@ Legend: ● full, ○ view only, – none. Blank areas are delivered in later ph
 | Area / permission group | Super Admin | Owner | GM | Accountant | Receptionist | Rest. Mgr | Waiter | Cashier | Chef | Bartender | Storekeeper | Procurement | HR Mgr | Housekeeper | Maintenance | Security | Vendor | Auditor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | identity.users / roles | ● | ● | ●/○ | – | – | ○ | – | – | – | – | – | – | ● | – | – | – | – | ○ |
-| org (company, branches, outlets, terminals, taxes, settings) | ● | ● | ● | ○ | ○ | ○ | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| org (company, branches, outlets, terminals, taxes, settings) | ● | ● | ● | ○ | ○ | ○ | – | – | – | – | – | – | ○ | – | – | – | – | ○ |
 | catalogue (products, prices) | ● | ● | ● | ○ | – | ● | ○ | ○ | ○ | ○ | ○ | ○ | – | – | – | – | own | ○ |
 | sales.sell | ● | ● | ● | – | ● | ● | ● | ● | – | ● | – | – | – | – | – | – | own | – |
 | sales.void / refund / discount / price_override | ● | ● | ● | – | – | ● | – | discount≤limit | – | – | – | – | – | – | – | – | own | – |
@@ -27,6 +27,7 @@ Legend: ● full, ○ view only, – none. Blank areas are delivered in later ph
 | cloud.view / cloud.manage (Sprint 4.5: owners' dashboards on the hub / adding properties and linking this server) | ● | ● | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
 | memberships.view / manage / checkin (Sprint 5.1: members, plans, payments / the door) | ● | ● | ● | ○ | ● | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
 | intelligence.view / intelligence.flags / intelligence.manage (Sprint 5.2: assistant, briefs, forecasts and price suggestions / till flags / AI settings; applying prices needs frontdesk.rates.manage, scanning invoices accounting.expense.create) | ● | ● | ● | view, flags | – | view, flags | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| devices.manage / devices.keys / automation.manage (Sprint 5.3: time clocks and staff clock numbers / cutting and closing room keys / rules and custom fields; custom field values follow the record's own view and edit permissions) | ● | ● | ● | – | keys | – | – | – | – | – | – | – | clocks | – | – | – | – | – |
 | system.licence.manage / system.branding.manage / system.api.manage (Sprint 5.1: installing a licence / white label / API keys and webhooks) | ● | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | – | – | – |
 | hr.* (employees, attendance, rosters, leave; Sprint 4.4: `hr.announcements.manage` posts staff notices — HR Manager; swap approvals need `hr.rosters.manage`, details-change approvals `hr.employees.manage`; employees use notices, swaps and details changes with `hr.self`) | ● | ● | ● | ○ | – | rosters own dept | self | self | self | self | self | self | ● | self | self | self | – | ○ |
 | payroll.* (run, approve, pay) | ● | ● | approve | ● | – | – | – | – | – | – | – | – | run | – | – | – | – | ○ |

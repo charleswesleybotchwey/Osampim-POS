@@ -16,6 +16,9 @@ const TABS = [
   { to: 'branding', label: 'Branding', permission: 'system.branding.manage' },
   { to: 'api', label: 'API & webhooks', permission: 'system.api.manage' },
   { to: 'ai', label: 'AI', permission: 'intelligence.manage' },
+  { to: 'devices', label: 'Devices', permission: 'devices.manage' },
+  { to: 'rules', label: 'Rules', permission: 'automation.manage' },
+  { to: 'fields', label: 'Custom fields', permission: 'automation.manage' },
 ]
 
 export function SettingsLayout() {

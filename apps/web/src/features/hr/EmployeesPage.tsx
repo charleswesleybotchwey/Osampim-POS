@@ -15,6 +15,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table
 import type { User } from '@/features/settings/types'
 import { DepartmentSelect, QrImage, StatusBadge, money, printBadges, todayIso, useComponents, useHrSettings } from './shared'
 import type { Employee, EmployeeStatus, EmployeeSummary, LeaveBalance, Structure } from './types'
+import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
 
 export function EmployeesPage() {
   const has = useSession((s) => s.has)
@@ -179,6 +180,7 @@ function EmployeeForm({ e, can, onClose, onSaved }: { e: Employee | null; can: b
                   <Button type="button" size="sm" variant="ghost" onClick={() => confirm('Issue a new badge? The old one stops working.') && act.mutate({ path: 'badge' })}><QrCode /> New badge</Button></div></div>
             </div>}
           </fieldset>
+          {e && <CustomFieldsPanel entity="employee" recordId={e.id} />}
           <DialogFooter>
             {e && can && (e.status === 'Active'
               ? <Button type="button" variant="ghost" onClick={() => { const d = prompt('Last working day (yyyy-mm-dd)', todayIso()); const r = d && prompt('Reason (resigned, dismissed, contract ended…)'); if (d && r) act.mutate({ path: 'terminate', body: { endDate: d, reason: r } }) }}><UserX /> End employment</Button>

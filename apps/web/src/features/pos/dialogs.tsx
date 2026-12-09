@@ -12,6 +12,7 @@ import { formatMoney, round2 } from '@/lib/money'
 import { get } from '@/lib/api'
 import { uuid, formatDateTime, cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
+import { showPaid } from './hardware'
 import type { ModifierGroup, Product } from '@/features/catalogue/types'
 import type { CartLine } from './store'
 import { MOMO_PROVIDERS, type DiscountType, type OrderDto, type OrderSummary, type PaymentMethod, type PaymentRequest, type ReceiptDto, type RefundRequest, type ChargeableRoom } from './types'
@@ -404,6 +405,10 @@ export function ReceiptDialog({ orderId, receipt, cfg, onDone, onRefund, autoPri
       void printReceipt(data, cfg, false, data.order.payments.some((p) => p.method === 'Cash' && p.status === 'Confirmed'))
     }
   }, [autoPrint, data, cfg, printed, tries])
+  // Sprint 5.3: the customer screen and pole display show the total and the change for the bill just paid on this till.
+  useEffect(() => {
+    if (autoPrint && data && data.order.status === 'Closed') showPaid(cfg?.companyName ?? '', cfg?.hardware, data.order.total, data.order.amountPaid, data.order.changeDue)
+  }, [autoPrint, data?.order.id, data?.order.status]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!orderId && !receipt) return null
   const o = data?.order
   return (

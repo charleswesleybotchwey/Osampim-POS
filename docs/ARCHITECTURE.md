@@ -75,6 +75,8 @@ Each module lives in `src/Modules/Osampim.Modules.<Name>` and owns its tables in
 | **CRM** | `crm` | Guests/customers shared across modules, corporate accounts, preferences, VIP tiers, loyalty, vouchers, feedback, campaigns with consent |
 | **Reporting** | `reporting` | Read models / materialised views: daily sales, outlet P&L, stock valuation, cost of sales, staff performance, vendor statements, occupancy, ADR, RevPAR, financial statements; exports and schedules |
 | **Intelligence** | `intelligence` | Phase 5: advisory analytics and assistant over the reporting read models; never writes to business data |
+| **Devices** | `devices` | Phase 5: biometric time clocks (ZKTeco push), room key cards; scales, label printers and customer displays are driven by the tills |
+| **Automation** | `automation` | Phase 5: notification inbox, managers' when–if–then rules and follow-up tasks, custom fields |
 | **Portal** | `portal` | Phase 4: public booking site, QR ordering, guest and employee self-service (separate anonymous/limited surface) |
 | **Sync** | `sync` | Outbox, change-tracking, branch→cloud push, cloud→branch config pull, conflict rules, device heartbeat |
 | **Notifications** | `notifications` | SignalR hub fan-out (new ticket, table status, low stock), SMS/e-mail (receipts, reservation confirmations) |
@@ -184,3 +186,10 @@ deploy/
   `IStaffActivitySource` (Sales: per-person till activity), `IStockOutlook` (Inventory, with `IOpenOrders` from Procurement), `IPayablesGateway` (Accounting: suppliers, accounts, bills).
 * `IntelMath` holds every rule (forecast, occupancy blend, pricing tiers, reorder, flags, question parsing, invoice text) as pure, unit-tested functions; `AiClient` is the only code that talks to an AI service, and every path has a built-in answer when it is absent or fails.
 * `IntelWorker` runs each morning after the configured hour: flags for yesterday, price suggestions, then the brief (which counts both) and its e-mail.
+
+## Hardware and integrations (Sprint 5.3)
+
+* **Devices module** (schema `devices`): clocks, clock numbers (`clock_users`), commands, punches, key cards. `ClockProtocol` answers ZKTeco clocks on `/iclock` (outside `/api`, no login, rate-limited) and passes matched punches to HR through `IStaffClock` (Shared), which reuses the attendance rules (`AttendanceService.PunchAsync`: a punch clocks out within 20 hours of an open clock-in, a repeat within a minute or inside a recorded shift is ignored). Room keys read stays through `IStayKeys` (FrontDesk) and expire on `StayRoomReleased` (raised at check-out and room move). `DevicesWorker` reports clocks offline for 30 minutes once per outage (inbox and the `ClockWentOffline` event). `ZkMath` and `KeyMath` are pure and unit-tested.
+* **Automation module** (schema `automation`): rules, rule runs, inbox, follow-up tasks, custom fields and values. `AutomationHandlers` turns domain events from Sales, FrontDesk, Payments, CRM and Devices into trigger values; `RuleEngine` evaluates conditions, keeps a run per rule and event (a hash of the event's values, so redelivery acts once), honours the quiet time, and acts: the inbox (`IInbox` in Shared, also used by other modules), CRM's `ITransactionalMessages`, follow-up tasks. A rule failing never stops the event's other handlers. `AutomationWorker` flags overdue tasks once. `AutomationMath` (conditions, templates, checks, field values) is pure and unit-tested.
+* **Tills:** `lib/hardware.ts` builds pole-display bytes (ESC/POS DM-D), ZPL and TSPL labels and reads scale output; the desktop shell (Tauri) opens serial ports (`serial_exchange`, `serial_write`), runs the lock vendor's encoder program from a configuration file on that PC only (`encoder_run`, no shell, checked values), and opens the customer display window (`open_customer_display`). The customer display (`/display`) follows the till on the same computer through a BroadcastChannel; in a browser, scales use Web Serial.
+

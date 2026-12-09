@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { useCorporates, useRatePlans, useRooms, useRoomTypes, useGuestSearch } from './hooks'
 import { ID_TYPES, fmtDay, todayIso, addDays, type BlockKind, type Corporate, type Guest, type HousekeepingStatus, type RatePlan, type RatePlanKind, type RateSeason, type Room, type RoomBlock, type RoomType } from './types'
+import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
 
 const amt = (v: number) => v.toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const num = (v: string) => (v === '' ? 0 : Number(v))
@@ -169,6 +170,7 @@ export function RoomsPage() {
               <Field label="Features" hint="e.g. pool view, connecting, wheelchair accessible"><Input value={edit.form.features} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, features: e.target.value } })} /></Field>
               <Field label="Notes"><Textarea rows={2} value={edit.form.notes} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, notes: e.target.value } })} /></Field>
               <SwitchField label="Active (can be sold)" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
+              {edit.id && <CustomFieldsPanel entity="room" recordId={edit.id} />}
               {save.error && <ErrorBox error={save.error} />}
               <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
             </form>

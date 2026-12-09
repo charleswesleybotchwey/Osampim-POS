@@ -20,6 +20,7 @@ public sealed class HrModule : IModule
         services.AddScoped<Osampim.Shared.Abstractions.ISiteMetricsSource, HrSiteMetrics>();
         services.AddScoped<EmployeeService>();
         services.AddScoped<AttendanceService>();
+        services.AddScoped<Osampim.Shared.Abstractions.IStaffClock, StaffClock>();
         services.AddScoped<LeaveService>();
         services.AddScoped<PayrollService>();
         services.AddScoped<PeopleService>();

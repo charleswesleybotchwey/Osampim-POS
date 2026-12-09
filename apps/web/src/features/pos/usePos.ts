@@ -5,6 +5,7 @@ import type { CatalogueSnapshot } from '@/features/catalogue/types'
 import type { TaxComponent } from '@/lib/money'
 import type { TerminalBootstrap } from '@/features/auth/useAuth'
 import { useSession } from '@/stores/session'
+import type { TerminalHardware } from '@/lib/hardware'
 
 /** Catalogue snapshot: server first (ETag), IndexedDB when offline. */
 export function useCatalogueSnapshot() {
@@ -27,7 +28,7 @@ export function useCatalogueSnapshot() {
   })
 }
 
-export interface PosConfig { taxes: TaxComponent[]; pricesIncludeTax: boolean; serviceChargePct: number; companyName: string; outletName: string; branchName: string; terminalCode: string | null; receiptHeader: string; receiptFooter: string; paperWidthMm: number; receiptPrinter: string | null; requireCashSession: boolean }
+export interface PosConfig { taxes: TaxComponent[]; pricesIncludeTax: boolean; serviceChargePct: number; companyName: string; outletName: string; branchName: string; terminalCode: string | null; receiptHeader: string; receiptFooter: string; paperWidthMm: number; receiptPrinter: string | null; requireCashSession: boolean; hardware?: TerminalHardware | null }
 
 /** Taxes and settings the cart needs: from the terminal bootstrap when registered, otherwise from the API (cached). */
 export function usePosConfig() {
@@ -36,7 +37,12 @@ export function usePosConfig() {
     queryKey: ['pos-config', user?.terminalId, user?.branchId],
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<PosConfig> => {
-      const boot = await kvGet<TerminalBootstrap>('terminal.bootstrap')
+      let boot = await kvGet<TerminalBootstrap>('terminal.bootstrap')
+      // Sprint 5.3: pick up changes to this till's printers and hardware without setting the device up again.
+      const deviceKey = useSession.getState().deviceKey
+      if (boot && deviceKey && navigator.onLine) {
+        try { boot = await api<TerminalBootstrap>('/api/terminals/bootstrap', { auth: false, query: { deviceKey } }); await kvSet('terminal.bootstrap', boot) } catch { /* keep the cached one */ }
+      }
       if (boot && user?.terminalId && boot.terminal.id === user.terminalId) return fromBootstrap(boot)
       try {
         const [taxes, settings, company] = await Promise.all([
@@ -59,5 +65,5 @@ export function usePosConfig() {
 
 function fromBootstrap(b: TerminalBootstrap): PosConfig {
   const s = b.settings
-  return { taxes: b.taxes as TaxComponent[], pricesIncludeTax: s['pos.prices_include_tax'] !== 'false', serviceChargePct: Number(s['pos.service_charge_percent'] ?? 0), companyName: b.company.name, outletName: b.outlet.name, branchName: b.branch.name, terminalCode: b.terminal.code, receiptHeader: s['receipt.header'] ?? '', receiptFooter: s['receipt.footer'] ?? '', paperWidthMm: Number(s['receipt.paper_width_mm'] ?? 80), receiptPrinter: b.terminal.receiptPrinter ?? null, requireCashSession: s['pos.require_cash_session'] !== 'false' }
+  return { taxes: b.taxes as TaxComponent[], pricesIncludeTax: s['pos.prices_include_tax'] !== 'false', serviceChargePct: Number(s['pos.service_charge_percent'] ?? 0), companyName: b.company.name, outletName: b.outlet.name, branchName: b.branch.name, terminalCode: b.terminal.code, receiptHeader: s['receipt.header'] ?? '', receiptFooter: s['receipt.footer'] ?? '', paperWidthMm: Number(s['receipt.paper_width_mm'] ?? 80), receiptPrinter: b.terminal.receiptPrinter ?? null, requireCashSession: s['pos.require_cash_session'] !== 'false', hardware: b.terminal.hardware ?? null }
 }

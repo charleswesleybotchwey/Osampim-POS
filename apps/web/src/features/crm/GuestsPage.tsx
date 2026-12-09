@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { TierBadge, fmtDate, fmtWhen, money, printMemberCard, pts, useTiers } from './shared'
 import type { GuestCard, Profile, SaveProfile } from './types'
+import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
 
 const SORTS = [{ v: '', l: 'Recent visits' }, { v: 'spend', l: 'Highest spend' }, { v: 'points', l: 'Most points' }, { v: 'visits', l: 'Most visits' }]
 
@@ -214,6 +215,7 @@ export function EditGuestDialog({ profile, onClose, onSaved }: { profile: Profil
                 {(['sms', 'whatsApp', 'email'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" checked={consent[k]} onChange={(e) => setConsent({ ...consent, [k]: e.target.checked })} />{k === 'sms' ? 'SMS' : k === 'whatsApp' ? 'WhatsApp' : 'E-mail'}</label>)}</div>
             </div>
           )}
+          {p && <CustomFieldsPanel entity="guest" recordId={p.card.id} />}
           <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
         </form>
       </DialogContent>

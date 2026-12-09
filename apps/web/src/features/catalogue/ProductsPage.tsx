@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Plus, Pencil, Search, X } from 'lucide-react'
+import { Plus, Pencil, Printer, Search, Tags, X } from 'lucide-react'
 import { get, post, put } from '@/lib/api'
 import { PRICE_LEVELS, PRODUCT_KINDS, type Category, type ModifierGroup, type Price, type PriceLevel, type Product, type ProductKind } from './types'
 import type { Outlet, Paged } from '@/features/settings/types'
@@ -16,10 +16,13 @@ import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table
 import { useSession } from '@/stores/session'
 import { formatMoney } from '@/lib/money'
 import { ImageField } from '@/features/online/shared'
+import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
+import { usePosConfig } from '@/features/pos/usePos'
+import { printLabels, type LabelItem } from '@/lib/hardware'
 
 type Form = {
   sku: string; name: string; shortName: string; kind: ProductKind; categoryId: string; description: string; station: string; imageUrl: string | null
-  trackStock: boolean; taxExempt: boolean; isActive: boolean; isSoldOut: boolean; sortOrder: number
+  trackStock: boolean; taxExempt: boolean; isActive: boolean; isSoldOut: boolean; sortOrder: number; soldByWeight: boolean
   barcodes: string[]; outletIds: string[]; prices: Price[]; modifierGroupIds: string[]
 }
 
@@ -35,6 +38,7 @@ export function ProductsPage() {
   const outlets = useQuery({ queryKey: ['outlets'], queryFn: () => get<Outlet[]>('/api/outlets') })
   const [edit, setEdit] = useState<{ id?: string; form: Form } | null>(null)
   const [barcode, setBarcode] = useState('')
+  const [labelsOpen, setLabelsOpen] = useState(false)
 
   const save = useMutation({
     mutationFn: ({ id, form }: { id?: string; form: Form }) => {
@@ -48,7 +52,7 @@ export function ProductsPage() {
   if (products.isLoading || categories.isLoading || groups.isLoading) return <Loading />
   if (products.error) return <ErrorBox error={products.error} />
 
-  const blank: Form = { sku: '', name: '', shortName: '', kind: 'Menu', categoryId: categories.data?.[0]?.id ?? '', description: '', station: '', imageUrl: null, trackStock: false, taxExempt: false, isActive: true, isSoldOut: false, sortOrder: 0, barcodes: [], outletIds: [], prices: [{ level: 'Regular', outletId: null, amount: 0 }], modifierGroupIds: [] }
+  const blank: Form = { sku: '', name: '', shortName: '', kind: 'Menu', categoryId: categories.data?.[0]?.id ?? '', description: '', station: '', imageUrl: null, trackStock: false, taxExempt: false, isActive: true, isSoldOut: false, sortOrder: 0, soldByWeight: false, barcodes: [], outletIds: [], prices: [{ level: 'Regular', outletId: null, amount: 0 }], modifierGroupIds: [] }
   const setForm = (patch: Partial<Form>) => edit && setEdit({ ...edit, form: { ...edit.form, ...patch } })
   const regular = (p: Product) => p.prices.find((x) => x.level === 'Regular' && !x.outletId)?.amount ?? 0
   const levelPrice = (level: PriceLevel) => edit?.form.prices.find((p) => p.level === level && !p.outletId)
@@ -60,7 +64,7 @@ export function ProductsPage() {
 
   return (
     <>
-      <PageHeader title="Products & menu" description="Everything that can be sold: menu items, drinks, retail goods and services." actions={can && <Button onClick={() => setEdit({ form: blank })}><Plus /> Product</Button>} />
+      <PageHeader title="Products & menu" description="Everything that can be sold: menu items, drinks, retail goods and services." actions={<div className="flex gap-2"><Button variant="outline" onClick={() => setLabelsOpen(true)}><Tags /> Labels</Button>{can && <Button onClick={() => setEdit({ form: blank })}><Plus /> Product</Button>}</div>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -84,13 +88,14 @@ export function ProductsPage() {
               <TD className="text-right tabular-nums">{formatMoney(regular(p))}</TD>
               <TD>{p.trackStock ? 'Tracked' : '—'}</TD>
               <TD className="space-x-1">{p.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}{p.isSoldOut && <Badge variant="warning">Sold out</Badge>}</TD>
-              <TD className="text-right">{can && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: p.id, form: { sku: p.sku, name: p.name, shortName: p.shortName ?? '', kind: p.kind, categoryId: p.categoryId, description: p.description ?? '', station: p.station ?? '', imageUrl: p.imageUrl ?? null, trackStock: p.trackStock, taxExempt: p.taxExempt, isActive: p.isActive, isSoldOut: p.isSoldOut, sortOrder: p.sortOrder, barcodes: p.barcodes, outletIds: p.outletIds, prices: p.prices, modifierGroupIds: p.modifierGroupIds } })}><Pencil /></Button>}</TD>
+              <TD className="text-right">{can && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: p.id, form: { sku: p.sku, name: p.name, shortName: p.shortName ?? '', kind: p.kind, categoryId: p.categoryId, description: p.description ?? '', station: p.station ?? '', imageUrl: p.imageUrl ?? null, trackStock: p.trackStock, taxExempt: p.taxExempt, isActive: p.isActive, isSoldOut: p.isSoldOut, sortOrder: p.sortOrder, soldByWeight: p.soldByWeight ?? false, barcodes: p.barcodes, outletIds: p.outletIds, prices: p.prices, modifierGroupIds: p.modifierGroupIds } })}><Pencil /></Button>}</TD>
             </TR>
           ))}
           {products.data?.items.length === 0 && <EmptyRow colSpan={8}>No products found.</EmptyRow>}
         </TBody>
       </Table>
 
+      {labelsOpen && <LabelsDialog products={products.data?.items ?? []} onClose={() => setLabelsOpen(false)} />}
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit product' : 'New product'} className="max-w-2xl">
@@ -165,12 +170,55 @@ export function ProductsPage() {
                 <SwitchField label="Tax exempt" checked={edit.form.taxExempt} onCheckedChange={(v) => setForm({ taxExempt: v })} />
                 <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => setForm({ isActive: v })} />
                 <SwitchField label="Sold out (86'd)" checked={edit.form.isSoldOut} onCheckedChange={(v) => setForm({ isSoldOut: v })} />
+                <SwitchField label="Sold by weight" hint="The price is per kg; the till weighs it" checked={edit.form.soldByWeight} onCheckedChange={(v) => setForm({ soldByWeight: v })} />
               </div>
+              <CustomFieldsPanel entity="product" recordId={edit.id} />
               <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
             </form>
           </DialogContent>
         )}
       </Dialog>
     </>
+  )
+}
+
+/** Sprint 5.3 — shelf and barcode labels on this till's label printer (Settings → Terminals). */
+function LabelsDialog({ products, onClose }: { products: Product[]; onClose: () => void }) {
+  const cfg = usePosConfig()
+  const [copies, setCopies] = useState<Record<string, number>>({})
+  const [busy, setBusy] = useState(false)
+  const hw = cfg.data?.hardware
+  const price = (p: Product) => p.prices.find((x) => x.level === 'Regular' && !x.outletId)?.amount ?? 0
+  const items: LabelItem[] = products.filter((p) => (copies[p.id] ?? 0) > 0).map((p) => ({
+    name: p.name, sku: p.sku, barcode: p.barcodes[0] ?? null, copies: copies[p.id],
+    price: `GHS ${price(p).toFixed(2)}${p.soldByWeight ? '/kg' : ''}`,
+  }))
+  const total = items.reduce((a, i) => a + i.copies, 0)
+  const print = async () => {
+    setBusy(true)
+    try { await printLabels(hw, items); toast.success(`${total} label${total === 1 ? '' : 's'} sent to the printer`); onClose() }
+    catch (e) { toast.error(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title="Print labels" description={hw?.labelPrinter ? `To ${hw.labelPrinter} (${(hw.labelLanguage ?? 'tspl').toUpperCase()}, ${hw.labelWidthMm ?? 50} × ${hw.labelHeightMm ?? 30} mm). Name, price and barcode on each.` : 'This till has no label printer. Add one under Settings → Terminals, in the desktop app on the till it is plugged into.'} className="max-w-2xl">
+        <div className="max-h-[55dvh] overflow-y-auto">
+          <Table>
+            <THead><TR><TH>Product</TH><TH>Barcode</TH><TH className="text-right">Price</TH><TH className="w-24">Labels</TH></TR></THead>
+            <TBody>
+              {products.filter((p) => p.isActive).map((p) => (
+                <TR key={p.id}>
+                  <TD className="font-medium">{p.name}<div className="font-mono text-xs text-muted-foreground">{p.sku}</div></TD>
+                  <TD className="font-mono text-xs">{p.barcodes[0] ?? <span className="font-sans text-muted-foreground">SKU</span>}</TD>
+                  <TD className="text-right tabular-nums">{formatMoney(price(p))}{p.soldByWeight ? '/kg' : ''}</TD>
+                  <TD><Input type="number" min={0} max={999} className="h-8" value={copies[p.id] ?? 0} onChange={(e) => setCopies({ ...copies, [p.id]: Math.max(0, Math.min(999, Number(e.target.value) || 0)) })} /></TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </div>
+        <DialogFooter><Button onClick={print} loading={busy} disabled={total === 0 || !hw?.labelPrinter}><Printer /> Print {total || ''} label{total === 1 ? '' : 's'}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
