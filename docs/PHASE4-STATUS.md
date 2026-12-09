@@ -24,7 +24,7 @@
 ### Notes
 - CI: `ci-workflow.yml` adds `PaymentsDbContext` and runs the smoke with `Payments__Provider=Simulated`, `Payments__Worker=false`; copy it to `.github/workflows/ci.yml`.
 - Gateway keys, callbacks, GRA set-up and the staging-first rule: DEPLOYMENT.md. Existing roles do not get `payments.*`; add them in Settings → Roles.
-- Event and company invoices are still paid by transfer and recorded by hand.
+- Follow-up fixes (0.17.1): event deposits/payments and company (city-ledger) invoices can be paid through the gateway too (`events.event_payments.gateway_charge_id`, migration `20261211133000_GatewayPayments`; `frontdesk.invoice_payments.gateway_charge_id`, migration `20261211132000_InvoiceGateway`), with event refunds back through the gateway; and a payment reversed after a bill closed now takes the sales journal back (dated today) and posts it again as the bill stands — at once if it is still paid, otherwise when it closes again (`OrderPaymentReversed`). Smoke covers both.
 
 ## Sprint 4.2 — Online booking, QR ordering, channel manager (added 9 Dec 2026)
 
@@ -71,4 +71,4 @@
 ### Notes
 - CI: `ci-workflow.yml` now also checks and applies `EventsDbContext` (it was missed in 3.5) and `CrmDbContext`; copy it to `.github/workflows/ci.yml`.
 - Set the loyalty rules under Settings → System (`crm.loyalty.*`), add tiers under Guests → Loyalty, and configure messaging providers before switching campaigns on.
-- Known gap (from Phase 1): reversing a payment on a bill after it closed does not re-post the sales journal. Reverse points payments while the bill is open.
+- Known gap (from Phase 1), fixed in 0.17.1: reversing a payment on a bill after it closed now re-posts the sales journal.

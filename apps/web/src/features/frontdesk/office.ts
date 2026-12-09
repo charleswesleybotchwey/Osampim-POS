@@ -34,7 +34,7 @@ export interface AuditSummary { id: string; businessDate: string; runAt: string;
 export interface Invoice {
   id: string; number: string; corporateAccountId: string; corporateName: string; corporateTin?: string | null; corporateAddress?: string | null; issueDate: string; dueDate: string
   total: number; amountPaid: number; balance: number; status: InvoiceStatus; notes?: string | null; isOverdue: boolean
-  lines: { id: string; folioId?: string | null; description: string; amount: number }[]; payments: { id: string; amount: number; method: DepositMethod; reference?: string | null; receivedAt: string }[]
+  lines: { id: string; folioId?: string | null; description: string; amount: number }[]; payments: { id: string; amount: number; method: DepositMethod; reference?: string | null; receivedAt: string; gatewayChargeId?: string | null }[]
 }
 export interface CorporateBalance { corporateAccountId: string; name: string; creditLimit: number; outstanding: number; overdue: number; openInvoices: number }
 export interface CashierReport { from: string; to: string; lines: { user: string; method: DepositMethod; kind: string; count: number; amount: number }[]; total: number }

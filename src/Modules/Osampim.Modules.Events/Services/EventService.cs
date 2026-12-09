@@ -3,6 +3,8 @@ using Osampim.Modules.Accounting.Contracts;
 using Osampim.Modules.Events.Domain;
 using Osampim.Modules.Events.Dtos;
 using Osampim.Modules.Events.Persistence;
+using Osampim.Modules.Organisation.Contracts;
+using Osampim.Modules.Payments.Contracts;
 using Osampim.Shared.Results;
 using Osampim.Shared.Security;
 
@@ -15,7 +17,12 @@ public sealed class EventService
     private readonly EventsContext _ctx;
 
     private readonly Osampim.Modules.FrontDesk.Contracts.IGuestDirectory _guests;
-    public EventService(EventsDbContext db, EventsContext ctx, Osampim.Modules.FrontDesk.Contracts.IGuestDirectory guests) { _db = db; _ctx = ctx; _guests = guests; }
+    private readonly IGatewayCharges _gateway;
+    private readonly ISettingsReader _settings;
+    public EventService(EventsDbContext db, EventsContext ctx, Osampim.Modules.FrontDesk.Contracts.IGuestDirectory guests, IGatewayCharges gateway, ISettingsReader settings)
+    {
+        _db = db; _ctx = ctx; _guests = guests; _gateway = gateway; _settings = settings;
+    }
 
     private static readonly EventStatus[] Holding = { EventStatus.Quoted, EventStatus.Confirmed, EventStatus.Invoiced };
     private IQueryable<Event> Full => _db.Events.Include(e => e.Venues).Include(e => e.Lines).Include(e => e.Staff).Include(e => e.Instalments);
@@ -88,7 +95,7 @@ public sealed class EventService
             e.Venues.OrderBy(v => v.StartAt).Select(v => new EventVenueDto(v.Id, v.VenueId, venues.GetValueOrDefault(v.VenueId) ?? "?", v.StartAt, v.EndAt, v.Layout)).ToList(),
             e.Lines.OrderBy(l => l.SortOrder).Select(l => new EventLineDto(l.Id, l.Category, l.Description, l.Qty, l.UnitPrice, l.PerGuest, l.Amount)).ToList(),
             e.Staff.Select(s => new EventStaffDto(s.Id, s.Name, s.Role, s.UserId, s.Hours, s.Cost)).ToList(), plan,
-            payments.Select(p => new PaymentDto(p.Id, p.Number, p.Date, p.Amount, p.AccountId, p.Reference, p.Kind, p.RecordedByName)).ToList(),
+            payments.Select(p => new PaymentDto(p.Id, p.Number, p.Date, p.Amount, p.AccountId, p.Reference, p.Kind, p.RecordedByName, p.GatewayChargeId)).ToList(),
             expenses.Select(x => new ExpenseDto(x.Id, x.Date, x.Category, x.Description, x.Amount, x.JournalId is not null, x.RecordedByName)).ToList(),
             new ProfitDto(revenue, exp, staff, profit, revenue == 0 ? null : Math.Round(profit / revenue * 100m, 1), e.Guests == 0 ? 0 : EventsMath.R2(revenue / (e.FinalGuests ?? e.Guests)), byCat), e.GuestId);
     }
@@ -266,18 +273,28 @@ public sealed class EventService
         return await GetAsync(id, ct);
     }
 
-    /// <summary>Money in (or a refund when negative). Before the invoice it is a deposit (Cr event deposits); after, it settles the invoice (Cr event receivables).</summary>
+    /// <summary>
+    /// Money in (or a refund when negative). Before the invoice it is a deposit (Cr event deposits); after, it settles the invoice (Cr event receivables).
+    /// Through the gateway the money is verified with the provider and sits in gateway clearing until the payout; refunds go back through it.
+    /// </summary>
     public async Task<Result<EventDto>> PayAsync(Guid id, PaymentRequest r, CancellationToken ct)
     {
         if (await _db.Payments.AsNoTracking().AnyAsync(p => p.Id == r.Id, ct)) return await GetAsync(id, ct);
         var e = await LoadAsync(id, ct);
         if (e is null) return Error.NotFound("Event");
-        var account = await _ctx.MoneyAccountAsync(r.AccountId, ct);
-        if (account is null) return Error.Validation("Choose a cash, bank or mobile money account.");
+        var viaGateway = r.GatewayChargeId is not null;
+        PayableAccountInfo? account = null;
+        if (!viaGateway)
+        {
+            account = await _ctx.MoneyAccountAsync(r.AccountId, ct);
+            if (account is null) return Error.Validation("Choose a cash, bank or mobile money account.");
+        }
         var amount = EventsMath.R2(r.Amount);
         if (amount == 0) return Error.Validation("Enter the amount.");
-        var date = r.Date ?? _ctx.Today;
+        var date = viaGateway ? _ctx.Today : r.Date ?? _ctx.Today;
         if (date > _ctx.Today) return Error.Validation("The payment date is in the future.");
+        if (amount > 0 && account?.SubType == "MobileMoney" && !await ManualMoMoAllowedAsync(e.BranchId, ct))
+            return Error.Forbidden("Mobile money is taken with the payment prompt here. Recording it by hand needs a supervisor (payments.manual_verify).");
         string kind; string creditKey;
         if (amount > 0)
         {
@@ -300,19 +317,50 @@ public sealed class EventService
             if (-amount > refundable + 0.004m) return Error.Validation($"Only {Math.Max(0, refundable):N2} can be refunded.");
             kind = "Refund"; creditKey = "event_deposits";
         }
+        var reference = r.Reference?.Trim();
+        if (r.GatewayChargeId is { } chargeId)
+        {
+            if (amount > 0)
+            {
+                var claim = await _gateway.ClaimAsync(e.CompanyId, chargeId, ChargePurposes.Event, e.Id, amount, r.Id, ct);
+                if (!claim.IsSuccess) return claim.Error;
+                reference = claim.Value.Reference;
+            }
+            else
+            {
+                if (!await _db.Payments.AnyAsync(p => p.EventId == e.Id && p.GatewayChargeId == chargeId && p.Amount > 0, ct)) return Error.Validation("That gateway payment was not made for this event.");
+                // Through the provider first; nothing is recorded if it refuses.
+                var sent = await _gateway.RefundAsync(e.CompanyId, chargeId, -amount, $"Refund {e.Number}", r.Id, _ctx.UserId, await _ctx.UserNameAsync(ct), ct);
+                if (!sent.IsSuccess) return sent.Error;
+                reference = sent.Value.Reference ?? $"Gateway refund {sent.Value.Status.ToLowerInvariant()}";
+            }
+        }
         var p = new EventPayment(r.Id) { CompanyId = e.CompanyId, BranchId = e.BranchId, EventId = e.Id, Number = await _ctx.Numbers.NextAsync(e.BranchId, "EVP", "EVR", ct), Date = date, Amount = amount,
-            AccountId = account.Id, Reference = r.Reference?.Trim(), Kind = kind, RecordedAt = _ctx.Now, RecordedByName = await _ctx.UserNameAsync(ct) };
+            AccountId = account?.Id ?? Guid.Empty, Reference = reference, Kind = kind, RecordedAt = _ctx.Now, RecordedByName = await _ctx.UserNameAsync(ct), GatewayChargeId = r.GatewayChargeId };
         var party = (Type: "Customer", Id: (Guid?)e.Id, Name: e.ClientCompany ?? e.ClientName);
-        p.JournalId = await _ctx.Journals.PostAsync(new JournalPostRequest(e.CompanyId, e.BranchId, date, "EventPayment", p.Id.ToString(), $"{kind} {e.Number} {e.Title}",
-            amount > 0
-                ? new[] { new JournalPostLine(null, account.Id, amount, 0, $"{e.Number} {e.ClientName}"), new JournalPostLine(creditKey, null, 0, amount, $"{kind} {e.Number}", null, party.Type, party.Id, party.Name) }
-                : new[] { new JournalPostLine(creditKey, null, -amount, 0, $"Refund {e.Number}", null, party.Type, party.Id, party.Name), new JournalPostLine(null, account.Id, 0, -amount, $"Refund {e.Number} {e.ClientName}") },
-            p.Reference ?? p.Number), ct);
-        _db.Payments.Add(p);
-        e.Paid = EventsMath.R2(e.Paid + amount);
-        await _db.SaveChangesAsync(ct);
+        JournalPostLine Money(decimal debit, decimal credit, string text) => viaGateway ? new("pay.Gateway", null, debit, credit, text) : new(null, account!.Id, debit, credit, text);
+        try
+        {
+            p.JournalId = await _ctx.Journals.PostAsync(new JournalPostRequest(e.CompanyId, e.BranchId, date, "EventPayment", p.Id.ToString(), $"{kind} {e.Number} {e.Title}",
+                amount > 0
+                    ? new[] { Money(amount, 0, $"{e.Number} {e.ClientName}"), new JournalPostLine(creditKey, null, 0, amount, $"{kind} {e.Number}", null, party.Type, party.Id, party.Name) }
+                    : new[] { new JournalPostLine(creditKey, null, -amount, 0, $"Refund {e.Number}", null, party.Type, party.Id, party.Name), Money(0, -amount, $"Refund {e.Number} {e.ClientName}") },
+                p.Reference ?? p.Number), ct);
+            _db.Payments.Add(p);
+            e.Paid = EventsMath.R2(e.Paid + amount);
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (Exception) when (viaGateway && amount > 0)
+        {
+            await _gateway.ReleaseAsync(e.CompanyId, r.GatewayChargeId!.Value, r.Id, ct);
+            throw;
+        }
         return await GetAsync(id, ct);
     }
+
+    private async Task<bool> ManualMoMoAllowedAsync(Guid branchId, CancellationToken ct) =>
+        _ctx.Has(Permissions.PaymentsManualVerify) || !string.Equals(await _settings.GetAsync(branchId, "payments.require_gateway_momo", ct), "true", StringComparison.OrdinalIgnoreCase)
+        || !(await _gateway.InfoAsync(_ctx.CompanyId, ct)).Enabled;
 
     /// <summary>The consolidated final invoice: per-guest items at the final head count, then Dr deposits applied (and receivable for the rest) / Cr event revenue and each tax.</summary>
     public async Task<Result<EventDto>> InvoiceAsync(Guid id, InvoiceRequest r, CancellationToken ct)

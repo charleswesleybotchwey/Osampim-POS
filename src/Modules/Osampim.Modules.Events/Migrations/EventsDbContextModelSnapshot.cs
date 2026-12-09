@@ -536,6 +536,10 @@ namespace Osampim.Modules.Events.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("reference");
 
+                    b.Property<Guid?>("GatewayChargeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gateway_charge_id");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()

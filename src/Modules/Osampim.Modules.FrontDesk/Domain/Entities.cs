@@ -399,4 +399,6 @@ public sealed class InvoicePayment
     public string? Reference { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
     public Guid? ReceivedBy { get; set; }
+    /// <summary>Paid through the payment gateway and verified with it.</summary>
+    public Guid? GatewayChargeId { get; set; }
 }

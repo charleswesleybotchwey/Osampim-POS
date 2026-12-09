@@ -194,6 +194,47 @@ assert charge(slow["id"])["status"] == "Pending"
 log = call("GET", f"{P}/callbacks")
 assert any(x["provider"] == "Simulated" and "Pending → Pending" in x["outcome"] for x in log) and any(x["provider"] == "Paystack" and x["outcome"] == "no matching payment" for x in log), log[:3]
 
+# ---------- an event deposit through the gateway, and part of it sent back ----------
+E = "/events"
+halls = call("GET", f"{E}/venues")
+est = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0) + datetime.timedelta(days=90)
+eid = U()
+ev = call("PUT", f"{E}/{eid}", {"id": eid, "title": "Gateway smoke dinner", "kind": "Conference", "clientName": "Efua Gateway", "clientPhone": "0244111222", "clientEmail": None,
+    "clientCompany": "Smoke Ltd", "clientTin": None, "guests": 40, "startAt": est.isoformat(), "endAt": (est + datetime.timedelta(hours=4)).isoformat(), "notes": None, "packageId": None,
+    "discount": 0, "venues": [{"venueId": h["id"], "startAt": est.isoformat(), "endAt": (est + datetime.timedelta(hours=4)).isoformat(), "layout": None} for h in halls[:1]],
+    "lines": [{"category": "Catering", "description": "Buffet", "qty": 1, "unitPrice": 150, "perGuest": True}], "staff": [], "instalments": None})
+ec = prompt("Event", eid, ev["summary"]["number"], 500, "0554111222")
+assert charge(ec["id"])["status"] == "Succeeded"
+ZERO = "00000000-0000-0000-0000-000000000000"
+call("POST", f"{E}/{eid}/payments", {"id": U(), "amount": 400, "accountId": ZERO, "date": None, "reference": None, "gatewayChargeId": ec["id"]}, expect=400)   # another amount
+ev = call("POST", f"{E}/{eid}/payments", {"id": U(), "amount": 500, "accountId": ZERO, "date": None, "reference": None, "gatewayChargeId": ec["id"]})
+pay = next(x for x in ev["payments"] if x["gatewayChargeId"] == ec["id"])
+assert pay["amount"] == 500 and pay["kind"] == "Deposit" and pay["reference"] == ec["providerReference"], pay
+ev = call("POST", f"{E}/{eid}/payments", {"id": U(), "amount": -100, "accountId": ZERO, "date": None, "reference": None, "gatewayChargeId": ec["id"]})
+assert any(x["amount"] == -100 and x["gatewayChargeId"] == ec["id"] and x["reference"].startswith("SIMR-") for x in ev["payments"]), ev["payments"]
+assert charge(ec["id"])["refunded"] == 100
+dj = call("GET", f"{A}/journals?source=EventPayment&search={ec['providerReference']}&pageSize=5")["items"]
+dl = call("GET", f"{A}/journals/{dj[0]['id']}")["lines"]
+assert any(l["accountCode"] == "1050" and l["debit"] == 500 for l in dl), dl
+print("event deposit through the gateway ok")
+
+# ---------- a payment reversed after the bill closed: the sales journal is taken back and posted again ----------
+o4 = open_bill()
+o4 = call("POST", f"/orders/{o4['id']}/pay", {"payments": [{"id": U(), "method": "Card", "amount": o4["total"], "reference": "POS-SMOKE-1"}]})
+assert o4["status"] == "Closed"
+sales_for = lambda: call("GET", f"{A}/journals?source=Sales&search={o4['number']}&pageSize=10")["items"]
+first = wait(lambda: sales_for(), "the first sales journal")[0]
+o4 = call("POST", f"/payments/{o4['payments'][0]['id']}/reverse", {"reason": "Wrong card machine"})
+assert o4["status"] == "Open", o4["status"]
+wait(lambda: any(j["status"] == "Reversed" for j in sales_for()), "the sales journal to be taken back")
+rev = call("GET", f"{A}/journals?source=Reversal&search={first['number']}&pageSize=5")["items"]
+assert len(rev) == 1, rev
+o4 = call("POST", f"/orders/{o4['id']}/pay", {"payments": [{"id": U(), "method": "Card", "amount": o4["total"], "reference": "POS-SMOKE-2"}]})
+assert o4["status"] == "Closed"
+again = wait(lambda: [j for j in sales_for() if j["status"] == "Posted"], "the sales journal posted again")
+assert len(again) == 1 and len(sales_for()) == 2, sales_for()
+print("reversal after close re-posted the sale")
+
 # ---------- the payout reaches the bank ----------
 prev = call("GET", f"{P}/settlements/preview?upTo={iso(today)}")
 assert prev["provider"] == "Simulated" and prev["count"] >= 4 and prev["gross"] > 0 and prev["fees"] > 0, prev

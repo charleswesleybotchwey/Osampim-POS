@@ -196,6 +196,8 @@ public class PaymentsTests
         PaymentsEndpoints.StartPermission(ChargePurposes.Order).Should().Be("sales.sell");
         PaymentsEndpoints.StartPermission(ChargePurposes.Deposit).Should().Be("frontdesk.reservations.manage");
         PaymentsEndpoints.StartPermission(ChargePurposes.Folio).Should().Be("frontdesk.folio.post");
+        PaymentsEndpoints.StartPermission(ChargePurposes.Invoice).Should().Be("frontdesk.folio.post");
+        PaymentsEndpoints.StartPermission(ChargePurposes.Event).Should().Be("events.settle");
         PaymentsEndpoints.StartPermission(ChargePurposes.OnlineBooking).Should().BeNull();   // the booking site starts these itself
     }
 

@@ -17,6 +17,7 @@ import { CATEGORIES, KINDS, type Availability, type Dashboard, type EventDetail,
 import { GuestLine, GuestPicker } from '@/features/crm/shared'
 import { GuestInsight } from '@/features/crm/GuestInsight'
 import type { GuestCard } from '@/features/crm/types'
+import { GatewayPrompt, useGateway } from '@/features/payments/gateway'
 
 export function EventsOverviewPage() {
   const q = useQuery({ queryKey: ['ev-dashboard'], queryFn: () => get<Dashboard>('/api/events/dashboard') })
@@ -305,7 +306,7 @@ export function EventDialog({ id, onClose, onEdit }: { id: string; onClose: () =
                   <THead><TR><TH>Payments</TH><TH>Ref</TH><TH className="text-right">Amount</TH></TR></THead>
                   <TBody>
                     {e.payments.length === 0 && <EmptyRow colSpan={3}>None yet.</EmptyRow>}
-                    {e.payments.map((p) => <TR key={p.id}><TD className="whitespace-nowrap text-sm">{fmtShort(p.date)} · {p.kind}<div className="font-mono text-xs text-muted-foreground">{p.number}</div></TD><TD className="text-sm">{p.reference ?? '—'}</TD><TD className={cn('text-right tabular-nums', p.amount < 0 && 'text-destructive')}>{money(p.amount)}</TD></TR>)}
+                    {e.payments.map((p) => <TR key={p.id}><TD className="whitespace-nowrap text-sm">{fmtShort(p.date)} · {p.kind}<div className="font-mono text-xs text-muted-foreground">{p.number}</div></TD><TD className="text-sm">{p.reference ?? '—'}{p.gatewayChargeId && <div className="text-xs text-muted-foreground">Verified through the gateway</div>}</TD><TD className={cn('text-right tabular-nums', p.amount < 0 && 'text-destructive')}>{money(p.amount)}</TD></TR>)}
                   </TBody>
                 </Table>
                 {e.expenses.length > 0 && (
@@ -337,11 +338,17 @@ function EventPanel({ panel, e, accounts, busy, onCancel, onSubmit }: { panel: s
   const [account, setAccount] = useState(accounts[0]?.id ?? ''); const [ref, setRef] = useState(''); const [text, setText] = useState('')
   const [cat, setCat] = useState<LineCategory>('Catering'); const [paid, setPaid] = useState(true); const [guests, setGuests] = useState(String(e.finalGuests ?? s.guests))
   const today = useMemo(() => new Date().toLocaleDateString('en-CA'), [])
+  // Through the payment gateway: a prompt to the client's phone or a payment QR (pay), or back to the wallet/card that paid (refund).
+  const gw = useGateway()
+  const ZERO = '00000000-0000-0000-0000-000000000000'
+  const viaGateway = panel === 'pay' && (account === 'gw:momo' || account === 'gw:link')
+  const refundVia = panel === 'refund' && account.startsWith('gw:charge:') ? account.slice(10) : null
+  const gatewayPaid = e.payments.filter((p) => p.gatewayChargeId && p.amount > 0)
   const submit = (ev: React.FormEvent) => {
     ev.preventDefault()
     switch (panel) {
-      case 'pay': return onSubmit('payments', { id: crypto.randomUUID(), amount: Number(amount), accountId: account, date: null, reference: ref || null })
-      case 'refund': return onSubmit('payments', { id: crypto.randomUUID(), amount: -Math.abs(Number(amount)), accountId: account, date: null, reference: ref || null })
+      case 'pay': return viaGateway ? undefined : onSubmit('payments', { id: crypto.randomUUID(), amount: Number(amount), accountId: account, date: null, reference: ref || null })
+      case 'refund': return onSubmit('payments', { id: crypto.randomUUID(), amount: -Math.abs(Number(amount)), accountId: refundVia ? ZERO : account, date: null, reference: refundVia ? null : ref || null, gatewayChargeId: refundVia })
       case 'expense': return onSubmit('expenses', { id: crypto.randomUUID(), date: today, category: cat, description: text, amount: Number(amount), paidFromAccountId: paid ? account : null })
       case 'invoice': return onSubmit('invoice', { finalGuests: Number(guests) })
       case 'cancel': return onSubmit('cancel', { reason: text, fee: Number(amount) || 0 })
@@ -354,9 +361,15 @@ function EventPanel({ panel, e, accounts, busy, onCancel, onSubmit }: { panel: s
       <div className="text-sm font-medium">{titles[panel]}</div>
       {(panel === 'pay' || panel === 'refund') && <div className="grid gap-2 sm:grid-cols-3">
         <Input type="number" min={0.01} step="0.01" value={amount} onChange={(x) => setAmount(x.target.value)} required />
-        <Select value={account} onChange={(x) => setAccount(x.target.value)} required><option value="">Account…</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</Select>
-        <Input placeholder="Reference (MoMo, transfer…)" value={ref} onChange={(x) => setRef(x.target.value)} />
+        <Select value={account} onChange={(x) => setAccount(x.target.value)} required><option value="">Account…</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+          {panel === 'pay' && gw.data?.enabled && gw.data.mobileMoney && <option value="gw:momo">Mobile money prompt ({gw.data.provider})</option>}
+          {panel === 'pay' && gw.data?.enabled && gw.data.paymentLinks && <option value="gw:link">Card or MoMo by QR ({gw.data.provider})</option>}
+          {panel === 'refund' && gw.data?.refunds && gatewayPaid.map((p) => <option key={p.id} value={`gw:charge:${p.gatewayChargeId}`}>Back through {gw.data!.provider} to {p.reference}</option>)}
+        </Select>
+        {!viaGateway && !refundVia && <Input placeholder="Reference (MoMo, transfer…)" value={ref} onChange={(x) => setRef(x.target.value)} />}
       </div>}
+      {viaGateway && <GatewayPrompt purpose="Event" purposeId={s.id} purposeRef={s.number} channel={account === 'gw:momo' ? 'MobileMoney' : 'Link'} amount={Number(amount) || 0}
+        defaultPhone={e.clientPhone} busy={busy} onPaid={(c) => onSubmit('payments', { id: crypto.randomUUID(), amount: c.amount, accountId: ZERO, date: null, reference: null, gatewayChargeId: c.id })} />}
       {panel === 'expense' && <div className="grid gap-2 sm:grid-cols-4">
         <Select value={cat} onChange={(x) => setCat(x.target.value as LineCategory)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select>
         <Input placeholder="Chair hire, extra drinks…" value={text} onChange={(x) => setText(x.target.value)} required />
@@ -371,7 +384,7 @@ function EventPanel({ panel, e, accounts, busy, onCancel, onSubmit }: { panel: s
         <Input type="number" min={0} max={s.paid} step="0.01" placeholder={`Fee kept (of ${money(s.paid)} paid)`} value={amount} onChange={(x) => setAmount(x.target.value)} />
       </div>}
       {panel === 'waive' && <Input placeholder="Why the deposit is waived (corporate account, regular client…)" value={text} onChange={(x) => setText(x.target.value)} required />}
-      <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="ghost" onClick={onCancel}>Back</Button><Button type="submit" size="sm" loading={busy}>Save</Button></div>
+      <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="ghost" onClick={onCancel}>Back</Button>{!viaGateway && <Button type="submit" size="sm" loading={busy}>Save</Button>}</div>
     </form>
   )
 }

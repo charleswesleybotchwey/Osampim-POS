@@ -16,7 +16,7 @@ export interface EventVenue { id: string; venueId: string; venue: string; startA
 export interface EventLine { id: string; category: LineCategory; description: string; qty: number; unitPrice: number; perGuest: boolean; amount: number }
 export interface EventStaff { id: string; name: string; role: string; userId: string | null; hours: number; cost: number }
 export interface Instalment { id: string; label: string; dueDate: string; amount: number; paidTowards: number; overdue: boolean }
-export interface Payment { id: string; number: string; date: string; amount: number; accountId: string; reference: string | null; kind: string; recordedByName: string }
+export interface Payment { id: string; number: string; date: string; amount: number; accountId: string; reference: string | null; kind: string; recordedByName: string; gatewayChargeId?: string | null }
 export interface Expense { id: string; date: string; category: LineCategory; description: string; amount: number; posted: boolean; recordedByName: string }
 export interface Profit { revenue: number; expenses: number; staffCost: number; profit: number; marginPercent: number | null; perGuestRevenue: number; byCategory: { category: LineCategory; revenue: number; cost: number }[] }
 export interface EventDetail {

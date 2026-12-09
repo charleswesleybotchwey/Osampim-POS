@@ -17,5 +17,6 @@
     <ProjectReference Include="..\Osampim.Modules.Crm.Contracts\Osampim.Modules.Crm.Contracts.csproj" />
     <ProjectReference Include="..\Osampim.Modules.FrontDesk.Contracts\Osampim.Modules.FrontDesk.Contracts.csproj" />
     <ProjectReference Include="..\Osampim.Modules.Accounting.Contracts\Osampim.Modules.Accounting.Contracts.csproj" />
+    <ProjectReference Include="..\Osampim.Modules.Payments.Contracts\Osampim.Modules.Payments.Contracts.csproj" />
   </ItemGroup>
 </Project>

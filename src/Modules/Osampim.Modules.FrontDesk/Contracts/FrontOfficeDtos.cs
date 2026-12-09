@@ -36,10 +36,11 @@ public sealed record NightAuditReportDto(DateOnly BusinessDate, DateTimeOffset R
 public sealed record NightAuditSummaryDto(Guid Id, DateOnly BusinessDate, DateTimeOffset RunAt, string? RunBy, int RoomsSold, int RoomsAvailable, decimal RoomRevenue, decimal OtherRevenue, decimal Payments);
 
 public sealed record InvoiceLineDto(Guid Id, Guid? FolioId, string Description, decimal Amount);
-public sealed record InvoicePaymentDto(Guid Id, decimal Amount, DepositMethod Method, string? Reference, DateTimeOffset ReceivedAt);
+public sealed record InvoicePaymentDto(Guid Id, decimal Amount, DepositMethod Method, string? Reference, DateTimeOffset ReceivedAt, Guid? GatewayChargeId = null);
 public sealed record InvoiceDto(Guid Id, string Number, Guid CorporateAccountId, string CorporateName, string? CorporateTin, string? CorporateAddress, DateOnly IssueDate, DateOnly DueDate,
     decimal Total, decimal AmountPaid, decimal Balance, InvoiceStatus Status, string? Notes, bool IsOverdue, IReadOnlyList<InvoiceLineDto> Lines, IReadOnlyList<InvoicePaymentDto> Payments);
-public sealed record InvoicePaymentRequest(Guid Id, decimal Amount, DepositMethod Method, string? Reference);
+/// <summary>GatewayChargeId: paid through the payment gateway (verified with the provider; no reference typed).</summary>
+public sealed record InvoicePaymentRequest(Guid Id, decimal Amount, DepositMethod Method, string? Reference, Guid? GatewayChargeId = null);
 public sealed record CorporateBalanceDto(Guid CorporateAccountId, string Name, decimal CreditLimit, decimal Outstanding, decimal Overdue, int OpenInvoices);
 
 public sealed record CashierLineDto(string User, DepositMethod Method, string Kind, int Count, decimal Amount);

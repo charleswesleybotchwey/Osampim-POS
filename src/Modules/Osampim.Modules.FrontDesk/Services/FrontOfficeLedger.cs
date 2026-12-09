@@ -52,8 +52,8 @@ public sealed class FrontOfficeLedger : IFrontOfficeLedger
 
         var paid = await _db.InvoicePayments.AsNoTracking()
             .Where(p => p.Invoice.BranchId == day.BranchId && p.ReceivedAt >= from && p.ReceivedAt < day.RunAt)
-            .GroupBy(p => new { p.Method, p.Invoice.CorporateAccountId }).Select(g => new { g.Key.Method, g.Key.CorporateAccountId, Amount = g.Sum(p => p.Amount) }).ToListAsync(ct);
-        rows.AddRange(paid.Where(p => p.Amount != 0).Select(p => new FrontOfficeLedgerRow("InvoicePayment", null, p.Method.ToString(), p.CorporateAccountId, corpNames.GetValueOrDefault(p.CorporateAccountId), p.Amount, 0)));
+            .GroupBy(p => new { p.Method, Gateway = p.GatewayChargeId != null, p.Invoice.CorporateAccountId }).Select(g => new { g.Key.Method, g.Key.Gateway, g.Key.CorporateAccountId, Amount = g.Sum(p => p.Amount) }).ToListAsync(ct);
+        rows.AddRange(paid.Where(p => p.Amount != 0).Select(p => new FrontOfficeLedgerRow("InvoicePayment", null, p.Gateway ? "Gateway" : p.Method.ToString(), p.CorporateAccountId, corpNames.GetValueOrDefault(p.CorporateAccountId), p.Amount, 0)));
         return rows;
     }
 

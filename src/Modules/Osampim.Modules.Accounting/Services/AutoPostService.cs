@@ -18,7 +18,7 @@ namespace Osampim.Modules.Accounting.Services;
 /// Journals that write themselves: every closed bill, refund and drawer variance (as the events arrive), and on a timer the stock movements
 /// (window by window) and each night-audited business date of the front office.
 /// </summary>
-public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainEventHandler<OrderRefunded>, IDomainEventHandler<CashSessionClosed>
+public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainEventHandler<OrderRefunded>, IDomainEventHandler<CashSessionClosed>, IDomainEventHandler<OrderPaymentReversed>
 {
     private readonly AccountingDbContext _db;
     private readonly LedgerService _ledger;
@@ -42,13 +42,41 @@ public sealed class AutoPostService : IDomainEventHandler<OrderClosed>, IDomainE
 
     private async Task<bool> ReadyAsync(Guid companyId, CancellationToken ct) => await _db.Accounts.AsNoTracking().AnyAsync(a => a.CompanyId == companyId, ct);
 
+    /// <summary>The bill's sales journals: the first under its id, later ones (after a payment was reversed on the closed bill) under id:…</summary>
+    private Task<List<JournalEntry>> SalesJournalsAsync(Guid companyId, Guid orderId, CancellationToken ct)
+    {
+        var key = orderId.ToString();
+        var prefix = key + ":";
+        return _db.Journals.Where(j => j.CompanyId == companyId && j.Source == "Sales" && (j.SourceKey == key || j.SourceKey!.StartsWith(prefix))).ToListAsync(ct);
+    }
+
     public async Task HandleAsync(OrderClosed e, CancellationToken ct)
     {
         if (!await ReadyAsync(e.CompanyId, ct)) return;
-        var data = await _sales.OrderAsync(e.OrderId, ct);
+        var journals = await SalesJournalsAsync(e.CompanyId, e.OrderId, ct);
+        if (journals.Any(j => j.Status == JournalStatus.Posted)) return;   // already in the ledger as it stands
+        // First close: keyed by the bill. Closed again after a reversal took the earlier journal back: keyed by this closing.
+        await PostSaleAsync(e.CompanyId, e.BranchId, e.OrderId, journals.Count == 0 ? e.OrderId.ToString() : $"{e.OrderId}:{e.ClosedAt.UtcTicks}", ct);
+    }
+
+    private async Task PostSaleAsync(Guid companyId, Guid branchId, Guid orderId, string key, CancellationToken ct)
+    {
+        var data = await _sales.OrderAsync(orderId, ct);
         if (data is null || data.Total == 0 && data.Payments.Count == 0) return;
-        await _ledger.PostAsync(new JournalPostRequest(e.CompanyId, e.BranchId, LocalDate(data.ClosedAt), "Sales", e.OrderId.ToString(), $"Sale {data.Number}",
+        await _ledger.PostAsync(new JournalPostRequest(companyId, branchId, LocalDate(data.ClosedAt), "Sales", key, $"Sale {data.Number}",
             AccountingMath.ForVendor(AccountingMath.Sale(data), await _outlets.VendorForOutletAsync(data.OutletId, ct)), data.Number), ct);
+    }
+
+    /// <summary>
+    /// A payment reversed after the bill was posted: the sales journal is taken back (dated today), and posted again from the bill as it now
+    /// stands — at once if it is still fully paid, otherwise when it closes again.
+    /// </summary>
+    public async Task HandleAsync(OrderPaymentReversed e, CancellationToken ct)
+    {
+        if (!await ReadyAsync(e.CompanyId, ct)) return;
+        foreach (var j in (await SalesJournalsAsync(e.CompanyId, e.OrderId, ct)).Where(j => j.Status == JournalStatus.Posted))
+            await _ledger.ReverseSystemAsync(j.Id, LocalDate(_clock.UtcNow), $"payment reversed on {e.Number}", ct);
+        if (e.StillClosed) await PostSaleAsync(e.CompanyId, e.BranchId, e.OrderId, $"{e.OrderId}:rev:{e.ReversalId}", ct);
     }
 
     public async Task HandleAsync(OrderRefunded e, CancellationToken ct)

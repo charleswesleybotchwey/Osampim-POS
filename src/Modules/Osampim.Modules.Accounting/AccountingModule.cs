@@ -31,6 +31,7 @@ public sealed class AccountingModule : IModule
         services.AddSingleton(new AutoPostOptions(TimeSpan.FromSeconds(Math.Max(0, configuration.GetValue<int?>("Accounting:StockLagSeconds") ?? 120))));
         services.AddScoped<AutoPostService>();
         services.AddScoped<IDomainEventHandler<OrderClosed>>(sp => sp.GetRequiredService<AutoPostService>());
+        services.AddScoped<IDomainEventHandler<OrderPaymentReversed>>(sp => sp.GetRequiredService<AutoPostService>());
         services.AddScoped<IDomainEventHandler<OrderRefunded>>(sp => sp.GetRequiredService<AutoPostService>());
         services.AddScoped<IDomainEventHandler<CashSessionClosed>>(sp => sp.GetRequiredService<AutoPostService>());
         if (configuration.GetValue("Accounting:AutoPost", true)) services.AddHostedService<AutoPostWorker>();

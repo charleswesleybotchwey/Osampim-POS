@@ -1,6 +1,6 @@
 /** Payment gateways (Paystack, Hubtel, simulator) and GRA E-VAT — Sprint 4.3. */
 export type ChargeStatus = 'Pending' | 'Succeeded' | 'Failed' | 'Expired' | 'Refunded' | 'PartRefunded'
-export type ChargePurpose = 'Order' | 'Deposit' | 'Folio' | 'OnlineBooking'
+export type ChargePurpose = 'Order' | 'Deposit' | 'Folio' | 'OnlineBooking' | 'Event' | 'Invoice'
 export type ChargeChannel = 'MobileMoney' | 'Link'
 
 export interface GatewayStatus { enabled: boolean; provider: string; mobileMoney: boolean; paymentLinks: boolean; refunds: boolean; networks: string[]; manualMoMoAllowed: boolean; evatMode: string }

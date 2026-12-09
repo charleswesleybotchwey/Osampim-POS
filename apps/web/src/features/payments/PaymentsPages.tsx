@@ -44,7 +44,7 @@ export function PaymentsLayout() {
 
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—')
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) }
-const PURPOSE: Record<string, string> = { Order: 'Bill', Deposit: 'Booking deposit', Folio: 'Folio', OnlineBooking: 'Online deposit' }
+const PURPOSE: Record<string, string> = { Order: 'Bill', Deposit: 'Booking deposit', Folio: 'Folio', OnlineBooking: 'Online deposit', Event: 'Event', Invoice: 'Company invoice' }
 
 function Stat({ label, value, to, warn }: { label: string; value: string | number; to: string; warn?: boolean }) {
   return <Link to={to}><Card className={cn('p-4 transition-colors hover:bg-secondary/50', warn && 'border-warning')}><div className="text-xs text-muted-foreground">{label}</div><div className="text-2xl font-semibold tabular-nums">{value}</div></Card></Link>

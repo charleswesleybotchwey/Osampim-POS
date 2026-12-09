@@ -744,7 +744,11 @@ public sealed class OrderService
         order.AmountPaid = OrderCalculator.R2(PaidAmount(order));
         order.TipTotal = TipTotal(order);
         order.ChangeDue = 0m;
+        var wasClosed = order.Status == OrderStatus.Closed;
         if (order.Status == OrderStatus.Closed && order.AmountPaid < order.Total) { order.Status = OrderStatus.Open; order.ClosedAt = null; }
+        // The bill was already in the ledger: Accounting takes its sales journal back and posts it again as the bill now stands.
+        if (wasClosed)
+            order.Raise(new OrderPaymentReversed(order.Id, order.CompanyId, order.BranchId, order.OutletId, order.Number, payment.Id, reversalId, order.Status == OrderStatus.Closed));
         order.Version++;
         await _db.SaveChangesAsync(ct);
         // Points and voucher balances go back to the guest.

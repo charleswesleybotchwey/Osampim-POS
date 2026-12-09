@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { DEPOSIT_LABEL, fmtDay, type DepositMethod } from './types'
 import { INVOICE_LABEL, INVOICE_VARIANT, printInvoice, type CorporateBalance, type Invoice } from './office'
+import { GatewayPrompt, MoMoModeSwitch, useGateway } from '@/features/payments/gateway'
+import type { Charge } from '@/features/payments/types'
 
 /** City ledger: invoices raised to companies at check-out, payments against them, and what each company owes. */
 export function InvoicesPage() {
@@ -75,18 +77,23 @@ function InvoiceDialog({ id, onClose }: { id: string | null; onClose: () => void
   const q = useQuery({ queryKey: ['fd-invoice', id], enabled: !!id, queryFn: () => get<Invoice>(`/api/frontdesk/invoices/${id}`) })
   const [action, setAction] = useState<'pay' | 'void' | null>(null)
   const [f, setF] = useState({ amount: '', method: 'BankTransfer' as DepositMethod, reference: '', reason: '' })
+  const gw = useGateway()
+  const [manual, setManual] = useState(false)
   const act = useMutation({
-    mutationFn: () => action === 'pay'
+    mutationFn: (charge?: Charge) => action === 'pay' && charge
+      ? post<Invoice>(`/api/frontdesk/invoices/${id}/payments`, { id: uuid(), amount: charge.amount, method: charge.channel === 'MobileMoney' ? 'MobileMoney' : 'Card', reference: null, gatewayChargeId: charge.id })
+      : action === 'pay'
       ? post<Invoice>(`/api/frontdesk/invoices/${id}/payments`, { id: uuid(), amount: Number(f.amount), method: f.method, reference: f.reference || null })
       : post<Invoice>(`/api/frontdesk/invoices/${id}/void`, { reason: f.reason }),
     onSuccess: (i) => {
       qc.setQueryData(['fd-invoice', id], i); ['fd-invoices', 'fd-corp-balances', 'fd-open-folios'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
-      toast.success(action === 'pay' ? 'Payment recorded' : 'Invoice voided; the amounts are back on the guest folios'); setAction(null); setF({ amount: '', method: 'BankTransfer', reference: '', reason: '' })
+      toast.success(action === 'pay' ? 'Payment recorded' : 'Invoice voided; the amounts are back on the guest folios'); setAction(null); setManual(false); setF({ amount: '', method: 'BankTransfer', reference: '', reason: '' })
     },
   })
   if (!id) return null
   const i = q.data
   const live = i && (i.status === 'Open' || i.status === 'PartPaid')
+  const viaGateway = action === 'pay' && !!gw.data?.enabled && !manual && ((f.method === 'MobileMoney' && gw.data.mobileMoney) || (f.method === 'Card' && gw.data.paymentLinks))
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={i ? `Invoice ${i.number}` : 'Invoice'} className="max-w-3xl">
@@ -100,19 +107,22 @@ function InvoiceDialog({ id, onClose }: { id: string | null; onClose: () => void
                 <TR><TD className="font-medium">Paid</TD><TD className="text-right tabular-nums">{formatMoney(i.amountPaid)}</TD></TR>
                 <TR><TD className="font-semibold">Balance</TD><TD className="text-right font-semibold tabular-nums">{formatMoney(i.balance)}</TD></TR></TBody></Table>
             {i.payments.length > 0 && <Table><THead><TR><TH>Received</TH><TH>Method</TH><TH>Reference</TH><TH className="text-right">Amount</TH></TR></THead>
-              <TBody>{i.payments.map((p) => <TR key={p.id}><TD>{formatDateTime(p.receivedAt)}</TD><TD>{DEPOSIT_LABEL[p.method]}</TD><TD>{p.reference ?? '—'}</TD><TD className="text-right tabular-nums">{formatMoney(p.amount)}</TD></TR>)}</TBody></Table>}
+              <TBody>{i.payments.map((p) => <TR key={p.id}><TD>{formatDateTime(p.receivedAt)}</TD><TD>{DEPOSIT_LABEL[p.method]}</TD><TD>{p.reference ?? '—'}{p.gatewayChargeId && <span className="text-xs text-muted-foreground"> · verified</span>}</TD><TD className="text-right tabular-nums">{formatMoney(p.amount)}</TD></TR>)}</TBody></Table>}
             {i.notes && <div className="whitespace-pre-line text-sm text-muted-foreground">{i.notes}</div>}
             {action && (
-              <form className="space-y-3 rounded-xl border p-3" onSubmit={(e) => { e.preventDefault(); act.mutate() }}>
+              <form className="space-y-3 rounded-xl border p-3" onSubmit={(e) => { e.preventDefault(); if (!viaGateway) act.mutate(undefined) }}>
                 {action === 'pay' ? (
                   <div className="grid gap-2 sm:grid-cols-3">
                     <Field label={`Amount (due ${formatMoney(i.balance)})`}><Input type="number" min={0.01} step="0.01" max={i.balance} required autoFocus value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
                     <Field label="Method"><Select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as DepositMethod })}>{(Object.keys(DEPOSIT_LABEL) as DepositMethod[]).map((x) => <option key={x} value={x}>{DEPOSIT_LABEL[x]}</option>)}</Select></Field>
-                    <Field label="Reference"><Input required={f.method !== 'Cash'} value={f.reference} placeholder="Cheque, transfer or MoMo id" onChange={(e) => setF({ ...f, reference: e.target.value })} /></Field>
+                    {!viaGateway && <Field label="Reference"><Input required={f.method !== 'Cash'} value={f.reference} placeholder="Cheque, transfer or MoMo id" onChange={(e) => setF({ ...f, reference: e.target.value })} /></Field>}
+                    {f.method === 'MobileMoney' && <div className="sm:col-span-3"><MoMoModeSwitch manual={manual} onChange={setManual} /></div>}
+                    {viaGateway && <div className="sm:col-span-3"><GatewayPrompt purpose="Invoice" purposeId={i.id} purposeRef={i.number} channel={f.method === 'MobileMoney' ? 'MobileMoney' : 'Link'}
+                      amount={Math.min(Number(f.amount) || 0, i.balance)} busy={act.isPending} onPaid={(c) => act.mutate(c)} /></div>}
                   </div>
                 ) : <Field label="Reason for voiding"><Input required autoFocus value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>}
                 {act.error && <ErrorBox error={act.error} />}
-                <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAction(null)}>Back</Button><Button type="submit" variant={action === 'void' ? 'destructive' : 'default'} loading={act.isPending}>{action === 'pay' ? 'Record payment' : 'Void invoice'}</Button></div>
+                <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAction(null)}>Back</Button><Button type="submit" className={viaGateway ? 'hidden' : undefined} variant={action === 'void' ? 'destructive' : 'default'} loading={act.isPending}>{action === 'pay' ? 'Record payment' : 'Void invoice'}</Button></div>
               </form>
             )}
             <DialogFooter>

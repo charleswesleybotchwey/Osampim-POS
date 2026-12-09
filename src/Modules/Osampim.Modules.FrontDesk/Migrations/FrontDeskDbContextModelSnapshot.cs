@@ -751,6 +751,10 @@ namespace Osampim.Modules.FrontDesk.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("reference");
 
+                    b.Property<Guid?>("GatewayChargeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gateway_charge_id");
+
                     b.HasKey("Id")
                         .HasName("pk_invoice_payments");
 

@@ -247,6 +247,30 @@ public sealed class LedgerService : IJournalPoster
         return (await GetAsync(rev.Id, ct))!;
     }
 
+    /// <summary>
+    /// Takes back an automatic journal (mirror lines, Source "Reversal", idempotent by the original) dated <paramref name="date"/> or the first
+    /// open period after it. Used when the document behind it changed after it was posted.
+    /// </summary>
+    internal async Task<Guid?> ReverseSystemAsync(Guid journalId, DateOnly date, string reason, CancellationToken ct)
+    {
+        var e = await _db.Journals.Include(j => j.Lines).FirstOrDefaultAsync(j => j.Id == journalId, ct);
+        if (e is null || e.Status != JournalStatus.Posted || e.ReversalOfId is not null) return e?.ReversedById;
+        var when = AccountingMath.EffectiveDate(date, await LockedAsync(e.CompanyId, ct));
+        var rev = new JournalEntry
+        {
+            CompanyId = e.CompanyId, BranchId = e.BranchId, Number = await _numbers.NextAsync(e.BranchId, "JV", "JV", ct), Date = when, OriginalDate = when != date ? date : null,
+            Source = "Reversal", SourceKey = e.Id.ToString(), Description = Cut($"Reversal of {e.Number}: {reason}", 256)!, Reference = e.Number, Status = JournalStatus.Posted,
+            Total = e.Total, ReversalOfId = e.Id, CreatedAt = _clock.UtcNow, CreatedBy = _user.UserId, PostedAt = _clock.UtcNow, PostedBy = _user.UserId
+        };
+        foreach (var l in e.Lines)
+            rev.Lines.Add(new JournalLine { Entry = rev, EntryId = rev.Id, AccountId = l.AccountId, Debit = l.Credit, Credit = l.Debit, Description = l.Description, OutletId = l.OutletId,
+                PartyType = l.PartyType, PartyId = l.PartyId, PartyName = l.PartyName, CostCentreId = l.CostCentreId, SortOrder = l.SortOrder });
+        _db.Journals.Add(rev);
+        e.Status = JournalStatus.Reversed; e.ReversedById = rev.Id;
+        await _db.SaveChangesAsync(ct);
+        return rev.Id;
+    }
+
     // ================= reads =================
 
     public async Task<JournalDto?> GetAsync(Guid id, CancellationToken ct)

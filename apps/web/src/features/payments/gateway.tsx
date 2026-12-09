@@ -95,10 +95,11 @@ export function GatewayPrompt({ purpose, purposeId, purposeRef, amount, channel,
           </div>
         </div>
         {c.needsOtp && (
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (otp.trim()) sendOtp.mutate() }}>
-            <Input className="font-mono" inputMode="numeric" autoComplete="one-time-code" placeholder="Code the payer received" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8))} />
-            <Button type="submit" variant="outline" loading={sendOtp.isPending} disabled={!otp.trim()}>Send code</Button>
-          </form>
+          <div className="flex gap-2">
+            <Input className="font-mono" inputMode="numeric" autoComplete="one-time-code" placeholder="Code the payer received" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (otp.trim()) sendOtp.mutate() } }} />
+            <Button type="button" variant="outline" loading={sendOtp.isPending} disabled={!otp.trim()} onClick={() => sendOtp.mutate()}>Send code</Button>
+          </div>
         )}
         {c.channel === 'Link' && c.checkoutUrl && !done && !bad && (
           <div className="flex items-center gap-3">
@@ -139,16 +140,18 @@ export function GatewayPrompt({ purpose, purposeId, purposeRef, amount, channel,
         </Button>
       ))}
       {channel === 'MobileMoney' ? (
-        <form className="grid grid-cols-[1fr_9rem] gap-2" onSubmit={(e) => { e.preventDefault(); if (validPhone(phone) && net && amount > 0) start.mutate() }}>
-          <Input inputMode="tel" autoComplete="tel" placeholder="Payer's number, e.g. 024 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Payer's mobile money number" />
+        // Not a <form>: this sits inside the desk's own forms, and a nested form would submit the outer one.
+        <div className="grid grid-cols-[1fr_9rem] gap-2">
+          <Input inputMode="tel" autoComplete="tel" placeholder="Payer's number, e.g. 024 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Payer's mobile money number"
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (validPhone(phone) && net && amount > 0) start.mutate() } }} />
           <Select value={net} onChange={(e) => setNetwork(e.target.value)} aria-label="Network">
             <option value="">Network…</option>
             {(gw.data?.networks ?? ['MTN', 'Telecel', 'AT']).map((n) => <option key={n} value={n}>{NETWORK_LABEL[n] ?? n}</option>)}
           </Select>
-          <Button type="submit" className="col-span-2" loading={start.isPending} disabled={!validPhone(phone) || !net || amount <= 0}>
+          <Button type="button" className="col-span-2" loading={start.isPending} disabled={!validPhone(phone) || !net || amount <= 0} onClick={() => start.mutate()}>
             <Smartphone /> Send prompt · {formatMoney(amount)}
           </Button>
-        </form>
+        </div>
       ) : (
         <Button type="button" className="w-full" loading={start.isPending} disabled={amount <= 0} onClick={() => start.mutate()}><Link2 /> Show payment QR · {formatMoney(amount)}</Button>
       )}

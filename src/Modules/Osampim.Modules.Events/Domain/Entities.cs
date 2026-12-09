@@ -160,6 +160,8 @@ public sealed class EventPayment : Entity
     public Guid? JournalId { get; set; }
     public DateTimeOffset RecordedAt { get; set; }
     public string RecordedByName { get; set; } = string.Empty;
+    /// <summary>Paid (or refunded) through the payment gateway and verified with it; AccountId is then empty and the money sits in gateway clearing.</summary>
+    public Guid? GatewayChargeId { get; set; }
 }
 
 /// <summary>A cost of running the event (hired chairs, extra staff, food cost…), for its profitability.</summary>
