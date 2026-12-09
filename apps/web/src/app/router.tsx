@@ -46,6 +46,8 @@ import { TicketsPage } from '@/features/maintenance/TicketsPage'
 import { AssetsPage } from '@/features/maintenance/AssetPages'
 import { MetersPage, OverviewPage as MaintenanceOverviewPage, PreventivePage } from '@/features/maintenance/PlanningPages'
 import { EventsLayout } from '@/features/events/shared'
+import { AssistantPage, FlagsPage, ForecastsPage, InsightsLayout, PricingPage, ScansPage } from '@/features/insights/InsightsPages'
+import { AiSettingsPage } from '@/features/insights/AiSettingsPage'
 import { CheckInPage, MemberPage, MembersPage, MembershipsLayout, PlansPage } from '@/features/memberships/MembershipPages'
 import { CrmLayout } from '@/features/crm/shared'
 import { GuestsPage as CrmGuestsPage } from '@/features/crm/GuestsPage'
@@ -353,6 +355,23 @@ export const router = createBrowserRouter([
             ],
           },
           {
+            element: <RequirePermission permission="intelligence.view" />,
+            children: [
+              {
+                path: '/insights',
+                element: <InsightsLayout />,
+                children: [
+                  { index: true, element: <Navigate to="assistant" replace /> },
+                  { path: 'assistant', element: <AssistantPage /> },
+                  { path: 'forecasts', element: <ForecastsPage /> },
+                  { path: 'pricing', element: <PricingPage /> },
+                  { element: <RequirePermission permission="intelligence.flags" />, children: [{ path: 'flags', element: <FlagsPage /> }] },
+                  { element: <RequirePermission permission="accounting.expense.create" />, children: [{ path: 'scans', element: <ScansPage /> }] },
+                ],
+              },
+            ],
+          },
+          {
             element: <RequirePermission permission="memberships.view" />,
             children: [
               {
@@ -446,6 +465,7 @@ export const router = createBrowserRouter([
                   { path: 'licence', element: <LicencePage /> },
                   { element: <RequirePermission permission="system.branding.manage" />, children: [{ path: 'branding', element: <BrandingPage /> }] },
                   { element: <RequirePermission permission="system.api.manage" />, children: [{ path: 'api', element: <ApiPage /> }] },
+                  { element: <RequirePermission permission="intelligence.manage" />, children: [{ path: 'ai', element: <AiSettingsPage /> }] },
                 ],
               },
             ],

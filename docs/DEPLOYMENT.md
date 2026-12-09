@@ -97,9 +97,24 @@ latency, which is fine for this app.
 
 ---
 
+## Insights and the AI service — Sprint 5.2
+
+Insights (forecasts, room price suggestions, till flags, the morning brief and the assistant) work on the server alone; no outside service is needed.
+An AI service is optional (Settings → AI): Anthropic (Claude) or OpenAI, or an OpenAI-compatible service at another https address. With one:
+the assistant and the brief are phrased by the service, and photos or scanned PDFs of invoices can be read. Without one, the assistant answers from
+the reports and invoice PDFs made by a computer are read from their own text.
+
+* **What is sent:** for a question or a brief, the figures behind it (totals by day, outlet and payment method — no guest names, no staff names unless
+  "Send staff names" is switched on); for a scan, the invoice file. Nothing else. The service's own terms apply to what it receives; tell owners before switching it on.
+* **The key** is stored encrypted with a key derived from the server's `Jwt:Key`; it is never shown again. If `Jwt:Key` changes, enter the AI key again.
+* The server must reach `api.anthropic.com` or `api.openai.com` (or your service) over https. Offline sites keep everything else working.
+* **Room prices:** suggestions change nothing until a manager with `frontdesk.rates.manage` applies them; applying sets a one-night rate on the rack plan (seen in Front desk → Rates as a season named "Suggested: …"). Suggestions are measured from the usual rate, so they do not compound. The largest change is set under Settings → AI (default 20%).
+* **Till flags** compare each person's day with colleagues; they are for a manager to look into, not proof of anything.
+* Settings: `Intelligence:Worker=false` stops the morning run (the hour is set under Settings → AI); `Intelligence:AllowLocalAi=true` allows an http AI address on this machine (testing only).
+
 ## Licences, white label, public API and webhooks — Sprint 5.1
 
-**Licences.** Every installation runs a 30-day trial with everything from the first start of version 0.20 (existing installs included). Osampim then sends a licence: a line starting `OSL1.`, signed with Osampim's private key and checked on the server with the public key built into it, so it works without internet. Install it under Settings → Licence (permission `system.licence.manage`, Owner). Plans: Starter (1 branch, 10 users, 3 tills; POS, stock and reports), Hotel (1 branch, 50 users, 15 tills; front desk, accounting, purchasing, HR, maintenance, events, CRM, online, payments), Group (10 branches, 300 users, 80 tills; + vendors, memberships, cloud hub, public API), Enterprise (no limits, everything, white label); a licence can name its own limits and modules.
+**Licences.** Every installation runs a 30-day trial with everything from the first start of version 0.20 (existing installs included). Osampim then sends a licence: a line starting `OSL1.`, signed with Osampim's private key and checked on the server with the public key built into it, so it works without internet. Install it under Settings → Licence (permission `system.licence.manage`, Owner). Plans: Starter (1 branch, 10 users, 3 tills; POS, stock and reports), Hotel (1 branch, 50 users, 15 tills; front desk, accounting, purchasing, HR, maintenance, events, CRM, online, payments), Group (10 branches, 300 users, 80 tills; + vendors, memberships, cloud hub, public API, insights), Enterprise (no limits, everything, white label); a licence can name its own limits and modules.
 
 * After the end date: the grace days in the licence (normally 14) with everything, then only the Starter modules. Nothing is deleted and every screen stays readable; only changes in other modules are refused (402). Selling, stock, reports and guests' check-out and payments always work.
 * Limits are checked only when adding a branch, activating a user or adding a till — being over a limit after a downgrade stops nothing that already runs.

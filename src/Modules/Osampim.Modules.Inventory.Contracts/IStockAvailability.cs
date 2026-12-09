@@ -49,3 +49,22 @@ public interface IPurchaseStock
     Task<Osampim.Shared.Results.Result<PurchaseStockResult>> IssueAsync(Guid documentId, Guid locationId, string reason, IReadOnlyList<PurchaseStockLine> lines, CancellationToken ct);
     Task<IReadOnlyList<PurchaseLocationInfo>> LocationsAsync(Guid branchId, CancellationToken ct);
 }
+
+/// <summary>Sprint 5.2 — one stock item at a branch: on hand, what went out over the window (sales, issues and losses; not transfers), reorder points, and what is on order.</summary>
+public sealed record StockOutlookItem(Guid ItemId, string Sku, string Name, string? Group, string BaseUnit, decimal OnHand, decimal UsedInWindow, int WindowDays,
+    decimal ReorderLevel, decimal MaxLevel, decimal OnOrder, decimal LastCost);
+
+/// <summary>Inventory implements it; no signed-in user needed.</summary>
+public interface IStockOutlook
+{
+    Task<IReadOnlyList<StockOutlookItem>> OutlookAsync(Guid companyId, Guid branchId, DateTimeOffset nowUtc, int windowDays, CancellationToken ct);
+}
+
+/// <summary>A purchase-order line still to arrive, in the order's unit.</summary>
+public sealed record OpenOrderLine(Guid ItemId, string Unit, decimal QtyOutstanding);
+
+/// <summary>Procurement implements it (purchase orders approved and not fully received).</summary>
+public interface IOpenOrders
+{
+    Task<IReadOnlyList<OpenOrderLine>> OpenLinesAsync(Guid companyId, Guid branchId, CancellationToken ct);
+}

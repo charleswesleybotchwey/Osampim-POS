@@ -37,7 +37,7 @@ public static class LicenceMath
 
     /// <summary>Features a licence can switch on; everything else (selling, menus, stock, reports, settings) is always included.</summary>
     public static readonly string[] AllFeatures =
-        { "frontdesk", "accounting", "procurement", "hr", "vendors", "maintenance", "events", "crm", "online", "payments", "memberships", "cloudHub", "publicApi", "whiteLabel" };
+        { "frontdesk", "accounting", "procurement", "hr", "vendors", "maintenance", "events", "crm", "online", "payments", "memberships", "cloudHub", "publicApi", "whiteLabel", "intelligence" };
 
     private static readonly string[] HotelFeatures = { "frontdesk", "accounting", "procurement", "hr", "maintenance", "events", "crm", "online", "payments" };
 
@@ -46,7 +46,7 @@ public static class LicenceMath
     {
         "starter" => (new LicenceLimits(1, 10, 3), Array.Empty<string>()),
         "hotel" => (new LicenceLimits(1, 50, 15), HotelFeatures),
-        "group" => (new LicenceLimits(10, 300, 80), HotelFeatures.Concat(new[] { "vendors", "memberships", "cloudHub", "publicApi" }).ToArray()),
+        "group" => (new LicenceLimits(10, 300, 80), HotelFeatures.Concat(new[] { "vendors", "memberships", "cloudHub", "publicApi", "intelligence" }).ToArray()),
         "enterprise" => (new LicenceLimits(0, 0, 0), AllFeatures),
         _ => null
     };
@@ -146,7 +146,7 @@ public static class LicenceMath
         ("/api/frontdesk", "frontdesk", false), ("/api/housekeeping", "frontdesk", false), ("/api/laundry", "frontdesk", false),
         ("/api/accounting", "accounting", false), ("/api/procurement", "procurement", false), ("/api/hr", "hr", false), ("/api/vendors", "vendors", false),
         ("/api/maintenance", "maintenance", false), ("/api/assets", "maintenance", false), ("/api/events", "events", false), ("/api/crm", "crm", false),
-        ("/api/portal", "online", false), ("/api/channel", "online", true), ("/api/payments", "payments", false), ("/api/memberships", "memberships", false),
+        ("/api/portal", "online", false), ("/api/channel", "online", true), ("/api/payments", "payments", false), ("/api/memberships", "memberships", false), ("/api/intelligence", "intelligence", false),
         ("/api/cloud/overview", "cloudHub", true), ("/api/cloud/sites", "cloudHub", true), ("/api/cloud/alerts", "cloudHub", true), ("/api/cloud/ingest", "cloudHub", true),
         ("/api/v1", "publicApi", true),
     };
@@ -173,6 +173,6 @@ public static class LicenceMath
     {
         "frontdesk" => "Front desk and housekeeping", "accounting" => "Accounting", "procurement" => "Purchasing", "hr" => "People and payroll", "vendors" => "Vendors",
         "maintenance" => "Maintenance", "events" => "Events", "crm" => "Guests and loyalty", "online" => "Online booking and QR", "payments" => "Payment gateways",
-        "memberships" => "Memberships", "cloudHub" => "Cloud hub", "publicApi" => "Public API", "whiteLabel" => "White label", _ => f
+        "memberships" => "Memberships", "cloudHub" => "Cloud hub", "publicApi" => "Public API", "whiteLabel" => "White label", "intelligence" => "Insights and AI assistant", _ => f
     };
 }

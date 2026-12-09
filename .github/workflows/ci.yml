@@ -41,14 +41,15 @@ jobs:
           dotnet tool install --global dotnet-ef --version 8.0.11
           export PATH="$PATH:$HOME/.dotnet/tools"
           drift=0
-          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory FrontDeskDbContext:src/Modules/Osampim.Modules.FrontDesk AccountingDbContext:src/Modules/Osampim.Modules.Accounting ProcurementDbContext:src/Modules/Osampim.Modules.Procurement HrDbContext:src/Modules/Osampim.Modules.Hr VendorsDbContext:src/Modules/Osampim.Modules.Vendors MaintenanceDbContext:src/Modules/Osampim.Modules.Maintenance EventsDbContext:src/Modules/Osampim.Modules.Events CrmDbContext:src/Modules/Osampim.Modules.Crm PortalDbContext:src/Modules/Osampim.Modules.Portal PaymentsDbContext:src/Modules/Osampim.Modules.Payments CloudDbContext:src/Modules/Osampim.Modules.Cloud PlatformDbContext:src/Modules/Osampim.Modules.Platform MembershipsDbContext:src/Modules/Osampim.Modules.Memberships; do
+          for ctx in InfrastructureDbContext:src/Osampim.Infrastructure IdentityDbContext:src/Modules/Osampim.Modules.Identity OrganisationDbContext:src/Modules/Osampim.Modules.Organisation CatalogueDbContext:src/Modules/Osampim.Modules.Catalogue SalesDbContext:src/Modules/Osampim.Modules.Sales InventoryDbContext:src/Modules/Osampim.Modules.Inventory FrontDeskDbContext:src/Modules/Osampim.Modules.FrontDesk AccountingDbContext:src/Modules/Osampim.Modules.Accounting ProcurementDbContext:src/Modules/Osampim.Modules.Procurement HrDbContext:src/Modules/Osampim.Modules.Hr VendorsDbContext:src/Modules/Osampim.Modules.Vendors MaintenanceDbContext:src/Modules/Osampim.Modules.Maintenance EventsDbContext:src/Modules/Osampim.Modules.Events CrmDbContext:src/Modules/Osampim.Modules.Crm PortalDbContext:src/Modules/Osampim.Modules.Portal PaymentsDbContext:src/Modules/Osampim.Modules.Payments CloudDbContext:src/Modules/Osampim.Modules.Cloud PlatformDbContext:src/Modules/Osampim.Modules.Platform MembershipsDbContext:src/Modules/Osampim.Modules.Memberships IntelligenceDbContext:src/Modules/Osampim.Modules.Intelligence; do
             name=${ctx%%:*}; proj=${ctx#*:}
             if ! ls $proj/Migrations/*.cs >/dev/null 2>&1; then
               # A new module: create its first migration here and hand it back in the ef-migrations artifact.
-              echo "::warning::$name has no migrations yet; generated Initial (download the ef-migrations artifact and add it to the repo)."
+              echo "::error::$name has no migrations yet; generated Initial (download the ef-migrations artifact and add it to the repo)."
               dotnet ef migrations add Initial --context $name --project $proj --startup-project src/Osampim.Api --output-dir Migrations
               mkdir -p ef-new/$proj/Migrations && cp $proj/Migrations/*.cs ef-new/$proj/Migrations/
               dotnet ef database update --context $name --project $proj --startup-project src/Osampim.Api --configuration Release
+              drift=1
               continue
             fi
             if ! dotnet ef migrations has-pending-model-changes --context $name --project $proj --startup-project src/Osampim.Api --no-build --configuration Release; then
@@ -79,6 +80,8 @@ jobs:
           Platform__AllowLocalWebhooks: "true"
           Platform__Worker: "false"
           Memberships__Worker: "false"
+          Intelligence__Worker: "false"
+          Intelligence__AllowLocalAi: "true"
         run: |
           dotnet run --project src/Osampim.Api -c Release > api.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5000/health && break; sleep 2; done

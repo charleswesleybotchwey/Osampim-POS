@@ -36,6 +36,7 @@ public sealed class FrontDeskModule : IModule
         services.AddScoped<IGuestStays>(sp => sp.GetRequiredService<GuestStayService>());
         services.AddScoped<IDomainEventHandler<GatewayChargeSucceeded>, GuestFolioPaymentHandler>();
         services.AddScoped<IOnlineReservations, OnlineReservations>();
+        services.AddScoped<IRateOutlook, RateOutlook>();
         services.AddScoped<IFrontOfficeLedger, FrontOfficeLedger>();
         services.AddScoped<IDomainEventHandler<OrderClosed>, PosRoomChargeHandler>();
         services.AddScoped<IModuleSeeder, FrontDeskSeeder>();

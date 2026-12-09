@@ -185,6 +185,10 @@ public static class Permissions
     public const string ModulesManage = "system.modules.manage";
     // Sprint 5.1
     public const string MembershipsView = "memberships.view";
+    // Sprint 5.2
+    public const string IntelligenceView = "intelligence.view";
+    public const string IntelligenceManage = "intelligence.manage";
+    public const string IntelligenceFlags = "intelligence.flags";
     public const string MembershipsManage = "memberships.manage";
     public const string MembershipsCheckIn = "memberships.checkin";
     public const string LicenceManage = "system.licence.manage";

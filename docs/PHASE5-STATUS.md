@@ -1,5 +1,27 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Sprint 5.2 — Insights (added 9 Dec 2026)
+
+Decisions: the AI service is optional for both the assistant and invoice scanning (built-in answers without it); room price suggestions are applied by a manager, never automatically.
+
+### Backend
+- New **Intelligence** module (schema `intelligence`, migration `20261216100000_Initial`) and permissions `intelligence.view`, `intelligence.flags`, `intelligence.manage` (GM and Owner all; Accountant and Restaurant Manager view and flags). Licence feature `intelligence` (Group and Enterprise plans).
+- New contracts: FrontDesk `IRateOutlook` (rooms sold, blocked and the nightly rack rate per room type, past or future; the usual rate without applied suggestions; setting a one-night rate), Sales `IStaffActivitySource`, Inventory `IStockOutlook`, Procurement `IOpenOrders`.
+- **Forecasts:** takings and outlet sales for 14 days (same-weekday average of 8 weeks × the recent trend, with a range); room occupancy for 30 nights (what is booked plus part of the gap to the usual level for that weekday, more of it the further out); what to reorder (stock that will not last the 3-day delivery or is below its reorder level, up to the maximum level or two weeks' use, counting orders on the way).
+- **Room prices:** +5/10/15/20% as nights reach 70/80/90/95% expected, −10%/−5% close in when quiet, capped (default 20%) and rounded; measured from the usual rate, so applied suggestions do not compound and "back to normal" is suggested when demand returns. Applying sets a one-night rate (and tells the channels).
+- **Till flags:** each person's day against colleagues with 5+ bills: voids, discounts and comps well above them, repeated refunds, short tills, mobile money recorded by hand; reviewed with a note (cleared or needs action).
+- **Morning brief** per branch after the configured hour, e-mailed to the listed addresses; **assistant** reads the period and subjects from the question (yesterday, today, this/last week or month, the last N days; sales, outlets by name, rooms, events, memberships, refunds, voids, tills, staff) and answers from the figures, comparing with the period before.
+- **AI service (optional):** Anthropic or OpenAI(-compatible), key sealed with AES-GCM from `Jwt:Key`, figures only (no guest names; staff names only if allowed), https only, 90 s timeout, falls back to the built-in answer.
+- **Invoice scanning:** PDF/JPEG/PNG/WebP up to 8 MB checked by their bytes; read by the AI service, or from a PDF's own text (Flate streams, Tj/TJ) when there is none; supplier matched by name; a bill is made only from the checked draft with the accounts the person chose (or a new supplier), idempotently.
+- Tests: forecast, occupancy, pricing tiers and caps, non-compounding targets, reorder, flags (with and without colleagues), question parsing, invoice text, PDF text plain and compressed, AI drafts, file types, key sealing, AI address rules, brief and answer wording — 188 passing. CI smoke `scripts/smoke-intelligence.py` (after the platform smoke) uses a stand-in AI service on the CI machine; the CI licence now includes insights.
+
+### Frontend
+- **Insights:** Assistant (ask in plain words, sample questions, answers marked AI or built-in, the morning brief and earlier ones), Forecasts (takings and outlet-sales charts with the next 14 days and their range, a table, 30 nights of rooms, what to reorder), Room prices (apply, other rate, dismiss; decided list), Till flags (review with a note), Scan invoices (upload or photograph; check the draft beside the invoice, choose accounts, make the bill).
+- Settings → **AI**: service, model, key (shown as its last 4 characters), address, staff names, the brief and its e-mails and hour, the largest price change; test.
+
+### Notes
+- CI: `ci-workflow.yml` adds `IntelligenceDbContext` and `Intelligence__Worker=false`, `Intelligence__AllowLocalAi=true`; copy it to `.github/workflows/ci.yml`.
+
 ## Sprint 5.1 — Multi-branch, memberships, licences and the public API (added 9 Dec 2026)
 
 Decisions: one group (company) per server, with any number of branches; separate companies use separate servers linked to one owners' hub (4.5). "Subscriptions" means both: Osampim licences sold to hotels, and memberships hotels sell to their guests.

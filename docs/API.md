@@ -422,6 +422,35 @@ Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api
 
 Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
 
+### Sprint 5.2 — Insights (`/api/intelligence`)
+
+Advice only: nothing here changes rates, stock, bills or people's records until a person acts. Writes need the licence feature `intelligence`.
+`branchId` is optional everywhere (branch staff always get their own branch; others default to the main branch).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /status | intelligence.view | `{aiReady, provider}` |
+| GET / PUT | /settings | intelligence.manage | `{provider: None/Anthropic/OpenAI, apiKey (write only; empty keeps the saved one), clearKey, model, baseUrl (https; OpenAI-compatible services), shareNames, briefEnabled, briefEmails[], briefHour, maxChangePercent (0–50)}`; returns `apiKeyHint` (last 4), never the key |
+| POST | /settings/test | intelligence.manage | a one-word question to the AI service |
+| POST | /ask `{question, branchId}` | intelligence.view | answer about the period the question names (yesterday when none); built-in, or from the AI service given the same figures (totals only, no guest or staff names) |
+| GET | /ask/history | intelligence.view | the user's last 30 questions |
+| GET | /briefs | intelligence.view | the branch's last 14 morning briefs |
+| POST | /run | intelligence.manage | the morning work now: yesterday's till flags, price suggestions, yesterday's brief (and e-mail) |
+| GET | /forecast/demand | intelligence.view | takings and outlet sales: last 28 days and the next 14 (expected, low, high) |
+| GET | /forecast/occupancy | intelligence.view | next 30 nights per room type: rooms, booked, rate, expected occupancy |
+| GET | /forecast/purchasing | intelligence.view | items to reorder: on hand, on order, daily use, days left, suggested quantity and cost, reason |
+| GET | /pricing?decided= | intelligence.view | open suggestions (or the decided ones) |
+| POST | /pricing/refresh | frontdesk.rates.manage | works the suggestions out again |
+| POST | /pricing/{id}/apply `{rate?}` / /pricing/{id}/dismiss | frontdesk.rates.manage | apply sets a one-night rate for the room type on the rack plan (replacing an earlier suggested one; channels are told); 409 when already decided |
+| GET | /flags?all= | intelligence.flags | till flags (open, or all) |
+| POST | /flags/scan?date= | intelligence.flags | checks a day (default yesterday; within 3 months) |
+| POST | /flags/{id}/review `{status: Cleared/Confirmed, note}` | intelligence.flags | the note is required |
+| GET / POST | /scans | accounting.expense.create | upload `{fileName, contentType, dataBase64}` (PDF, JPEG, PNG, WebP; ≤8 MB) → draft `{supplierName, supplierTin, invoiceNumber, invoiceDate, dueDate, lines[{description, qty, unitPrice, amount, taxAmount}], subtotal, tax, total}`, `method` AI or Text, `supplierId` when matched |
+| GET | /scans/options | accounting.expense.create | active suppliers; expense and stock accounts |
+| GET | /scans/{id}, /scans/{id}/file | accounting.expense.create | |
+| POST | /scans/{id}/bill | accounting.expense.create | `{billId, supplierId or newSupplierName, supplierRef, billDate, dueDate, lines[{description, accountId, amount, taxAmount}], notes}` → an Accounts bill; idempotent by billId |
+| POST | /scans/{id}/discard | accounting.expense.create | not after a bill was made |
+
 ### Sprint 5.1 — Multi-branch, memberships, licences and the public API
 
 Group report and inter-branch stock (staff, JWT):

@@ -22,6 +22,7 @@ public sealed class ProcurementModule : IModule
         services.AddScoped<SourcingService>();
         services.AddScoped<SettlementService>();
         services.AddScoped<InsightService>();
+        services.AddScoped<Osampim.Modules.Inventory.Contracts.IOpenOrders, OpenOrders>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) => ProcurementEndpoints.Map(endpoints);

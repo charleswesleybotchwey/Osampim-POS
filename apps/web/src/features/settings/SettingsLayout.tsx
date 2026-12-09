@@ -15,6 +15,7 @@ const TABS = [
   { to: 'licence', label: 'Licence', permission: 'org.view' },
   { to: 'branding', label: 'Branding', permission: 'system.branding.manage' },
   { to: 'api', label: 'API & webhooks', permission: 'system.api.manage' },
+  { to: 'ai', label: 'AI', permission: 'intelligence.manage' },
 ]
 
 export function SettingsLayout() {

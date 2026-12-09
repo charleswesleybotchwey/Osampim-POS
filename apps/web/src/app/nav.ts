@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, WalletCards, Building2, Dumbbell, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, WalletCards, Building2, Dumbbell, Sparkles, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -14,7 +14,7 @@ export interface NavItem {
 /**
  * Only modules that are implemented and tested appear here (blueprint rule: no placeholder features).
  * Each sprint adds its entry: POS (1.1), Kitchen/Tables (2.3–2.4), Front desk (2.1), Inventory (1.3), Procurement (3.2),
- * HR (3.3), Accounting (3.1), Vendors (3.4), Housekeeping (2.5), Maintenance/Events (3.5), Guests (4.1), Online (4.2), Reports (1.5), Memberships (5.1).
+ * HR (3.3), Accounting (3.1), Vendors (3.4), Housekeeping (2.5), Maintenance/Events (3.5), Guests (4.1), Online (4.2), Reports (1.5), Memberships (5.1), Insights (5.2).
  */
 export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
@@ -38,6 +38,7 @@ export const NAV: NavItem[] = [
   { to: '/my-business', label: 'My business', icon: Store, permission: 'vendors.portal' },
   { to: '/clock', label: 'Clock in', icon: Clock, permission: 'hr.attendance.clock' },
   { to: '/me', label: 'My work', icon: UserCircle, permission: 'hr.self' },
+  { to: '/insights', label: 'Insights', icon: Sparkles, permission: 'intelligence.view' },
   { to: '/reports', label: 'Reports', icon: BarChart3, permission: 'reports.view', mobile: true },
   { to: '/settings', label: 'Settings', icon: Settings, permission: 'org.view', mobile: true },
 ]
