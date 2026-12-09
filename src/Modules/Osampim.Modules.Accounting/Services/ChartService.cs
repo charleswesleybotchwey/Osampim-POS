@@ -138,6 +138,27 @@ public sealed class ChartService
     // ================= reports =================
 
     /// <summary>Balances at the end of the range per account (movements in the range when from is given and the account is revenue/expense).</summary>
+    /// <summary>
+    /// Sprint 5.6 — the month's taxes from the books, for the GRA VAT and levies return and the Tourism Authority levy: for each tax account
+    /// what was owed at the start, charged in the month, cleared (paid over or reversed) and owed at the end; input taxes to claim; and the month's revenue.
+    /// </summary>
+    public async Task<TaxReturnDto> TaxReturnAsync(int year, int month, CancellationToken ct)
+    {
+        var from = new DateOnly(year, month, 1); var to = from.AddMonths(1).AddDays(-1);
+        var accounts = await _db.Accounts.AsNoTracking().Where(a => a.CompanyId == CompanyId && !a.IsGroup && (a.SubType == AccountSubType.Tax || a.Type == AccountType.Revenue)).ToDictionaryAsync(a => a.Id, ct);
+        var ids = accounts.Keys.ToList();
+        var sums = await Posted().Where(l => l.Entry.Date <= to && ids.Contains(l.AccountId))
+            .GroupBy(l => new { l.AccountId, InMonth = l.Entry.Date >= from })
+            .Select(g => new { g.Key.AccountId, g.Key.InMonth, D = g.Sum(l => l.Debit), C = g.Sum(l => l.Credit) }).ToListAsync(ct);
+        var lines = sums.Select(x => new TaxMovement(x.AccountId, x.InMonth, x.D, x.C)).ToList();
+        var rows = accounts.Values.Where(a => a.SubType == AccountSubType.Tax).OrderBy(a => a.Code)
+            .Select(a => AccountingMath.TaxLine(a.Id, a.Code, a.Name, a.Type == AccountType.Asset, lines)).Where(r => r.Opening != 0 || r.Charged != 0 || r.Cleared != 0).ToList();
+        var revenue = AccountingMath.R2(sums.Where(x => x.InMonth && accounts[x.AccountId].Type == AccountType.Revenue).Sum(x => x.C - x.D));
+        var output = rows.Where(r => !r.Input).ToList(); var input = rows.Where(r => r.Input).ToList();
+        return new TaxReturnDto(year, month, from, to, revenue, output, input, AccountingMath.R2(output.Sum(r => r.Charged)), AccountingMath.R2(input.Sum(r => r.Charged)),
+            AccountingMath.R2(output.Sum(r => r.Closing) - input.Sum(r => r.Closing)));
+    }
+
     public async Task<TrialBalanceDto> TrialBalanceAsync(DateOnly? from, DateOnly to, CancellationToken ct)
     {
         var start = from ?? DateOnly.MinValue;

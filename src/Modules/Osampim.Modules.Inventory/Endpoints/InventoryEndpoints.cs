@@ -56,6 +56,12 @@ public static class InventoryEndpoints
         g.MapPost("/receipts", async (ReceiptRequest r, InventoryService s, CancellationToken ct) => (await s.ReceiveAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryReceive);
         g.MapPost("/adjustments", async (AdjustmentRequest r, InventoryService s, CancellationToken ct) => (await s.AdjustAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryAdjust);
         // Bar and kitchen write-offs by product (recipe taken out of the outlet's stock).
+        // Sprint 5.6: returnable bottles and crates
+        g.MapGet("/returnables", async (CrateService s, CancellationToken ct) => Results.Ok(await s.BoardAsync(ct))).RequireAuthorization(Permissions.InventoryView);
+        g.MapPost("/returnables", async (SaveContainerRequest r, CrateService s, CancellationToken ct) => (await s.SaveContainerAsync(null, r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryManage);
+        g.MapPut("/returnables/{id:guid}", async (Guid id, SaveContainerRequest r, CrateService s, CancellationToken ct) => (await s.SaveContainerAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryManage);
+        g.MapPost("/returnables/movements", async (RecordContainerMoveRequest r, CrateService s, CancellationToken ct) => (await s.RecordAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryReceive);
+        g.MapPost("/returnables/movements/{id:guid}/void", async (Guid id, CrateService s, CancellationToken ct) => (await s.VoidAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.InventoryManage);
         g.MapPost("/wastage", async (ProductWastageRequest r, ProductWastageService s, CancellationToken ct) => (await s.RecordAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.BarWastage);
 
         // Transfers

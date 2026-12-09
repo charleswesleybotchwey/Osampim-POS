@@ -24,6 +24,8 @@ public sealed class InventoryDbContext : ModuleDbContext
     public DbSet<StockCountLine> CountLines => Set<StockCountLine>();
     public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
     public DbSet<SaleCost> SaleCosts => Set<SaleCost>();
+    public DbSet<ReturnableContainer> ReturnableContainers => Set<ReturnableContainer>();
+    public DbSet<ContainerMovement> ContainerMovements => Set<ContainerMovement>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -122,6 +124,24 @@ public sealed class InventoryDbContext : ModuleDbContext
             b.HasIndex(x => new { x.CompanyId, x.ProductId });
             b.HasIndex(x => new { x.CompanyId, x.ModifierId });
             b.Property(x => x.YieldPct).HasColumnType("numeric(9,4)");
+        });
+        mb.Entity<ReturnableContainer>(b =>
+        {
+            b.ToTable("returnable_containers"); b.HasKey(x => x.Id);
+            b.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        });
+        mb.Entity<ContainerMovement>(b =>
+        {
+            b.ToTable("container_movements"); b.HasKey(x => x.Id);
+            b.Property(x => x.Supplier).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Kind).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Reference).HasMaxLength(64);
+            b.Property(x => x.Note).HasMaxLength(256);
+            b.Property(x => x.ByName).HasMaxLength(128).IsRequired();
+            b.HasIndex(x => new { x.CompanyId, x.ContainerId });
+            b.HasIndex(x => new { x.CompanyId, x.At });
         });
     }
 }

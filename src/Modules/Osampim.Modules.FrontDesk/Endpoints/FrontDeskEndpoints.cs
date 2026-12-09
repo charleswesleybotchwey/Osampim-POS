@@ -15,6 +15,17 @@ public static class FrontDeskEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/frontdesk").WithTags("Front desk");
+
+        // Sprint 5.6: day use (rooms by the hour)
+        g.MapGet("/day-use", async (DayUseService s, CancellationToken ct) => Results.Ok(await s.BoardAsync(ct))).RequireAuthorization(Permissions.FrontDeskView);
+        g.MapPost("/day-use", async (StartDayUseRequest r, DayUseService s, CancellationToken ct) => (await s.StartAsync(r, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapPost("/day-use/{id:guid}/extend", async (Guid id, ExtendDayUseRequest r, DayUseService s, CancellationToken ct) => (await s.ExtendAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.CheckIn);
+        g.MapPost("/day-use/{id:guid}/end", async (Guid id, DayUseService s, CancellationToken ct) => (await s.EndAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.CheckOut);
+        g.MapPost("/day-use/{id:guid}/void", async (Guid id, VoidDayUseRequest r, DayUseService s, CancellationToken ct) => (await s.VoidAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.FolioAdjust);
+        g.MapGet("/day-use/packages", async (DayUseService s, CancellationToken ct) => Results.Ok(await s.PackagesAsync(ct))).RequireAuthorization(Permissions.FrontDeskView);
+        g.MapPost("/day-use/packages", async (SaveDayUsePackageRequest r, DayUseService s, CancellationToken ct) => (await s.SavePackageAsync(null, r, ct)).ToHttp()).RequireAuthorization(Permissions.RatesManage);
+        g.MapPut("/day-use/packages/{id:guid}", async (Guid id, SaveDayUsePackageRequest r, DayUseService s, CancellationToken ct) => (await s.SavePackageAsync(id, r, ct)).ToHttp()).RequireAuthorization(Permissions.RatesManage);
+        g.MapDelete("/day-use/packages/{id:guid}", async (Guid id, DayUseService s, CancellationToken ct) => (await s.DeletePackageAsync(id, ct)).ToHttp()).RequireAuthorization(Permissions.RatesManage);
         string V = Permissions.FrontDeskView;
 
         // Room types & rooms

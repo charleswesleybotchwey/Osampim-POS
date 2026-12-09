@@ -8,6 +8,7 @@ const TABS = [
   { to: 'adjust', label: 'Adjust / waste', permission: 'inventory.adjust' },
   { to: 'transfers', label: 'Transfers', permission: 'inventory.view' },
   { to: 'counts', label: 'Stock counts', permission: 'inventory.view' },
+  { to: 'returnables', label: 'Crates & empties', permission: 'inventory.view' },
   { to: 'documents', label: 'History', permission: 'inventory.view' },
   { to: 'items', label: 'Items', permission: 'inventory.view' },
   { to: 'recipes', label: 'Recipes', permission: 'inventory.view' },

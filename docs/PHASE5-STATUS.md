@@ -1,5 +1,24 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Sprint 5.6 — Day use, crates and the tax worksheet — version 0.24.0 (added 9 Dec 2026)
+
+- **Day use** (Front desk → Day use): rooms sold by the hour from packages ("Short rest (3 hours)" at one price, taxes included, for any room
+  or one room type). The guest pays on the way in (cash, mobile money, card, transfer); the room is occupied with a countdown until
+  "Guest has left", then it is dirty and on the cleaning list. Extensions add time from the end of the paid time (or from now when overdue).
+  A sale can be cancelled while its business day is open. No booking or folio is made: the money joins the day's front-office ledger at the
+  night audit (room revenue with the tax inside, and the payment by method) and the cashier report ("Day use"). Rooms that are dirty, out of
+  order or given to a booking arriving today are not offered. Permissions: `frontdesk.checkin` sells and extends, `frontdesk.checkout` ends,
+  `frontdesk.folio.adjust` cancels, `frontdesk.rates.manage` sets up packages. Occupancy and ADR are for overnight stays and do not count day use.
+- **Crates and empties** (Inventory → Crates & empties): returnables a supplier lends against a deposit (crates, kegs, cylinders). Record what
+  came in full, what went back empty and what was broken or lost, with the deposit paid or refunded each time. Per supplier: how many are here,
+  the deposit sitting with the supplier, and whether that matches the deposit on what is here. A register beside the stock ledger: it posts no
+  journals (deposits are entered in Accounts as usual). `inventory.receive` records, `inventory.manage` sets up and takes entries back.
+- **Tax return** (Accounts → Tax return): for a month, each tax account's opening balance, what was charged, what was paid over or reversed
+  and the closing balance; input taxes to claim; the month's income; Excel, CSV and print. Payroll's SSNIT and PAYE schedules were already
+  exported from People → Payroll.
+- Database: `inventory.returnable_containers`, `inventory.container_movements`, `frontdesk.day_use_packages`, `frontdesk.day_use_stays`,
+  `frontdesk.day_use_charges`. Tests: `ShortStayTests` (6); smoke: `scripts/smoke-shortstay.py` (runs after onboarding).
+
 ## Security audit — version 0.23.1 (added 9 Dec 2026)
 
 Fixed:

@@ -661,3 +661,20 @@ Staff portal (`/api/hr`): `GET /me/portal` (notices, unread count, swaps, detail
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
 | 4.2 | /public | public booking & QR ordering (separate anonymous surface with its own rate limits) |
 | 5.x | /intelligence, /branches/consolidated | assistant queries, forecasts; consolidated reports; public API keys |
+
+## Sprint 5.6
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/api/frontdesk/day-use` | `frontdesk.view` | Open day uses, those finished in the business day, packages on sale, free rooms (with why a room is not offered), takings |
+| POST | `/api/frontdesk/day-use` | `frontdesk.checkin` | `{ id, roomId, packageId, guestName, phone?, idNumber?, method, reference?, note? }`; the same `id` again changes nothing |
+| POST | `/api/frontdesk/day-use/{id}/extend` | `frontdesk.checkin` | `{ id, packageId, method, reference? }` |
+| POST | `/api/frontdesk/day-use/{id}/end` | `frontdesk.checkout` | Frees the room; housekeeping task |
+| POST | `/api/frontdesk/day-use/{id}/void` | `frontdesk.folio.adjust` | `{ reason }`; only in the open business day |
+| GET/POST/PUT/DELETE | `/api/frontdesk/day-use/packages[/{id}]` | `frontdesk.view` / `frontdesk.rates.manage` | `{ name, hours (1–23), price, roomTypeId?, isActive, sortOrder }` |
+| GET | `/api/inventory/returnables` | `inventory.view` | Returnables, balances by supplier, recent entries |
+| POST/PUT | `/api/inventory/returnables[/{id}]` | `inventory.manage` | `{ code, name, depositValue, isActive, sortOrder }` |
+| POST | `/api/inventory/returnables/movements` | `inventory.receive` | `{ id, containerId, supplier, kind: Received|Returned|Lost, quantity, depositAmount, date?, reference?, note? }` |
+| POST | `/api/inventory/returnables/movements/{id}/void` | `inventory.manage` | Takes an entry back |
+| GET | `/api/accounting/reports/tax-return?year=&month=` | `accounting.view` | The month's tax accounts from posted journals |
+

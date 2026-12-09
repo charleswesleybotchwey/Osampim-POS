@@ -404,3 +404,62 @@ public sealed class InvoicePayment
     /// <summary>Paid through the payment gateway and verified with it.</summary>
     public Guid? GatewayChargeId { get; set; }
 }
+
+// ---- Sprint 5.6: day use (short stays sold by the hour) ----
+
+/// <summary>A short stay on sale: "3 hours", "Day rest (6 hours)". RoomTypeId null = any room type. The price includes taxes.</summary>
+public sealed class DayUsePackage : AuditableEntity, IBranchScoped
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Hours { get; set; }
+    public decimal Price { get; set; }
+    public Guid? RoomTypeId { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; }
+}
+
+/// <summary>A room let for some hours, paid at the desk when it starts. No booking and no folio; the room is occupied until it is ended.</summary>
+public sealed class DayUseStay : Entity, IBranchScoped
+{
+    public DayUseStay() { }
+    public DayUseStay(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Number { get; set; } = string.Empty;
+    public Guid RoomId { get; set; }
+    public string RoomNumber { get; set; } = string.Empty;
+    public string PackageName { get; set; } = string.Empty;
+    public string GuestName { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string? IdNumber { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset DueAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
+    public string? EndedByName { get; set; }
+    public decimal Total { get; set; }
+    public string SoldByName { get; set; } = string.Empty;
+    public DateTimeOffset? VoidedAt { get; set; }
+    public string? VoidReason { get; set; }
+    public string? Note { get; set; }
+    public List<DayUseCharge> Charges { get; set; } = new();
+}
+
+/// <summary>Money taken for a day use: the package at the start, and each extension. BusinessDate puts it in that day's ledger.</summary>
+public sealed class DayUseCharge
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid StayId { get; set; }
+    public DayUseStay Stay { get; set; } = null!;
+    public Guid BranchId { get; set; }
+    public DateOnly BusinessDate { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public int Hours { get; set; }
+    public decimal Amount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public DepositMethod Method { get; set; }
+    public string? Reference { get; set; }
+    public DateTimeOffset At { get; set; }
+    public Guid? ByUserId { get; set; }
+}

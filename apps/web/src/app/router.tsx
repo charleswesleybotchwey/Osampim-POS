@@ -93,6 +93,9 @@ import { CalendarPage } from '@/features/frontdesk/CalendarPage'
 import { ReservationsPage } from '@/features/frontdesk/ReservationsPage'
 import { CorporatesPage, GuestsPage, RatePlansPage, RoomTypesPage, RoomsPage } from '@/features/frontdesk/SetupPages'
 import { FrontOfficePage } from '@/features/frontdesk/FrontOfficePage'
+import { DayUsePage } from '@/features/frontdesk/DayUsePage'
+import { ReturnablesPage } from '@/features/inventory/ReturnablesPage'
+import { TaxReturnPage } from '@/features/accounting/TaxReturnPage'
 import { CashierPage, NightAuditPage } from '@/features/frontdesk/NightAuditPage'
 import { InvoicesPage } from '@/features/frontdesk/InvoicesPage'
 import { AlertsPage as CloudAlertsPage, CloudLayout, OverviewPage as CloudOverviewPage, PropertiesPage, SitePage as CloudSitePage } from '@/features/cloud/CloudPages'
@@ -161,6 +164,7 @@ export const router = createBrowserRouter([
                   { path: 'items', element: <ItemsPage /> },
                   { path: 'recipes', element: <RecipesPage /> },
                   { path: 'locations', element: <LocationsPage /> },
+                  { path: 'returnables', element: <ReturnablesPage /> },
                 ],
               },
             ],
@@ -179,6 +183,7 @@ export const router = createBrowserRouter([
                   { path: 'invoices', element: <InvoicesPage /> },
                   { path: 'night-audit', element: <NightAuditPage /> },
                   { path: 'cashier', element: <CashierPage /> },
+                  { path: 'day-use', element: <DayUsePage /> },
                   { path: 'reservations', element: <ReservationsPage /> },
                   { path: 'rooms', element: <RoomsPage /> },
                   { path: 'room-types', element: <RoomTypesPage /> },
@@ -202,6 +207,7 @@ export const router = createBrowserRouter([
                   { path: 'chart', element: <ChartPage /> },
                   { path: 'ledger', element: <LedgerPage /> },
                   { path: 'trial-balance', element: <TrialBalancePage /> },
+                  { path: 'tax-return', element: <TaxReturnPage /> },
                   { path: 'payables', element: <PayablesPage /> },
                   { path: 'receivables', element: <ReceivablesPage /> },
                   { element: <RequirePermission permission="accounting.petty_cash" />, children: [{ path: 'petty-cash', element: <PettyCashPage /> }] },

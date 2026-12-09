@@ -61,3 +61,19 @@ public sealed record StockMovementSummaryDto(DateOnly From, DateOnly To, Guid? L
 public sealed record ProductCostRow(Guid ProductId, decimal Qty, decimal Cost);
 /// <summary>Cost of goods sold. TotalCost sums the per-product costs; StockIssued is the value the sale movements took out of stock (they match unless sales were posted before 1.5).</summary>
 public sealed record CostOfSalesDto(DateOnly From, DateOnly To, Guid? OutletId, decimal TotalCost, decimal StockIssued, IReadOnlyList<ProductCostRow> Products);
+
+// ---- Sprint 5.6: returnable bottles and crates ----
+public sealed record ContainerDto(Guid Id, string Code, string Name, decimal DepositValue, bool IsActive, int SortOrder, int Holding);
+public sealed record SaveContainerRequest(string Code, string Name, decimal DepositValue, bool IsActive, int SortOrder);
+public sealed record ContainerMoveDto(Guid Id, Guid ContainerId, string ContainerName, string Supplier, string Kind, int Quantity, decimal DepositAmount, DateOnly Date, string? Reference,
+    string? Note, string ByName, DateTimeOffset At, bool Voided);
+public sealed record RecordContainerMoveRequest(Guid Id, Guid ContainerId, string Supplier, string Kind, int Quantity, decimal DepositAmount, DateOnly? Date, string? Reference, string? Note);
+/// <summary>
+/// Where one supplier stands on one returnable. Holding = received − returned − lost. DepositWithSupplier = paid − refunded.
+/// DepositForHolding = what the supplier should be holding for what is still here; Difference (+) = the supplier holds more than that
+/// (deposits to claim back, or lost ones already paid for), (−) = returnables here with no deposit paid.
+/// </summary>
+public sealed record ContainerBalanceDto(string Supplier, Guid ContainerId, string ContainerName, decimal DepositValue, int Received, int Returned, int Lost, int Holding,
+    decimal DepositPaid, decimal DepositRefunded, decimal DepositWithSupplier, decimal DepositForHolding, decimal LostValue, decimal Difference);
+public sealed record ContainerBoardDto(IReadOnlyList<ContainerDto> Containers, IReadOnlyList<ContainerBalanceDto> Balances, IReadOnlyList<ContainerMoveDto> Recent, IReadOnlyList<string> Suppliers,
+    int Holding, decimal DepositWithSuppliers, decimal LostValue);

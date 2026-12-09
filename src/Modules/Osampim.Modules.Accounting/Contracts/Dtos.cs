@@ -94,3 +94,10 @@ public sealed record YearStatusDto(int Year, bool Closed, decimal Revenue, decim
     bool CanClose, string? Blocker, IReadOnlyList<YearClosingDto> History);
 public sealed record YearClosingDto(Guid Id, int Year, ClosingStatus Status, decimal NetProfit, DateTimeOffset ClosedAt, string ClosedByName, DateTimeOffset? ReopenedAt, string? ReopenedByName, string? ReopenReason);
 public sealed record ReopenYearRequest(string Reason);
+
+// ---- Sprint 5.6: monthly tax return worksheet ----
+public sealed record TaxMovement(Guid AccountId, bool InMonth, decimal Debit, decimal Credit);
+/// <summary>Input = a tax paid on purchases that can be claimed back; otherwise a tax charged to customers and owed.</summary>
+public sealed record TaxReturnLine(Guid AccountId, string Code, string Name, bool Input, decimal Opening, decimal Charged, decimal Cleared, decimal Closing);
+public sealed record TaxReturnDto(int Year, int Month, DateOnly From, DateOnly To, decimal Revenue, IReadOnlyList<TaxReturnLine> Output, IReadOnlyList<TaxReturnLine> Input,
+    decimal OutputCharged, decimal InputClaimable, decimal NetOwed);

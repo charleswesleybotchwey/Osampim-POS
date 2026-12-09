@@ -24,6 +24,7 @@ public sealed class FrontDeskModule : IModule
         services.AddScoped<SetupService>();
         services.AddScoped<ReservationService>();
         services.AddScoped<FrontOfficeService>();
+        services.AddScoped<DayUseService>();
         services.AddScoped<NightAuditService>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<HousekeepingService>();

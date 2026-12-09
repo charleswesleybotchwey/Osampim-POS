@@ -33,7 +33,7 @@ public static class RemovalEndpoints
             Array.Empty<string>(), Array.Empty<string>()),
         ["room-type"] = new("room type", "frontdesk.room_types", "room_type_id", Permissions.RoomsManage,
             typeof(Osampim.Modules.FrontDesk.Persistence.FrontDeskDbContext), typeof(Osampim.Modules.FrontDesk.Domain.RoomType),
-            new[] { "frontdesk.rate_plan_prices", "frontdesk.rate_seasons", "intelligence.price_suggestions" }, Array.Empty<string>()),
+            new[] { "frontdesk.rate_plan_prices", "frontdesk.rate_seasons", "frontdesk.day_use_packages", "intelligence.price_suggestions" }, Array.Empty<string>()),
         ["room"] = new("room", "frontdesk.rooms", "room_id", Permissions.RoomsManage,
             typeof(Osampim.Modules.FrontDesk.Persistence.FrontDeskDbContext), typeof(Osampim.Modules.FrontDesk.Domain.Room),
             new[] { "frontdesk.room_blocks" }, Array.Empty<string>()),

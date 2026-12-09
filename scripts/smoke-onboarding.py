@@ -109,3 +109,6 @@ h = headers(ROOT + "/book")
 assert h["X-Frame-Options"] is None and h["X-Content-Type-Options"] == "nosniff", dict(h)
 print("security headers present (guest pages may be framed)")
 print("onboarding smoke passed")
+
+import runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-shortstay.py"), run_name="__main__")

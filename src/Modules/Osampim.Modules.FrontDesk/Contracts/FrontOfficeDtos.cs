@@ -54,3 +54,18 @@ public sealed record StayRequestDto(Guid Id, Guid StayId, string RoomNumber, str
 public sealed record UpdateStayRequest(string Status, string? Response);
 /// <summary>Path works on this server; PublicUrl is the full link when the public address is set.</summary>
 public sealed record GuestLinkDto(string Token, string Path, string? PublicUrl, string? Phone, string? Email);
+
+// ---- Sprint 5.6: day use ----
+public sealed record DayUsePackageDto(Guid Id, string Name, int Hours, decimal Price, Guid? RoomTypeId, string? RoomTypeName, bool IsActive, int SortOrder);
+public sealed record SaveDayUsePackageRequest(string Name, int Hours, decimal Price, Guid? RoomTypeId, bool IsActive, int SortOrder);
+public sealed record DayUseRoomDto(Guid Id, string Number, Guid RoomTypeId, string RoomTypeName, HousekeepingStatus Housekeeping, string? Problem);
+public sealed record DayUseChargeDto(Guid Id, string Description, int Hours, decimal Amount, DepositMethod Method, string? Reference, DateTimeOffset At);
+/// <summary>State: InUse, Overdue (past the time paid for), Ended, Voided. MinutesLeft is negative when overdue.</summary>
+public sealed record DayUseDto(Guid Id, string Number, Guid RoomId, string RoomNumber, string PackageName, string GuestName, string? Phone, string? IdNumber, DateTimeOffset StartedAt,
+    DateTimeOffset DueAt, DateTimeOffset? EndedAt, string? EndedByName, decimal Total, string SoldByName, string State, int MinutesLeft, string? VoidReason, string? Note,
+    IReadOnlyList<DayUseChargeDto> Charges);
+public sealed record DayUseBoardDto(IReadOnlyList<DayUseDto> Open, IReadOnlyList<DayUseDto> Today, IReadOnlyList<DayUsePackageDto> Packages, IReadOnlyList<DayUseRoomDto> Rooms,
+    decimal TakenToday, int SoldToday, bool RequireId);
+public sealed record StartDayUseRequest(Guid Id, Guid RoomId, Guid PackageId, string GuestName, string? Phone, string? IdNumber, DepositMethod Method, string? Reference, string? Note);
+public sealed record ExtendDayUseRequest(Guid Id, Guid PackageId, DepositMethod Method, string? Reference);
+public sealed record VoidDayUseRequest(string Reason);

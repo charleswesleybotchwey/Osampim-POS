@@ -12,6 +12,7 @@ const TABS = [
   { to: 'chart', label: 'Chart of accounts', permission: 'accounting.view' },
   { to: 'ledger', label: 'Ledger', permission: 'accounting.view' },
   { to: 'trial-balance', label: 'Trial balance', permission: 'accounting.view' },
+  { to: 'tax-return', label: 'Tax return', permission: 'accounting.view' },
   { to: 'statements', label: 'Statements', permission: 'accounting.statements.view' },
   { to: 'budgets', label: 'Budgets', permission: 'accounting.statements.view' },
   { to: 'payables', label: 'Payables', permission: 'accounting.view' },

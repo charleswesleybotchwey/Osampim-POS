@@ -10,6 +10,21 @@ public static class AccountingMath
 {
     public static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
 
+    /// <summary>
+    /// One tax account's month. A tax owed grows with credits and is cleared by debits (paid over, or reversed sales);
+    /// an input tax to claim grows with debits and is cleared by credits.
+    /// </summary>
+    public static Osampim.Modules.Accounting.Dtos.TaxReturnLine TaxLine(Guid id, string code, string name, bool input, IEnumerable<Osampim.Modules.Accounting.Dtos.TaxMovement> lines)
+    {
+        var mine = lines.Where(l => l.AccountId == id).ToList();
+        decimal Up(Osampim.Modules.Accounting.Dtos.TaxMovement l) => input ? l.Debit : l.Credit;
+        decimal Down(Osampim.Modules.Accounting.Dtos.TaxMovement l) => input ? l.Credit : l.Debit;
+        var opening = R2(mine.Where(l => !l.InMonth).Sum(l => Up(l) - Down(l)));
+        var charged = R2(mine.Where(l => l.InMonth).Sum(Up));
+        var cleared = R2(mine.Where(l => l.InMonth).Sum(Down));
+        return new(id, code, name, input, opening, charged, cleared, R2(opening + charged - cleared));
+    }
+
     public static bool IsBalanced(IEnumerable<(decimal Debit, decimal Credit)> lines)
     {
         var l = lines.ToList();

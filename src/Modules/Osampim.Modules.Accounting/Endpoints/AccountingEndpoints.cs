@@ -40,6 +40,8 @@ public static class AccountingEndpoints
             .RequireAuthorization(Permissions.PeriodsManage);
 
         // Reports
+        g.MapGet("/reports/tax-return", async (int year, int month, ChartService s, CancellationToken ct) =>
+            year is < 2000 or > 2100 || month is < 1 or > 12 ? Results.Problem("Choose a month.", statusCode: 400) : Results.Ok(await s.TaxReturnAsync(year, month, ct))).RequireAuthorization(V);
         g.MapGet("/reports/trial-balance", async (DateOnly? from, DateOnly? to, ChartService s, LedgerService l, CancellationToken ct) => Results.Ok(await s.TrialBalanceAsync(from, to ?? l.Today, ct))).RequireAuthorization(V);
         g.MapGet("/reports/ledger/{accountId:guid}", async (Guid accountId, DateOnly? from, DateOnly? to, ChartService s, LedgerService l, CancellationToken ct) =>
             (await s.AccountLedgerAsync(accountId, from ?? new DateOnly(l.Today.Year, l.Today.Month, 1), to ?? l.Today, ct)).ToHttp()).RequireAuthorization(V);

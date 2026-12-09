@@ -238,3 +238,46 @@ public sealed class RecipeLine
     /// <summary>Usable yield %, e.g. 85 for meat trimmed; consumption = Qty / (Yield/100).</summary>
     public decimal YieldPct { get; set; } = 100m;
 }
+
+// ---- Sprint 5.6: returnable bottles and crates ----
+
+/// <summary>A returnable the breweries and bottlers lend against a deposit: a crate of 24, a keg, a gas cylinder.</summary>
+public sealed class ReturnableContainer : AuditableEntity
+{
+    public Guid CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    /// <summary>What the supplier charges for one that never comes back.</summary>
+    public decimal DepositValue { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; }
+}
+
+/// <summary>
+/// Returnables coming in full from a supplier (Received), going back empty (Returned), or broken and lost here (Lost).
+/// DepositAmount is the money that moved with it: paid to the supplier on a receipt, given back by the supplier on a return.
+/// </summary>
+public sealed class ContainerMovement : Entity
+{
+    public ContainerMovement() { }
+    public ContainerMovement(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid? BranchId { get; set; }
+    public Guid ContainerId { get; set; }
+    public string Supplier { get; set; } = string.Empty;
+    public string Kind { get; set; } = ContainerKinds.Received;
+    public int Quantity { get; set; }
+    public decimal DepositAmount { get; set; }
+    public DateOnly Date { get; set; }
+    public string? Reference { get; set; }
+    public string? Note { get; set; }
+    public string ByName { get; set; } = string.Empty;
+    public DateTimeOffset At { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+}
+
+public static class ContainerKinds
+{
+    public const string Received = "Received", Returned = "Returned", Lost = "Lost";
+    public static readonly string[] All = { Received, Returned, Lost };
+}

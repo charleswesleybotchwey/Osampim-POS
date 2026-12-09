@@ -43,6 +43,9 @@ public sealed class FrontDeskDbContext : ModuleDbContext
     public DbSet<LinenType> LinenTypes => Set<LinenType>();
     public DbSet<LinenMovement> LinenMovements => Set<LinenMovement>();
     public DbSet<StayRequest> StayRequests => Set<StayRequest>();
+    public DbSet<DayUsePackage> DayUsePackages => Set<DayUsePackage>();
+    public DbSet<DayUseStay> DayUseStays => Set<DayUseStay>();
+    public DbSet<DayUseCharge> DayUseCharges => Set<DayUseCharge>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -357,6 +360,38 @@ public sealed class FrontDeskDbContext : ModuleDbContext
             b.Property(x => x.Response).HasMaxLength(256);
             b.Property(x => x.HandledByName).HasMaxLength(128);
             b.HasIndex(x => new { x.BranchId, x.Status });
+            b.HasIndex(x => x.StayId);
+        });
+        mb.Entity<DayUsePackage>(b =>
+        {
+            b.ToTable("day_use_packages"); b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => new { x.BranchId, x.SortOrder });
+        });
+        mb.Entity<DayUseStay>(b =>
+        {
+            b.ToTable("day_use_stays"); b.HasKey(x => x.Id);
+            b.Property(x => x.Number).HasMaxLength(24).IsRequired();
+            b.Property(x => x.RoomNumber).HasMaxLength(16).IsRequired();
+            b.Property(x => x.PackageName).HasMaxLength(64).IsRequired();
+            b.Property(x => x.GuestName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Phone).HasMaxLength(32);
+            b.Property(x => x.IdNumber).HasMaxLength(64);
+            b.Property(x => x.EndedByName).HasMaxLength(128);
+            b.Property(x => x.SoldByName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.VoidReason).HasMaxLength(256);
+            b.Property(x => x.Note).HasMaxLength(256);
+            b.HasIndex(x => new { x.BranchId, x.Number }).IsUnique();
+            b.HasIndex(x => new { x.BranchId, x.EndedAt });
+            b.HasIndex(x => x.RoomId);
+            b.HasMany(x => x.Charges).WithOne(l => l.Stay).HasForeignKey(l => l.StayId).OnDelete(DeleteBehavior.Cascade);
+        });
+        mb.Entity<DayUseCharge>(b =>
+        {
+            b.ToTable("day_use_charges"); b.HasKey(x => x.Id);
+            b.Property(x => x.Description).HasMaxLength(160).IsRequired();
+            b.Property(x => x.Reference).HasMaxLength(64);
+            b.HasIndex(x => new { x.BranchId, x.BusinessDate });
             b.HasIndex(x => x.StayId);
         });
     }

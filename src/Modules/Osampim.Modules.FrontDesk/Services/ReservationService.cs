@@ -139,6 +139,12 @@ public sealed class ReservationService
         return clash is null ? null : Error.Conflict($"Room {room.Number} is already assigned to {clash} in those dates.");
     }
 
+    /// <summary>Rooms already given to a booking that holds them in those dates (Sprint 5.6: not sold for day use).</summary>
+    internal Task<List<Guid>> AssignedRoomIdsAsync(Guid branch, DateOnly arrival, DateOnly departure, CancellationToken ct) =>
+        _db.ReservationRooms.AsNoTracking()
+            .Where(x => x.RoomId != null && !x.IsCancelled && x.Reservation.BranchId == branch && Holding.Contains(x.Reservation.Status) && x.Arrival < departure && x.Departure > arrival)
+            .Select(x => x.RoomId!.Value).Distinct().ToListAsync(ct);
+
     public async Task<AvailabilityDto> AvailabilityAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
         if (to <= from) to = from.AddDays(1);

@@ -206,10 +206,13 @@ public sealed class NightAuditService
             .Select(d => new { d.ReceivedBy, d.Method, d.Amount }).ToListAsync(ct);
         var invoice = await _db.InvoicePayments.AsNoTracking().Where(p => p.Invoice.BranchId == branch && p.ReceivedAt >= start && p.ReceivedAt < end)
             .Select(p => new { p.ReceivedBy, p.Method, p.Amount }).ToListAsync(ct);
+        var dayUse = await _db.DayUseCharges.AsNoTracking().Where(c => c.BranchId == branch && c.BusinessDate >= from && c.BusinessDate <= to && c.Stay.VoidedAt == null)
+            .Select(c => new { c.ByUserId, c.Method, c.Amount }).ToListAsync(ct);
         var rows = postings.Select(p => (User: p.PostedBy, p.Method, Kind: p.Kind == PostingKind.Payment ? "Folio payment" : "Folio refund", Amount: -p.Amount))
             .Concat(reversals.Select(p => (User: p.PostedBy, p.Method, Kind: "Payment reversed", Amount: -p.Amount)))
             .Concat(deposits.Select(d => (User: d.ReceivedBy, d.Method, Kind: d.Amount >= 0 ? "Booking deposit" : "Deposit refund", d.Amount)))
-            .Concat(invoice.Select(p => (User: p.ReceivedBy, p.Method, Kind: "Invoice payment", p.Amount))).ToList();
+            .Concat(invoice.Select(p => (User: p.ReceivedBy, p.Method, Kind: "Invoice payment", p.Amount)))
+            .Concat(dayUse.Select(c => (User: c.ByUserId, c.Method, Kind: "Day use", c.Amount))).ToList();
         var names = await _users.GetNamesAsync(rows.Where(r => r.User != null).Select(r => r.User!.Value).Distinct(), ct);
         var lines = rows.GroupBy(r => (r.User, r.Method, r.Kind))
             .Select(g => new CashierLineDto(g.Key.User is { } u ? names.GetValueOrDefault(u) ?? "Unknown" : "System", g.Key.Method, g.Key.Kind, g.Count(), StayMath.R2(g.Sum(x => x.Amount))))
