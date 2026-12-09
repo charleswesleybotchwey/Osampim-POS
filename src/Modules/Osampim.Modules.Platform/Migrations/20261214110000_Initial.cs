@@ -99,7 +99,7 @@ namespace Osampim.Modules.Platform.Migrations
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
                     webhook_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    event = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    @event = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     payload_json = table.Column<string>(type: "jsonb", nullable: false),
                     status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                     attempts = table.Column<int>(type: "integer", nullable: false),
