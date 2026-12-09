@@ -30,13 +30,13 @@ public static class OrganisationEndpoints
         var g = app.MapGroup("/api/company").WithTags("Organisation");
         g.MapGet("/", async (OrganisationDbContext db, CancellationToken ct) =>
         {
-            var c = await db.Companies.AsNoTracking().FirstOrDefaultAsync(ct);
+            var c = await db.Companies.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             return c is null ? Results.NotFound() : Results.Ok(ToDto(c));
         }).RequireAuthorization(Permissions.OrganisationView);
 
         g.MapPut("/", async (SaveCompanyRequest req, OrganisationDbContext db, CancellationToken ct) =>
         {
-            var c = await db.Companies.FirstOrDefaultAsync(ct) ?? db.Companies.Add(new Company()).Entity;
+            var c = await db.Companies.OrderBy(x => x.Id).FirstOrDefaultAsync(ct) ?? db.Companies.Add(new Company()).Entity;
             c.Name = req.Name.Trim(); c.TradingName = req.TradingName; c.TinNumber = req.TinNumber; c.VatRegistrationNumber = req.VatRegistrationNumber;
             c.Address = req.Address; c.Phone = req.Phone; c.Email = req.Email; c.Website = req.Website; c.LogoUrl = req.LogoUrl;
             c.Currency = req.Currency; c.TimeZone = req.TimeZone;
@@ -57,7 +57,7 @@ public static class OrganisationEndpoints
         {
             if (await licence.CanAddAsync("branches", await db.Branches.CountAsync(b => b.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
             var code = req.Code.Trim().ToUpperInvariant();
-            var company = await db.Companies.FirstOrDefaultAsync(ct);
+            var company = await db.Companies.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (company is null) return Results.Problem("Set up the company first.", statusCode: 400);
             if (await db.Branches.AnyAsync(b => b.CompanyId == company.Id && b.Code == code, ct)) return Results.Problem("Branch code already exists.", statusCode: 409);
             var b = new Branch { CompanyId = company.Id, Code = code };
@@ -248,7 +248,7 @@ public static class OrganisationEndpoints
             var hash = TerminalDirectory.HashKey(deviceKey);
             var t = await db.Terminals.AsNoTracking().Include(x => x.Outlet).ThenInclude(o => o.Branch).FirstOrDefaultAsync(x => x.DeviceKeyHash == hash && x.IsActive, ct);
             if (t is null) return Results.NotFound(new { message = "Unknown or inactive device key." });
-            var company = await db.Companies.AsNoTracking().FirstAsync(ct);
+            var company = await db.Companies.AsNoTracking().OrderBy(x => x.Id).FirstAsync(ct);
             var outlets = (await db.Outlets.AsNoTracking().Where(o => o.BranchId == t.BranchId && o.IsActive).OrderBy(o => o.SortOrder).Select(o => new { o, Count = o.Terminals.Count }).ToListAsync(ct)).Select(x => ToDto(x.o, x.Count)).ToList();
             var taxes = (await db.TaxComponents.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.ApplyOrder).ToListAsync(ct)).Select(x => ToDto(x)).ToList();
             var settings = await db.Settings.AsNoTracking().Where(s => s.BranchId == null || s.BranchId == t.BranchId).ToListAsync(ct);
@@ -270,7 +270,7 @@ public static class OrganisationEndpoints
         g.MapPost("/", async (SaveTaxComponentRequest req, OrganisationDbContext db, CancellationToken ct) =>
         {
             var code = req.Code.Trim().ToUpperInvariant();
-            var company = await db.Companies.FirstOrDefaultAsync(ct);
+            var company = await db.Companies.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (company is null) return Results.Problem("Set up the company first.", statusCode: 400);
             if (await db.TaxComponents.AnyAsync(t => t.CompanyId == company.Id && t.Code == code, ct)) return Results.Problem("Tax code already exists.", statusCode: 409);
             var t = new TaxComponent { CompanyId = company.Id, Code = code };

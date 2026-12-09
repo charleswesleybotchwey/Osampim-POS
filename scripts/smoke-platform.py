@@ -158,6 +158,76 @@ desk = user("smoke.desk", "Receptionist", None)
 assert call("POST", f"{M}/check-in", {"code": code, "facility": "Pool"}, token=desk)["allowed"] is True
 print("memberships: joined, paid at the desk and online, let in at the door")
 
+# ---------- Sprint 5.5: facilities, a gym-only plan, day passes, a facility attendant, deleting set-up ----------
+fac = lambda code, name, dp, price: call("POST", f"{M}/facilities", {"code": code, "name": name, "description": None, "dayPassEnabled": dp, "dayPassPrice": price,
+                                                                       "isActive": True, "sortOrder": 0, "staffIds": []})
+call("POST", f"{M}/facilities", {"code": "BAD", "name": "Bad", "description": None, "dayPassEnabled": True, "dayPassPrice": 0, "isActive": True, "sortOrder": 0, "staffIds": []}, expect=400)
+gymf, pool = fac("GYM", "Gym", True, 40), fac("POOL", "Swimming pool", False, 0)
+plan = lambda code, name, ids: {"code": code, "name": name, "description": None, "price": 150, "joiningFee": 0, "periodMonths": 1, "visitsPerPeriod": 0, "benefits": None,
+                                "isActive": True, "sortOrder": 5, "facilityIds": ids}
+gymonly = call("POST", f"{M}/plans", plan("GYMONLY", "Gym only", [gymf["id"]]))
+assert gymonly["facilityIds"] == [gymf["id"]], gymonly
+g = call("POST", f"{M}/members", {"id": U(), "planId": gymonly["id"], "guestId": None, "fullName": "Kojo Gym-Smoke", "phone": "024 777 3000", "email": None,
+                                  "startOn": None, "autoRenew": True, "notes": None})
+g = call("POST", f"{M}/payments", {"id": U(), "invoiceId": g["invoices"][0]["id"], "amount": 150, "accountId": cash["id"], "reference": None, "date": None})
+gcode = g["member"]["code"]
+call("POST", f"{M}/check-in", {"code": gcode, "facility": None}, expect=400)            # facilities exist now: say which one
+no = call("POST", f"{M}/check-in", {"code": gcode, "facility": None, "facilityId": pool["id"]})
+assert not no["allowed"] and "does not include" in no["reason"], no
+yes = call("POST", f"{M}/check-in", {"code": gcode, "facility": None, "facilityId": gymf["id"]})
+assert yes["allowed"] and yes["visit"]["facility"] == "Gym" and yes["facilityName"] == "Gym", yes
+assert call("POST", f"{M}/check-in", {"code": code, "facility": None, "facilityId": pool["id"]})["allowed"], "a plan with no facilities listed covers them all"
+
+dp = call("POST", f"{M}/day-passes", {"id": U(), "facilityId": gymf["id"], "fullName": "Walk-in Visitor", "phone": None, "validOn": None, "accountId": cash["id"], "reference": None})
+assert dp["price"] == 40 and len(dp["code"]) == 8 and dp["usedAt"] is None, dp
+call("POST", f"{M}/day-passes", {"id": U(), "facilityId": pool["id"], "fullName": "Pool Visitor", "phone": None, "validOn": None, "accountId": cash["id"], "reference": None}, expect=400)
+wrong = call("POST", f"{M}/check-in", {"code": dp["code"], "facility": None, "facilityId": pool["id"]})
+assert not wrong["allowed"] and wrong["member"] is None and "Gym" in wrong["reason"], wrong
+inn = call("POST", f"{M}/check-in", {"code": dp["code"], "facility": None, "facilityId": gymf["id"]})
+assert inn["allowed"] and inn["dayPass"]["usedAt"] and inn["member"] is None, inn
+assert call("POST", f"{M}/check-in", {"code": dp["code"], "facility": None, "facilityId": gymf["id"]})["warning"] == "Already checked in."
+call("POST", f"{M}/day-passes/{dp['id']}/void", {"reason": "test"}, expect=409)
+dp2 = call("POST", f"{M}/day-passes", {"id": U(), "facilityId": gymf["id"], "fullName": "Changed Mind", "phone": None, "validOn": None, "accountId": cash["id"], "reference": None})
+assert call("POST", f"{M}/day-passes/{dp2['id']}/void", {"reason": "Changed their mind"})["voidedAt"]
+assert "cancelled" in call("POST", f"{M}/check-in", {"code": dp2["code"], "facility": None, "facilityId": gymf["id"]})["reason"]
+dpj = [l for j in call("GET", "/accounting/journals?source=DayPass&pageSize=50")["items"] for l in call("GET", f"/accounting/journals/{j['id']}")["lines"] if l["accountCode"] == "4080"]
+assert round(sum(l["credit"] for l in dpj), 2) == 80, dpj      # two passes sold (one later cancelled: reversed by a DayPassVoid entry)
+assert len(call("GET", f"{M}/day-passes")) >= 2
+
+# A pool attendant: checks people in at the pool only, sees no member records.
+attu = "smoke.attendant" + U()[:6]
+call("POST", "/users", {"username": attu, "fullName": "Smoke Pool Attendant", "password": "Smoke@12345", "pin": None, "email": None, "phone": None, "branchId": None,
+                        "allowedOutletIds": None, "roles": ["Facility Attendant"], "mustChangePassword": False})
+att = call("POST", "/auth/login", {"username": attu, "password": "Smoke@12345"}, token="-")["accessToken"]
+attid = next(o["id"] for o in call("GET", f"{M}/facilities/staff-options") if o["name"] == "Smoke Pool Attendant")
+pool = call("PUT", f"{M}/facilities/{pool['id']}", {"code": "POOL", "name": "Swimming pool", "description": None, "dayPassEnabled": False, "dayPassPrice": 0, "isActive": True,
+                                                     "sortOrder": 10, "staffIds": [attid]})
+assert pool["staffIds"] == [attid], pool
+d = call("GET", f"{M}/desk", token=att)
+assert d["restricted"] and [f["id"] for f in d["facilities"]] == [pool["id"]] and d["canSell"] and not d["canManage"], d
+assert call("POST", f"{M}/check-in", {"code": code, "facility": None}, token=att)["allowed"], "the attendant's only facility is used by itself"
+call("POST", f"{M}/check-in", {"code": code, "facility": None, "facilityId": gymf["id"]}, token=att, expect=403)
+call("POST", f"{M}/day-passes", {"id": U(), "facilityId": gymf["id"], "fullName": "X", "phone": None, "validOn": None, "accountId": cash["id"], "reference": None}, token=att, expect=403)
+call("GET", f"{M}/members", token=att, expect=403)
+call("GET", "/catalogue/products", token=att, expect=403)
+
+# Deleting set-up: unused goes, used is switched off, and the code can be used again.
+sauna = fac("SAUNA", "Sauna", False, 0)
+call("PUT", f"{M}/plans/{gymonly['id']}", plan("GYMONLY", "Gym only", [gymf["id"], sauna["id"]]))
+r = call("DELETE", f"/items/facility/{sauna['id']}")
+assert r["result"] == "deleted", r
+assert next(p for p in call("GET", f"{M}/plans") if p["id"] == gymonly["id"])["facilityIds"] == [gymf["id"]], "a deleted facility leaves the plans"
+r = call("DELETE", f"/items/facility/{gymf['id']}")
+assert r["result"] == "switched-off" and any("visits" in u["what"] for u in r["usedIn"]), r
+assert not next(f for f in call("GET", f"{M}/facilities") if f["id"] == gymf["id"])["isActive"]
+tmp = call("POST", f"{M}/plans", plan("TMPDEL", "Temporary", []))
+assert call("DELETE", f"/items/membership-plan/{tmp['id']}")["result"] == "deleted"
+assert call("POST", f"{M}/plans", plan("TMPDEL", "Temporary again", []))["code"] == "TMPDEL", "the code of a deleted plan can be used again"
+assert call("DELETE", f"/items/membership-plan/{gymonly['id']}")["result"] == "switched-off"
+call("DELETE", f"/items/facility/{pool['id']}", token=att, expect=403)
+call("DELETE", f"/items/nothing/{U()}", expect=404)
+print("facilities: gym-only plan, day passes, a pool attendant, delete or switch off")
+
 # ---------- branding ----------
 b = call("GET", "/branding", token="-")
 assert b["productName"] == "Osampim POS" and b["logoUrl"] is None, b

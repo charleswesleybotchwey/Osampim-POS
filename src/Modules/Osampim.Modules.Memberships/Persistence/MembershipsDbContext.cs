@@ -16,6 +16,9 @@ public sealed class MembershipsDbContext : ModuleDbContext
     public DbSet<MembershipInvoice> Invoices => Set<MembershipInvoice>();
     public DbSet<MembershipPayment> Payments => Set<MembershipPayment>();
     public DbSet<MemberVisit> Visits => Set<MemberVisit>();
+    public DbSet<Facility> Facilities => Set<Facility>();
+    public DbSet<FacilityStaff> FacilityStaff => Set<FacilityStaff>();
+    public DbSet<DayPass> DayPasses => Set<DayPass>();
 
     protected override void ConfigureModel(ModelBuilder mb)
     {
@@ -72,6 +75,37 @@ public sealed class MembershipsDbContext : ModuleDbContext
             b.Property(x => x.ByName).HasMaxLength(128).IsRequired();
             b.HasIndex(x => new { x.MemberId, x.At });
             b.HasIndex(x => new { x.BranchId, x.At });
+            b.HasIndex(x => x.FacilityId);
+        });
+        mb.Entity<Facility>(b =>
+        {
+            b.ToTable("facilities"); b.HasKey(x => x.Id);
+            b.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(256);
+            b.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        });
+        mb.Entity<FacilityStaff>(b =>
+        {
+            b.ToTable("facility_staff"); b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.FacilityId, x.UserId }).IsUnique();
+            b.HasIndex(x => x.UserId);
+        });
+        mb.Entity<DayPass>(b =>
+        {
+            b.ToTable("day_passes"); b.HasKey(x => x.Id);
+            b.Property(x => x.Number).HasMaxLength(24).IsRequired();
+            b.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            b.Property(x => x.FullName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Phone).HasMaxLength(32);
+            b.Property(x => x.Method).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Reference).HasMaxLength(64);
+            b.Property(x => x.SoldByName).HasMaxLength(128).IsRequired();
+            b.Property(x => x.UsedByName).HasMaxLength(128);
+            b.Property(x => x.VoidReason).HasMaxLength(256);
+            b.HasIndex(x => new { x.BranchId, x.Number }).IsUnique();
+            b.HasIndex(x => x.Code).IsUnique();
+            b.HasIndex(x => new { x.BranchId, x.ValidOn });
         });
     }
 }

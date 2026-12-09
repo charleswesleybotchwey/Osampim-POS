@@ -1,5 +1,36 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Sprint 5.5 — Facilities and clean-up (added 9 Dec 2026)
+
+Asked for by the owner: memberships are often for one facility (people who only use the gym, and are not hotel guests), and the sample
+data a new install starts with must be removable.
+
+### Memberships by facility
+- `Facility` (gym, pool, spa…): code, name, day pass on/off and price, open/closed, staff who work there (`FacilityStaff`).
+- `MembershipPlan.FacilityIds`: the facilities a plan covers; none listed = all (so existing plans keep working).
+- Check-in names the facility (`facilityId`); a plan that does not cover it is refused ("The Gym monthly plan does not include the
+  Swimming pool (only Gym)."). Visits record `FacilityId`. When facilities exist the desk must say which one.
+- `DayPass`: one visit to one facility on one day for a non-member, paid at the desk (Dr money account, Cr membership fees 4080), printed
+  with a QR code and scanned at the door like a card; used once; a manager can cancel an unused one (reversed in the books).
+- Facility staff: someone put at facilities checks people in and sells passes only there. New system role **Facility Attendant**
+  (`memberships.checkin`, new `memberships.daypass`, self-service); they land on the facility desk and see nothing else.
+- Web: Memberships → Facilities; the plan editor's "Covers"; the Check-in page is now the **Facility desk** (facility choice, member or pass
+  result, Sell a day pass, today's passes).
+- Migrations `20261221090000_FacilityAccess`, `20261221090100_FacilitiesDayPasses` (memberships schema).
+
+### Deleting set-up
+- `DELETE /api/items/{kind}/{id}` for product, category, room type, room, outlet, till, table, dining area, membership plan, facility.
+  Uses are found by column name in every module's tables; anything used (sold, booked, stocked, visited) is switched off instead and the
+  answer says where. The item's own settings (prices, modifier links, recipes, rate prices, room blocks, QR codes, staff lists) go with
+  it; a linked stock item or stock location stays, unlinked. Deleted items are kept hidden for the audit trail with their code freed, so
+  the same code can be used again.
+- Delete buttons in the edit dialogs: products, categories, room types, rooms, outlets, terminals, membership plans, facilities.
+- Permission strings may list alternatives (`a|b`) in the web app.
+
+### Fixes
+- EF warnings "row limiting operator without OrderBy" and "First without OrderBy and filter": background jobs (overdue tasks, gateway
+  refunds, stale guest requests), guest matching, membership-number search and the single-row company/licence reads now order their rows.
+
 ## Sprint 5.4 — Simpler set-up (added 9 Dec 2026)
 
 Asked for by the owner after 5.3: fewer steps to install the server and connect tills, no default password, updates from inside the app.

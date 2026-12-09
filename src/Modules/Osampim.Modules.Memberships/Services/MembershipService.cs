@@ -13,9 +13,9 @@ using Osampim.Shared.Security;
 namespace Osampim.Modules.Memberships.Services;
 
 public sealed record PlanDto(Guid Id, string Code, string Name, string? Description, decimal Price, decimal JoiningFee, int PeriodMonths, int VisitsPerPeriod, IReadOnlyList<string> Benefits,
-    bool IsActive, int SortOrder, int Members);
+    bool IsActive, int SortOrder, int Members, IReadOnlyList<Guid> FacilityIds);
 public sealed record SavePlanRequest(string Code, string Name, string? Description, decimal Price, decimal JoiningFee, int PeriodMonths, int VisitsPerPeriod, List<string>? Benefits, bool IsActive,
-    int SortOrder);
+    int SortOrder, List<Guid>? FacilityIds = null);
 public sealed record MemberRow(Guid Id, string Number, string Code, string FullName, string? Phone, string? Email, Guid PlanId, string PlanName, MemberStatus Status, DateOnly? PaidThrough,
     bool AutoRenew, Guid BranchId, decimal Balance);
 public sealed record InvoiceDto(Guid Id, string Number, DateOnly PeriodFrom, DateOnly PeriodTo, decimal Amount, decimal JoiningFee, decimal Total, decimal Paid, InvoiceStatus Status, DateOnly DueOn,
@@ -29,8 +29,10 @@ public sealed record UpdateMemberRequest(string FullName, string? Phone, string?
 public sealed record CancelMemberRequest(string Reason);
 public sealed record PayRequest(Guid Id, Guid InvoiceId, decimal Amount, Guid AccountId, string? Reference, DateOnly? Date);
 public sealed record ChargeRequest(Guid Id, string Channel, string? Phone, string? Network, string? Email);
-public sealed record CheckInRequest(string Code, string? Facility);
-public sealed record CheckInResult(MemberRow Member, string PlanName, bool Allowed, string? Reason, string? Warning, int? VisitsLeft, VisitDto? Visit);
+public sealed record CheckInRequest(string Code, string? Facility, Guid? FacilityId = null);
+/// <summary>Sprint 5.5: <see cref="Member"/> is null when a day pass was scanned (then <see cref="DayPass"/> is set).</summary>
+public sealed record CheckInResult(MemberRow? Member, string PlanName, bool Allowed, string? Reason, string? Warning, int? VisitsLeft, VisitDto? Visit, DayPassDto? DayPass = null,
+    string? FacilityName = null);
 public sealed record MembershipSummary(int Active, int PastDue, int Lapsed, int Pending, int Cancelled, int DueThisWeek, decimal Outstanding, decimal CollectedThisMonth, int VisitsToday);
 
 /// <summary>Staff side of memberships: plans, members, invoices, payments and the door.</summary>
@@ -73,7 +75,7 @@ public sealed class MembershipService
         var counts = await _db.Members.AsNoTracking().Where(m => m.CompanyId == CompanyId && m.Status != MemberStatus.Cancelled && m.Status != MemberStatus.Lapsed)
             .GroupBy(m => m.PlanId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
         return plans.Select(p => new PlanDto(p.Id, p.Code, p.Name, p.Description, p.Price, p.JoiningFee, p.PeriodMonths, p.VisitsPerPeriod, p.Benefits, p.IsActive, p.SortOrder,
-            counts.GetValueOrDefault(p.Id))).ToList();
+            counts.GetValueOrDefault(p.Id), p.FacilityIds.Select(Guid.Parse).ToList())).ToList();
     }
 
     public async Task<Result<PlanDto>> SavePlanAsync(Guid? id, SavePlanRequest r, CancellationToken ct)
@@ -92,6 +94,10 @@ public sealed class MembershipService
         p.Code = code; p.Name = r.Name.Trim(); p.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
         p.Price = MembershipMath.R2(r.Price); p.JoiningFee = MembershipMath.R2(r.JoiningFee); p.PeriodMonths = r.PeriodMonths; p.VisitsPerPeriod = r.VisitsPerPeriod;
         p.Benefits = benefits; p.IsActive = r.IsActive; p.SortOrder = r.SortOrder;
+        var wanted = (r.FacilityIds ?? new()).Distinct().ToList();
+        var known = await _db.Facilities.Where(f => f.CompanyId == CompanyId && wanted.Contains(f.Id)).Select(f => f.Id).ToListAsync(ct);
+        if (known.Count != wanted.Count) return Error.Validation("One of the chosen facilities no longer exists.");
+        p.FacilityIds = wanted.Select(g => g.ToString()).ToList();
         await _db.SaveChangesAsync(ct);
         return (await PlansAsync(ct)).First(x => x.Id == p.Id);
     }
@@ -302,14 +308,44 @@ public sealed class MembershipService
 
     // ================= the door =================
 
-    /// <summary>Scans a card (code or member number): records the visit when the member may come in, and says why not when they may not.</summary>
+    /// <summary>
+    /// Scans a member card or a day pass at a facility: lets the person in (and records the visit) or says why not. Sprint 5.5: the plan must cover the
+    /// facility, and staff put at facilities can only check people in there.
+    /// </summary>
     public async Task<Result<CheckInResult>> CheckInAsync(CheckInRequest r, CancellationToken ct)
     {
         var key = MembershipMath.CleanCode(r.Code);
-        if (key.Length == 0) return Error.Validation("Scan the card or type the member's code.");
+        if (key.Length == 0) return Error.Validation("Scan the card or pass, or type its code.");
         var raw = r.Code.Trim().ToUpperInvariant();
+
+        // Which facility the desk is at.
+        var all = await _db.Facilities.AsNoTracking().Where(f => f.CompanyId == CompanyId && f.IsActive).OrderBy(f => f.SortOrder).ThenBy(f => f.Name).ToListAsync(ct);
+        var assigned = _user.UserId is { } uid ? await _db.FacilityStaff.AsNoTracking().Where(s => s.UserId == uid).Select(s => s.FacilityId).ToListAsync(ct) : new List<Guid>();
+        var (mine, _) = MembershipMath.FacilitiesFor(all, assigned);
+        Facility? facility = null;
+        if (all.Count > 0)
+        {
+            facility = r.FacilityId is { } fid ? mine.FirstOrDefault(f => f.Id == fid) : mine.Count == 1 ? mine[0] : null;
+            if (facility is null) return r.FacilityId is null ? Error.Validation("Choose the facility you are at.") : Error.Forbidden("You do not work at that facility.");
+        }
+        var here = facility?.Name ?? Clean(r.Facility);
+        var now = _clock.UtcNow;
+
         var m = await _db.Members.FirstOrDefaultAsync(x => x.CompanyId == CompanyId && (x.Code == key || x.Number == raw), ct);
-        if (m is null) return Error.NotFound("Member");
+        if (m is null)
+        {
+            var pass = await _db.DayPasses.FirstOrDefaultAsync(x => x.CompanyId == CompanyId && (x.Code == key || x.Number == raw), ct);
+            if (pass is null) return Error.NotFound("Member or day pass");
+            var passFacility = all.FirstOrDefault(f => f.Id == pass.FacilityId)?.Name ?? (await _db.Facilities.AsNoTracking().Where(f => f.Id == pass.FacilityId).Select(f => f.Name).FirstOrDefaultAsync(ct)) ?? "?";
+            if (pass.UsedAt is { } usedAt && now - usedAt < TimeSpan.FromMinutes(2) && pass.FacilityId == facility?.Id)
+                return new CheckInResult(null, "Day pass", true, null, "Already checked in.", null, null, FacilityService.Dto(pass, passFacility), here);
+            if (MembershipMath.PassProblem(pass, facility?.Id ?? pass.FacilityId, passFacility, Today) is { } bad)
+                return new CheckInResult(null, "Day pass", false, bad, null, null, null, FacilityService.Dto(pass, passFacility), here);
+            pass.UsedAt = now; pass.UsedByName = await NameAsync(ct);
+            await _db.SaveChangesAsync(ct);
+            return new CheckInResult(null, "Day pass", true, null, null, null, null, FacilityService.Dto(pass, passFacility), here);
+        }
+
         var plan = await _db.Plans.AsNoTracking().FirstAsync(p => p.Id == m.PlanId, ct);
         await _ledger.RefreshAsync(m, ct);
         var used = await _ledger.VisitsUsedAsync(m, ct);
@@ -317,15 +353,23 @@ public sealed class MembershipService
         var owed = await _db.Invoices.Where(i => i.MemberId == m.Id && i.Status == InvoiceStatus.Open).SumAsync(i => i.Total - i.Paid, ct);
         var row = Row(m, plan.Name, owed);
         // A second scan within two minutes is the same visit.
-        var recent = await _db.Visits.AsNoTracking().Where(v => v.MemberId == m.Id && v.At > _clock.UtcNow.AddMinutes(-2)).OrderByDescending(v => v.At).FirstOrDefaultAsync(ct);
-        if (recent is not null) return new CheckInResult(row, plan.Name, true, null, "Already checked in.", left, new VisitDto(recent.Id, recent.At, recent.Facility, recent.ByName));
-        if (MembershipMath.MayEnter(m.Status, left) is { } no) { await _db.SaveChangesAsync(ct); return new CheckInResult(row, plan.Name, false, no, null, left, null); }
-        var visit = new MemberVisit { CompanyId = CompanyId, BranchId = await BranchAsync(ct), MemberId = m.Id, At = _clock.UtcNow, Facility = Clean(r.Facility), ByName = await NameAsync(ct) };
+        var recent = await _db.Visits.AsNoTracking().Where(v => v.MemberId == m.Id && v.At > now.AddMinutes(-2)).OrderByDescending(v => v.At).FirstOrDefaultAsync(ct);
+        if (recent is not null && recent.FacilityId == facility?.Id)
+            return new CheckInResult(row, plan.Name, true, null, "Already checked in.", left, new VisitDto(recent.Id, recent.At, recent.Facility, recent.ByName), null, here);
+        if (facility is not null && !MembershipMath.Covers(plan.FacilityIds, facility.Id))
+        {
+            var covered = all.Where(f => plan.FacilityIds.Contains(f.Id.ToString())).Select(f => f.Name).ToList();
+            await _db.SaveChangesAsync(ct);
+            return new CheckInResult(row, plan.Name, false, $"The {plan.Name} plan does not include the {facility.Name}" + (covered.Count > 0 ? $" (only {string.Join(", ", covered)})." : "."),
+                null, left, null, null, here);
+        }
+        if (MembershipMath.MayEnter(m.Status, left) is { } no) { await _db.SaveChangesAsync(ct); return new CheckInResult(row, plan.Name, false, no, null, left, null, null, here); }
+        var visit = new MemberVisit { CompanyId = CompanyId, BranchId = await BranchAsync(ct), MemberId = m.Id, At = now, Facility = here, FacilityId = facility?.Id, ByName = await NameAsync(ct) };
         if (visit.Facility is { Length: > 64 }) visit.Facility = visit.Facility[..64];
         _db.Visits.Add(visit);
         await _db.SaveChangesAsync(ct);
         string? warning = m.Status == MemberStatus.PastDue ? $"Renewal unpaid since {m.PaidThrough:d MMM}; {owed:N2} due." : left is 0 ? "That was the last visit this period." : null;
-        return new CheckInResult(row, plan.Name, true, null, warning, left is { } l ? l - 1 : null, new VisitDto(visit.Id, visit.At, visit.Facility, visit.ByName));
+        return new CheckInResult(row, plan.Name, true, null, warning, left is { } l ? l - 1 : null, new VisitDto(visit.Id, visit.At, visit.Facility, visit.ByName), null, here);
     }
 
     public async Task<MembershipSummary> SummaryAsync(CancellationToken ct)

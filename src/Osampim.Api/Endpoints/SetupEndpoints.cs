@@ -38,7 +38,7 @@ public static class SetupEndpoints
             {
                 if (await idb.Users.IgnoreQueryFilters().AnyAsync(ct)) return Results.Problem("This server is already set up. Sign in instead.", statusCode: 409);
 
-                var company = await odb.Companies.FirstOrDefaultAsync(ct);
+                var company = await odb.Companies.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
                 if (company is not null) company.Name = req.BusinessName.Trim();
                 var branch = await odb.Branches.OrderByDescending(b => b.IsDefault).FirstOrDefaultAsync(ct);
                 if (branch is not null && !string.IsNullOrWhiteSpace(req.PropertyName)) branch.Name = req.PropertyName.Trim();

@@ -295,7 +295,7 @@ public sealed class QrService
     public async Task<int> ExpireStaleAsync(CancellationToken ct)
     {
         var cutoff = _ctx.Now - PortalMath.RequestLifetime;
-        var stale = await _db.GuestRequests.Where(x => x.Status == RequestStatus.Pending && x.CreatedAt < cutoff).Take(200).ToListAsync(ct);
+        var stale = await _db.GuestRequests.Where(x => x.Status == RequestStatus.Pending && x.CreatedAt < cutoff).OrderBy(x => x.CreatedAt).Take(200).ToListAsync(ct);
         foreach (var r in stale) { r.Status = RequestStatus.Expired; r.HandledAt = _ctx.Now; r.RejectReason = "Not answered in time. Please ask a waiter."; }
         if (stale.Count > 0)
             try { await _db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return 0; }

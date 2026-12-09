@@ -147,7 +147,7 @@ public sealed class UpdateService(IConfiguration config, IHostEnvironment env, I
                 try
                 {
                     using var scope = services.CreateScope();
-                    var company = scope.ServiceProvider.GetRequiredService<Osampim.Modules.Organisation.Persistence.OrganisationDbContext>().Companies.Select(c => (Guid?)c.Id).FirstOrDefault();
+                    var company = scope.ServiceProvider.GetRequiredService<Osampim.Modules.Organisation.Persistence.OrganisationDbContext>().Companies.OrderBy(x => x.Id).Select(c => (Guid?)c.Id).FirstOrDefault();
                     if (company is { } id)
                         await scope.ServiceProvider.GetRequiredService<IInbox>().SendToPermissionAsync(id, null, Permissions.SystemUpdate,
                             new InboxItem($"Osampim {m.Version} is available", "You are on " + s.Current + ". Install it under Settings → System → Updates (it backs up first).", "/settings/system", "info", "updates"), stoppingToken);

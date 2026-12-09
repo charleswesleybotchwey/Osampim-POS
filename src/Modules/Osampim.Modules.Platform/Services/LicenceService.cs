@@ -53,12 +53,12 @@ public sealed class LicenceService : ILicenceGuard
     /// <summary>The single settings row, made the first time this version starts (which starts the trial).</summary>
     internal static async Task<PlatformState> EnsureAsync(PlatformDbContext db, IClock clock, CancellationToken ct)
     {
-        var row = await db.State.FirstOrDefaultAsync(ct);
+        var row = await db.State.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
         if (row is not null) return row;
         row = new PlatformState(Guid.NewGuid()) { InstalledAt = clock.UtcNow, ShowPoweredBy = true };
         db.State.Add(row);
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); row = await db.State.FirstAsync(ct); }
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); row = await db.State.OrderBy(x => x.Id).FirstAsync(ct); }
         return row;
     }
 
@@ -124,7 +124,7 @@ public sealed class LicenceAdmin
     {
         var (licence, error) = LicenceMath.Parse(r.Licence);
         if (licence is null) return Error.Validation(error!);
-        var today = LicenceMath.EffectiveToday(DateOnly.FromDateTime(_clock.Now.DateTime), (await _db.State.AsNoTracking().Select(x => x.LastSeenDay).FirstOrDefaultAsync(ct)));
+        var today = LicenceMath.EffectiveToday(DateOnly.FromDateTime(_clock.Now.DateTime), (await _db.State.AsNoTracking().OrderBy(x => x.Id).Select(x => x.LastSeenDay).FirstOrDefaultAsync(ct)));
         if (licence.Expires.AddDays(licence.GraceDays) < today) return Error.Validation($"This licence ended on {licence.Expires:d MMM yyyy}. Ask Osampim for a renewed one.");
         var row = await LicenceService.EnsureAsync(_db, _clock, ct);
         row.LicenceText = new string(r.Licence.Where(c => !char.IsWhiteSpace(c)).ToArray());

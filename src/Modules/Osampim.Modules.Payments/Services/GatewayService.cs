@@ -282,7 +282,7 @@ public sealed class GatewayService : IGatewayCharges
             if (c.LastCheckedAt is { } last && now - last < wait && !(c.Status == ChargeStatus.Pending && now > c.ExpiresAt)) continue;
             await RefreshAsync(c, ct); n++;
         }
-        var refunds = await _db.Refunds.Where(r => r.Status == RefundStatus.Pending).Take(20).ToListAsync(ct);
+        var refunds = await _db.Refunds.Where(r => r.Status == RefundStatus.Pending).OrderBy(r => r.Id).Take(20).ToListAsync(ct);
         foreach (var r in refunds)
         {
             var charge = await _db.Charges.AsNoTracking().FirstOrDefaultAsync(c => c.Id == r.ChargeId, ct);

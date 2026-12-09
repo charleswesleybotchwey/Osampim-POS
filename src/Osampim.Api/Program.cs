@@ -240,6 +240,7 @@ app.UseStaticFiles();
 app.MapHealthChecks("/health").AllowAnonymous();
 SystemEndpoints.Map(app, modules);
 SetupEndpoints.Map(app);
+RemovalEndpoints.Map(app);
 foreach (var module in modules) module.MapEndpoints(app);
 app.MapHub<NotificationsHub>("/hubs/notifications");
 // Guests' pages (booking site /book, QR menus /m/…) are a separate small page, so a phone scanning a table's code does not load the staff app.

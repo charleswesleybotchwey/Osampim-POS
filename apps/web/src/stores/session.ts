@@ -57,7 +57,8 @@ export const useSession = create<SessionState>()(
       clear: () => set({ accessToken: null, refreshToken: null, user: null }),
       has: (permission) => {
         const p = get().user?.permissions ?? []
-        return p.includes('*') || p.includes(permission)
+        // "a|b" means either (used for pages several roles reach, e.g. the facility desk).
+        return p.includes('*') || permission.split('|').some((x) => p.includes(x))
       },
     }),
     {

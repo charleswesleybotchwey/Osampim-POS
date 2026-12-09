@@ -6,7 +6,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { PinLoginPage } from '@/features/auth/PinLoginPage'
 import { DeviceSetupPage } from '@/features/auth/DeviceSetupPage'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { HomePage } from '@/features/dashboard/DashboardPage'
 import { SettingsLayout } from '@/features/settings/SettingsLayout'
 import { CompanyPage } from '@/features/settings/CompanyPage'
 import { OutletsPage } from '@/features/settings/OutletsPage'
@@ -55,7 +55,8 @@ import { RulesPage } from '@/features/automation/RulesPage'
 import { FieldsPage } from '@/features/automation/FieldsPage'
 import { InboxPage } from '@/features/automation/InboxPage'
 import { CustomerDisplayPage } from '@/features/pos/CustomerDisplayPage'
-import { CheckInPage, MemberPage, MembersPage, MembershipsLayout, PlansPage } from '@/features/memberships/MembershipPages'
+import { CheckInPage, MemberPage, MembersPage, MembershipsHome, MembershipsLayout, PlansPage } from '@/features/memberships/MembershipPages'
+import { FacilitiesPage } from '@/features/memberships/FacilityPages'
 import { CrmLayout } from '@/features/crm/shared'
 import { GuestsPage as CrmGuestsPage } from '@/features/crm/GuestsPage'
 import { LoyaltyPage } from '@/features/crm/LoyaltyPage'
@@ -124,7 +125,7 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { path: '/', element: <DashboardPage /> },
+          { path: '/', element: <HomePage /> },
           { path: '/sync', element: <SyncPage /> },
           { path: '/inbox', element: <InboxPage /> },
           {
@@ -383,17 +384,23 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <RequirePermission permission="memberships.view" />,
+            element: <RequirePermission permission="memberships.view|memberships.checkin|memberships.daypass" />,
             children: [
               {
                 path: '/memberships',
                 element: <MembershipsLayout />,
                 children: [
-                  { index: true, element: <Navigate to="members" replace /> },
-                  { path: 'members', element: <MembersPage /> },
-                  { path: 'members/:id', element: <MemberPage /> },
+                  { index: true, element: <MembershipsHome /> },
                   { path: 'check-in', element: <CheckInPage /> },
-                  { path: 'plans', element: <PlansPage /> },
+                  {
+                    element: <RequirePermission permission="memberships.view" />,
+                    children: [
+                      { path: 'members', element: <MembersPage /> },
+                      { path: 'members/:id', element: <MemberPage /> },
+                      { path: 'plans', element: <PlansPage /> },
+                      { path: 'facilities', element: <FacilitiesPage /> },
+                    ],
+                  },
                 ],
               },
             ],

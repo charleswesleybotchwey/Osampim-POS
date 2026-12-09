@@ -540,7 +540,7 @@ public sealed class AutomationWorker : BackgroundService
         var db = sp.GetRequiredService<AutomationDbContext>();
         var inbox = sp.GetRequiredService<IInbox>();
         var now = sp.GetRequiredService<IClock>().UtcNow;
-        var due = await db.Tasks.Where(t => t.Status == FollowUpStatus.Open && t.DueAt < now && t.OverdueAlertedAt == null).Take(200).ToListAsync(ct);
+        var due = await db.Tasks.Where(t => t.Status == FollowUpStatus.Open && t.DueAt < now && t.OverdueAlertedAt == null).OrderBy(t => t.DueAt).Take(200).ToListAsync(ct);
         foreach (var t in due)
         {
             t.OverdueAlertedAt = now;

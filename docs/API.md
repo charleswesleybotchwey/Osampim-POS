@@ -422,6 +422,22 @@ Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api
 
 Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
 
+### Sprint 5.5 — Facilities, day passes, deleting set-up
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | /api/memberships/facilities | memberships.view | `{id, code, name, description, dayPassEnabled, dayPassPrice, isActive, sortOrder, staffIds, visitsToday}` |
+| POST, PUT | /api/memberships/facilities[/{id}] `{code, name, description?, dayPassEnabled, dayPassPrice, isActive, sortOrder, staffIds?}` | memberships.manage | `staffIds` replaces the facility's staff |
+| GET | /api/memberships/facilities/staff-options | memberships.manage | users who may check people in |
+| GET | /api/memberships/desk | checkin, daypass or view | `{facilities (the ones this user may use), restricted, accounts, canSell, canManage}` |
+| POST | /api/memberships/check-in `{code, facility?, facilityId?}` | memberships.checkin | scans a member card **or a day pass**; `facilityId` required when there are facilities (implied when the user has only one); result adds `dayPass`, `facilityName`; `member` is null for a pass |
+| GET | /api/memberships/day-passes?on= | checkin, daypass or view | the day's passes (facility staff: their facilities) |
+| POST | /api/memberships/day-passes `{id, facilityId, fullName, phone?, validOn?, accountId, reference?}` | memberships.daypass | idempotent on `id`; posts the takings |
+| POST | /api/memberships/day-passes/{id}/void `{reason}` | memberships.manage | unused passes only; reverses the takings |
+| DELETE | /api/items/{kind}/{id} | the kind's manage permission | kinds: product, category, room-type, room, outlet, terminal, table, area, membership-plan, facility. `{result: deleted/switched-off/already-off, message, usedIn [{what, count}]}` |
+
+Plans gain `facilityIds` (empty = every facility).
+
 ### Sprint 5.4 — Simpler set-up
 
 | Method | Path | Access | Notes |

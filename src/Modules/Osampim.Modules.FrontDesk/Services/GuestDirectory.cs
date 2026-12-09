@@ -61,7 +61,7 @@ public sealed class GuestDirectory : IGuestDirectory
         if (digits is null && mail is null) return Array.Empty<GuestInfo>();
         var tail = digits is { Length: >= 6 } ? "%" + (digits.StartsWith('0') ? digits[1..] : digits) : null;
         var candidates = await InfoAsync(_db.Guests.AsNoTracking().Where(g => g.CompanyId == companyId
-            && ((mail != null && g.Email != null && g.Email.ToLower() == mail) || (tail != null && g.Phone != null && EF.Functions.ILike(g.Phone.Replace(" ", "").Replace("-", ""), tail)))).Take(20), ct);
+            && ((mail != null && g.Email != null && g.Email.ToLower() == mail) || (tail != null && g.Phone != null && EF.Functions.ILike(g.Phone.Replace(" ", "").Replace("-", ""), tail)))).OrderBy(g => g.FullName).Take(20), ct);
         return candidates.Where(g => (mail != null && string.Equals(g.Email?.Trim(), mail, StringComparison.OrdinalIgnoreCase)) || (digits != null && NormalisePhone(g.Phone) == digits)).ToList();
     }
 

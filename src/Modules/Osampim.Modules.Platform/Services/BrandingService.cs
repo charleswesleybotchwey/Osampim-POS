@@ -37,7 +37,7 @@ public sealed class BrandingService
 
     public async Task<(byte[] Bytes, string Type)?> LogoAsync(CancellationToken ct)
     {
-        var row = await _db.State.AsNoTracking().FirstOrDefaultAsync(ct);
+        var row = await _db.State.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
         return row?.Logo is null ? null : (row.Logo, row.LogoType ?? "image/png");
     }
 

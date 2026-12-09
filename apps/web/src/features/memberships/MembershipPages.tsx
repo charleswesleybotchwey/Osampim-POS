@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowLeft, Ban, CheckCircle2, CreditCard, IdCard, Pencil, Plus, RefreshCw, ScanLine, UserPlus, XCircle } from 'lucide-react'
+import { ArrowLeft, Ban, CheckCircle2, CreditCard, IdCard, Pencil, Plus, Printer, RefreshCw, ScanLine, Ticket, UserPlus, XCircle } from 'lucide-react'
 import { get, post, put } from '@/lib/api'
 import { cn, formatDateTime, uuid } from '@/lib/utils'
 import { formatMoney } from '@/lib/money'
@@ -21,14 +21,30 @@ import { GatewayPrompt, useGateway } from '@/features/payments/gateway'
 import { qrSvg } from '@/features/hr/shared'
 import { PERIOD_LABEL, STATUS_LABEL, type CheckInResult, type Invoice, type MemberDetail, type MemberRow, type MemberStatus, type MoneyAccount, type Plan, type Summary } from './types'
 import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
+import { PlanFacilities, SellPassDialog, TodaysPasses, printPass, useDesk, useFacilities } from './FacilityPages'
+import { RemoveButton } from '@/components/RemoveButton'
+import type { DayPass } from './types'
 
-const TABS = [{ to: 'members', label: 'Members' }, { to: 'check-in', label: 'Check-in' }, { to: 'plans', label: 'Plans' }]
+// Members, plans and facilities are for the office; the desk is for whoever checks people in (a gym attendant sees only the desk).
+const TABS = [
+  { to: 'members', label: 'Members', permission: 'memberships.view' },
+  { to: 'check-in', label: 'Facility desk', permission: 'memberships.checkin|memberships.daypass' },
+  { to: 'plans', label: 'Plans', permission: 'memberships.view' },
+  { to: 'facilities', label: 'Facilities', permission: 'memberships.view' },
+]
+
+export function MembershipsHome() {
+  const has = useSession((s) => s.has)
+  return <Navigate to={has('memberships.view') ? 'members' : 'check-in'} replace />
+}
 
 export function MembershipsLayout() {
+  const has = useSession((s) => s.has)
+  const tabs = TABS.filter((t) => has(t.permission))
   return (
     <div className="space-y-5">
-      <nav className="-mx-3 flex gap-1 overflow-x-auto px-3 pb-1 md:mx-0 md:px-0">
-        {TABS.map((t) => (
+      <nav className={cn('-mx-3 flex gap-1 overflow-x-auto px-3 pb-1 md:mx-0 md:px-0', tabs.length < 2 && 'hidden')}>
+        {tabs.map((t) => (
           <NavLink key={t.to} to={t.to} className={({ isActive }) => cn('whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors', isActive ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground hover:bg-secondary/70')}>{t.label}</NavLink>
         ))}
       </nav>
@@ -343,44 +359,90 @@ function CancelDialog({ member, onClose, onDone }: { member: MemberRow; onClose:
 // ===================== the door =====================
 
 export function CheckInPage() {
+  const desk = useDesk()
+  const qc = useQueryClient()
   const [code, setCode] = useState('')
-  const [facility, setFacility] = useState(() => localStorage.getItem('osampim.mship-facility') ?? '')
+  const [facilityId, setFacilityId] = useState(() => localStorage.getItem('osampim.mship-facility-id') ?? '')
   const [result, setResult] = useState<CheckInResult | null>(null)
+  const [selling, setSelling] = useState(false)
+  const [sold, setSold] = useState<DayPass | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const facilities = desk.data?.facilities ?? []
+  const current = facilities.find((f) => f.id === facilityId) ?? (facilities.length === 1 ? facilities[0] : undefined)
+  const choose = (id: string) => { setFacilityId(id); localStorage.setItem('osampim.mship-facility-id', id); setResult(null); input.current?.focus() }
   const scan = useMutation({
-    mutationFn: () => post<CheckInResult>('/api/memberships/check-in', { code, facility: facility || null }),
-    onSuccess: (r) => { setResult(r); setCode('') },
-    onError: (e) => { toast.error(e.message.includes('not found') || e.message.includes('Member') ? `No member with code ${code}` : e.message); setResult(null); setCode('') },
+    mutationFn: () => post<CheckInResult>('/api/memberships/check-in', { code, facility: null, facilityId: current?.id ?? null }),
+    onSuccess: (r) => { setResult(r); setCode(''); if (r.dayPass) qc.invalidateQueries({ queryKey: ['mship-passes'] }) },
+    onError: (e) => { toast.error(e.message.includes('not found') ? `No member or day pass with code ${code}` : e.message); setResult(null); setCode('') },
     onSettled: () => input.current?.focus(),
   })
+  if (desk.isLoading) return <Loading />
+  if (desk.error) return <ErrorBox error={desk.error} />
+  const d = desk.data!
+  const who = result?.member?.fullName ?? result?.dayPass?.fullName ?? ''
   return (
     <>
-      <PageHeader title="Check-in" description="Scan the member's card (or type the code from it). A scanner that types and presses Enter works here." />
+      <PageHeader title={current ? `${current.name} desk` : 'Facility desk'}
+        description="Scan a member card or a day pass (or type the code on it). A scanner that types and presses Enter works here."
+        actions={d.canSell && current?.dayPassEnabled && <Button onClick={() => setSelling(true)}><Ticket /> Sell a day pass</Button>} />
+      {facilities.length > 1 && (
+        <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Facility">
+          {facilities.map((f) => (
+            <button key={f.id} role="radio" aria-checked={current?.id === f.id} onClick={() => choose(f.id)}
+              className={cn('rounded-xl border px-4 py-2.5 text-sm font-semibold', current?.id === f.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary/60')}>
+              {f.name}<span className="ml-2 text-xs font-normal opacity-80">{f.visitsToday} in</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {facilities.length > 1 && !current && <p className="mb-4 text-sm text-muted-foreground">Choose the facility you are at.</p>}
+      {facilities.length === 0 && d.restricted && <p className="mb-4 text-sm text-destructive">The facilities you work at are closed. Ask a manager.</p>}
       <form className="flex max-w-2xl flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (code.trim()) scan.mutate() }}>
-        <Input ref={input} autoFocus className="h-12 min-w-[14rem] flex-1 font-mono text-lg uppercase tracking-widest" placeholder="Card code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
-        <Input className="h-12 w-44" placeholder="Facility (e.g. Gym)" maxLength={64} value={facility} onChange={(e) => { setFacility(e.target.value); localStorage.setItem('osampim.mship-facility', e.target.value) }} />
-        <Button type="submit" className="h-12" loading={scan.isPending}><ScanLine /> Check in</Button>
+        <Input ref={input} autoFocus className="h-12 min-w-[14rem] flex-1 font-mono text-lg uppercase tracking-widest" placeholder="Card or pass code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off"
+          disabled={facilities.length > 1 && !current} />
+        <Button type="submit" className="h-12" loading={scan.isPending} disabled={facilities.length > 1 && !current}><ScanLine /> Check in</Button>
       </form>
       {result && (
         <div role="status" className={cn('mt-6 flex max-w-2xl items-start gap-4 rounded-xl border-2 p-5', result.allowed ? 'border-success bg-success/10' : 'border-destructive bg-destructive/10')}>
           {result.allowed ? <CheckCircle2 className="h-10 w-10 shrink-0 text-success" /> : <XCircle className="h-10 w-10 shrink-0 text-destructive" />}
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="text-xl font-semibold">{result.allowed ? 'Welcome' : 'Not allowed in'} — {result.member.fullName}</div>
-            <div className="text-sm">{result.planName} · {result.member.number} · <StatusBadge s={result.member.status} /></div>
+            <div className="text-xl font-semibold">{result.allowed ? 'Welcome' : 'Not allowed in'}: {who}</div>
+            {result.member ? (
+              <div className="text-sm">{result.planName} · {result.member.number} · <StatusBadge s={result.member.status} /></div>
+            ) : result.dayPass && (
+              <div className="text-sm">Day pass {result.dayPass.number} · {result.dayPass.facilityName} · {day(result.dayPass.validOn)}</div>
+            )}
             {result.reason && <div className="font-medium text-destructive">{result.reason}</div>}
             {result.warning && <div className="font-medium">{result.warning}</div>}
-            <div className="text-sm text-muted-foreground">Paid until {day(result.member.paidThrough)}{result.visitsLeft !== null && ` · ${result.visitsLeft} visit${result.visitsLeft === 1 ? '' : 's'} left this period`}</div>
-            <Link to={`/memberships/members/${result.member.id}`} className="text-sm underline underline-offset-2">Open member</Link>
+            {result.member && <div className="text-sm text-muted-foreground">Paid until {day(result.member.paidThrough)}{result.visitsLeft !== null && ` · ${result.visitsLeft} visit${result.visitsLeft === 1 ? '' : 's'} left this period`}</div>}
+            {result.member && d.canManage && <Link to={`/memberships/members/${result.member.id}`} className="text-sm underline underline-offset-2">Open member</Link>}
           </div>
         </div>
       )}
+      {sold && (
+        <div className="mt-6 flex max-w-2xl items-center gap-4 rounded-xl border bg-card p-5">
+          <Ticket className="h-8 w-8 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1"><div className="font-semibold">Day pass {sold.number} for {sold.fullName}</div><div className="font-mono text-sm tracking-widest">{sold.code}</div></div>
+          <Button variant="outline" onClick={() => printPass(sold)}><Printer /> Print</Button>
+          <Button onClick={() => { setCode(sold.code); setSold(null); setTimeout(() => scan.mutate(), 0) }}>Check in now</Button>
+        </div>
+      )}
+      {(d.canSell || d.canManage) && <TodaysPasses facilityId={current?.id ?? ''} canManage={d.canManage} />}
+      {selling && current && <SellPassDialog desk={d} facilityId={current.id} onClose={() => setSelling(false)} onSold={(p) => { setSelling(false); setSold(p); qc.invalidateQueries({ queryKey: ['mship-passes'] }) }} />}
     </>
   )
 }
 
 // ===================== plans =====================
 
-interface PlanForm { id?: string; code: string; name: string; description: string; price: string; joiningFee: string; periodMonths: number; visitsPerPeriod: string; benefits: string; isActive: boolean; sortOrder: number }
+function PlanCovers({ ids }: { ids: string[] }) {
+  const list = useFacilities()
+  if (!list.data?.length) return null
+  const names = ids.length ? list.data.filter((f) => ids.includes(f.id)).map((f) => f.name) : ['All facilities']
+  return <div className="flex flex-wrap gap-1.5">{names.map((n) => <Badge key={n} variant="accent">{n}</Badge>)}</div>
+}
+
+interface PlanForm { id?: string; code: string; name: string; description: string; price: string; joiningFee: string; periodMonths: number; visitsPerPeriod: string; benefits: string; isActive: boolean; sortOrder: number; facilityIds: string[] }
 
 export function PlansPage() {
   const qc = useQueryClient()
@@ -390,18 +452,18 @@ export function PlansPage() {
   const save = useMutation({
     mutationFn: () => {
       const body = { code: f!.code, name: f!.name, description: f!.description || null, price: Number(f!.price), joiningFee: Number(f!.joiningFee || 0), periodMonths: f!.periodMonths,
-        visitsPerPeriod: Number(f!.visitsPerPeriod || 0), benefits: f!.benefits.split('\n'), isActive: f!.isActive, sortOrder: f!.sortOrder }
+        visitsPerPeriod: Number(f!.visitsPerPeriod || 0), benefits: f!.benefits.split('\n'), isActive: f!.isActive, sortOrder: f!.sortOrder, facilityIds: f!.facilityIds }
       return f!.id ? put<Plan>(`/api/memberships/plans/${f!.id}`, body) : post<Plan>('/api/memberships/plans', body)
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['mship-plans'] }); setF(null); toast.success('Plan saved') },
     onError: (e) => toast.error(e.message),
   })
   const edit = (p?: Plan) => setF(p
-    ? { id: p.id, code: p.code, name: p.name, description: p.description ?? '', price: String(p.price), joiningFee: String(p.joiningFee), periodMonths: p.periodMonths, visitsPerPeriod: String(p.visitsPerPeriod), benefits: p.benefits.join('\n'), isActive: p.isActive, sortOrder: p.sortOrder }
-    : { code: '', name: '', description: '', price: '', joiningFee: '0', periodMonths: 1, visitsPerPeriod: '0', benefits: '', isActive: true, sortOrder: (plans.data?.length ?? 0) * 10 })
+    ? { id: p.id, code: p.code, name: p.name, description: p.description ?? '', price: String(p.price), joiningFee: String(p.joiningFee), periodMonths: p.periodMonths, visitsPerPeriod: String(p.visitsPerPeriod), benefits: p.benefits.join('\n'), isActive: p.isActive, sortOrder: p.sortOrder, facilityIds: p.facilityIds ?? [] }
+    : { code: '', name: '', description: '', price: '', joiningFee: '0', periodMonths: 1, visitsPerPeriod: '0', benefits: '', isActive: true, sortOrder: (plans.data?.length ?? 0) * 10, facilityIds: [] })
   return (
     <>
-      <PageHeader title="Plans" description="What members can buy. Price changes apply to the next invoice; a plan taken off sale keeps its members until they renew onto another."
+      <PageHeader title="Plans" description="What members can buy, and which facilities each covers (a gym-only plan, a pool-only plan, everything). Members do not need to be hotel guests. Price changes apply to the next invoice."
         actions={manage && <Button onClick={() => edit()}><Plus /> New plan</Button>} />
       {plans.isLoading ? <Loading /> : plans.error ? <ErrorBox error={plans.error} /> : plans.data!.length === 0 ? <p className="text-sm text-muted-foreground">No plans yet. Add one to start signing up members.</p> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -416,6 +478,7 @@ export function PlansPage() {
                 <div className="text-sm text-muted-foreground">
                   {p.visitsPerPeriod > 0 ? `${p.visitsPerPeriod} visits per period` : 'Unlimited visits'}{p.joiningFee > 0 && ` · joining fee ${formatMoney(p.joiningFee)}`}
                 </div>
+                <PlanCovers ids={p.facilityIds ?? []} />
                 {p.benefits.length > 0 && <ul className="list-inside list-disc text-sm">{p.benefits.map((b) => <li key={b}>{b}</li>)}</ul>}
                 <div className="text-sm">{p.members} current member{p.members === 1 ? '' : 's'}{!p.isActive && ' · off sale'}</div>
               </CardContent>
@@ -440,11 +503,15 @@ export function PlansPage() {
                 </Field>
                 <Field label="Joining fee"><Input inputMode="decimal" value={f.joiningFee} onChange={(e) => setF({ ...f, joiningFee: e.target.value })} /></Field>
               </div>
+              <PlanFacilities value={f.facilityIds} onChange={(v) => setF({ ...f, facilityIds: v })} />
               <Field label="Visits per period" hint="0 for unlimited"><Input inputMode="numeric" value={f.visitsPerPeriod} onChange={(e) => setF({ ...f, visitsPerPeriod: e.target.value })} /></Field>
               <Field label="Benefits" hint="One per line"><Textarea rows={3} value={f.benefits} onChange={(e) => setF({ ...f, benefits: e.target.value })} /></Field>
               <Field label="Description"><Textarea rows={2} maxLength={1024} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
               <SwitchField label="On sale" checked={f.isActive} onCheckedChange={(v) => setF({ ...f, isActive: v })} />
-              <DialogFooter><Button type="button" variant="ghost" onClick={() => setF(null)}>Cancel</Button><Button type="submit" loading={save.isPending}>Save plan</Button></DialogFooter>
+              <DialogFooter>
+                {f.id && <RemoveButton kind="membership-plan" id={f.id} name={f.name} invalidate={[['mship-plans']]} onDone={() => setF(null)} />}
+                <Button type="button" variant="ghost" onClick={() => setF(null)}>Cancel</Button><Button type="submit" loading={save.isPending}>Save plan</Button>
+              </DialogFooter>
             </form>
           </DialogContent>
         </Dialog>

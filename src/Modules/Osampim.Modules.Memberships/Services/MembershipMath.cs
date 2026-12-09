@@ -49,5 +49,23 @@ public static class MembershipMath
         return new string(b.Select(x => Alphabet[x % Alphabet.Length]).ToArray());
     }
 
+    // ---------------- Sprint 5.5: facilities and day passes ----------------
+
+    /// <summary>A plan with no facilities listed covers them all.</summary>
+    public static bool Covers(IReadOnlyCollection<string> planFacilityIds, Guid facilityId) =>
+        planFacilityIds.Count == 0 || planFacilityIds.Contains(facilityId.ToString());
+
+    /// <summary>Staff put at one or more facilities work only there; everyone else may use every facility.</summary>
+    public static (IReadOnlyList<Facility> Facilities, bool Restricted) FacilitiesFor(IReadOnlyList<Facility> all, IReadOnlyCollection<Guid> assigned) =>
+        assigned.Count == 0 ? (all, false) : (all.Where(f => assigned.Contains(f.Id)).ToList(), true);
+
+    /// <summary>Why a day pass does not let its holder in here and now, or null.</summary>
+    public static string? PassProblem(DayPass p, Guid facilityId, string passFacility, DateOnly today) =>
+        p.VoidedAt is not null ? "This pass was cancelled."
+        : p.UsedAt is not null ? "This pass has already been used."
+        : p.FacilityId != facilityId ? $"This pass is for the {passFacility}."
+        : p.ValidOn != today ? $"This pass is for {p.ValidOn:d MMM yyyy}."
+        : null;
+
     public static string CleanCode(string? s) => new((s ?? "").Trim().ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
 }

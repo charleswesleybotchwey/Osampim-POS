@@ -42,7 +42,7 @@ public sealed class DiscoveryResponder(IServiceProvider services, IConfiguration
                     {
                         using var scope = services.CreateScope();
                         var db = scope.ServiceProvider.GetRequiredService<OrganisationDbContext>();
-                        var c = await db.Companies.AsNoTracking().Select(x => new { x.Id, x.Name }).FirstOrDefaultAsync(stoppingToken);
+                        var c = await db.Companies.AsNoTracking().OrderBy(x => x.Id).Select(x => new { x.Id, x.Name }).FirstOrDefaultAsync(stoppingToken);
                         var b = await db.Branches.AsNoTracking().OrderByDescending(x => x.IsDefault).Select(x => x.Name).FirstOrDefaultAsync(stoppingToken);
                         if (c is null) continue;
                         who = (string.IsNullOrWhiteSpace(b) ? c.Name : $"{c.Name} · {b}", c.Id);

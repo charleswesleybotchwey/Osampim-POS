@@ -22,6 +22,7 @@ public sealed class MembershipsModule : IModule
         services.AddModuleDbContext<MembershipsDbContext>(configuration, MembershipsDbContext.SchemaName);
         services.AddScoped<MembershipLedger>();
         services.AddScoped<MembershipService>();
+        services.AddScoped<FacilityService>();
         services.AddScoped<MembershipUpkeep>();
         services.AddScoped<IMemberLookup, MemberLookup>();
         services.AddScoped<ISiteMetricsSource, MembershipSiteMetrics>();

@@ -38,7 +38,7 @@ public static partial class JoinEndpoints
             var now = clock.UtcNow;
             var (r, error) = store.Create(req.DeviceName, req.Platform ?? "", ip, TerminalDirectory.HashKey(req.DeviceKey), now);
             if (r is null) return Results.Problem(error, statusCode: 400);
-            if (r.RequestedAt == now && await db.Companies.AsNoTracking().Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct) is { } companyId)
+            if (r.RequestedAt == now && await db.Companies.AsNoTracking().OrderBy(x => x.Id).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct) is { } companyId)
                 await inbox.SendToPermissionAsync(companyId, null, Permissions.TerminalsManage,
                     new InboxItem($"A device wants to join: {r.DeviceName}", $"Code {r.Code}{(ip is null ? "" : $", from {ip}")}. Approve or decline it under Settings → Terminals.", "/settings/terminals", "warning", "devices"), ct);
             return Results.Ok(new { id = r.Id, code = r.Code, waitSeconds = (int)JoinRequestStore.PendingFor.TotalSeconds });

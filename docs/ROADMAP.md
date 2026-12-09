@@ -32,5 +32,6 @@ placeholder: a module is either absent from the navigation or fully functional.
 | | 5.2 ✅ Intelligence | Management assistant & daily summaries, demand/purchasing/occupancy forecasts, pricing suggestions, fraud flags, invoice scanning — advisory only, human approval for anything consequential | 24 |
 | | 5.3 ✅ Hardware & integrations | Biometric devices, RFID/door locks, scales, label printers, customer displays; workflow builder, custom fields, notification rules (UPS monitoring dropped at the owner's request) | 23, 25 |
 | | 5.4 ✅ Simpler set-up | One-click Windows installer with its own database, first-run wizard (no default password), devices that find the server and ask to join (manager approves), Update button in Settings (added at the owner's request after 5.3) | 24 |
+| | 5.5 ✅ Facilities and clean-up | Membership plans cover chosen facilities (gym only, pool only, everything), day passes for non-members, facility attendants who work one desk; Delete for set-up items and sample data (used items are switched off); EF query warnings fixed | 25 |
 
 Cross-cutting in every sprint: validation, error handling, access control, audit, tests (unit + integration), docs.

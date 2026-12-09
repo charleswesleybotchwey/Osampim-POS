@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { SwitchField } from '@/components/ui/switch'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { useSession } from '@/stores/session'
+import { RemoveButton } from '@/components/RemoveButton'
 
 type Form = { name: string; station: string; color: string; sortOrder: number; isActive: boolean }
 const STATIONS = ['', 'kitchen', 'bar', 'grill', 'pastry', 'cold']
@@ -79,7 +80,7 @@ export function CategoriesPage() {
                 </div>
               </Field>
               <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => f('isActive')(v)} />
-              <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
+              <DialogFooter>{edit.id && can && <RemoveButton kind="category" id={edit.id} name={edit.form.name} invalidate={[['categories'], ['catalogue-snapshot']]} onDone={() => setEdit(null)} />}<Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
             </form>
           </DialogContent>
         )}

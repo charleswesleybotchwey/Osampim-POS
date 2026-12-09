@@ -17,6 +17,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table
 import { useCorporates, useRatePlans, useRooms, useRoomTypes, useGuestSearch } from './hooks'
 import { ID_TYPES, fmtDay, todayIso, addDays, type BlockKind, type Corporate, type Guest, type HousekeepingStatus, type RatePlan, type RatePlanKind, type RateSeason, type Room, type RoomBlock, type RoomType } from './types'
 import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
+import { RemoveButton } from '@/components/RemoveButton'
 
 const amt = (v: number) => v.toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const num = (v: string) => (v === '' ? 0 : Number(v))
@@ -81,7 +82,7 @@ export function RoomTypesPage() {
                 <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
               </div>
               {save.error && <ErrorBox error={save.error} />}
-              <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
+              <DialogFooter>{edit.id && can && <RemoveButton kind="room-type" id={edit.id} name={edit.form.name} invalidate={[['fd-room-types'], ['fd-rooms']]} onDone={() => setEdit(null)} />}<Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
             </form>
           </DialogContent>
         )}
@@ -172,7 +173,7 @@ export function RoomsPage() {
               <SwitchField label="Active (can be sold)" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
               {edit.id && <CustomFieldsPanel entity="room" recordId={edit.id} />}
               {save.error && <ErrorBox error={save.error} />}
-              <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
+              <DialogFooter>{edit.id && can && <RemoveButton kind="room" id={edit.id} name={`Room ${edit.form.number}`} invalidate={[['fd-rooms'], ['fd-room-types'], ['fd-calendar']]} onDone={() => setEdit(null)} />}<Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
             </form>
           </DialogContent>
         )}

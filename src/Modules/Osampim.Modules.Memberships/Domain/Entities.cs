@@ -21,6 +21,57 @@ public sealed class MembershipPlan : AuditableEntity
     public List<string> Benefits { get; set; } = new();
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+    /// <summary>Sprint 5.5: the facilities this plan lets the member into (ids of <see cref="Facility"/>); empty = every facility.</summary>
+    public List<string> FacilityIds { get; set; } = new();
+}
+
+/// <summary>Sprint 5.5: a place members use — gym, pool, spa, tennis court. Plans say which ones they cover; non-members can buy a day pass.</summary>
+public sealed class Facility : AuditableEntity
+{
+    public Guid CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool DayPassEnabled { get; set; }
+    public decimal DayPassPrice { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; }
+}
+
+/// <summary>Sprint 5.5: a staff member who works at a facility (a gym attendant). Staff with any such rows check people in only there.</summary>
+public sealed class FacilityStaff
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CompanyId { get; set; }
+    public Guid FacilityId { get; set; }
+    public Guid UserId { get; set; }
+}
+
+/// <summary>Sprint 5.5: one paid visit to one facility on one day, for someone who is not a member.</summary>
+public sealed class DayPass : Entity
+{
+    public DayPass() { }
+    public DayPass(Guid id) : base(id) { }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Number { get; set; } = string.Empty;
+    /// <summary>Printed on the pass (also as a QR code), scanned at the door like a member card.</summary>
+    public string Code { get; set; } = string.Empty;
+    public Guid FacilityId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public DateOnly ValidOn { get; set; }
+    public decimal Price { get; set; }
+    public string Method { get; set; } = string.Empty;
+    public Guid? AccountId { get; set; }
+    public string? Reference { get; set; }
+    public Guid? JournalId { get; set; }
+    public DateTimeOffset SoldAt { get; set; }
+    public string SoldByName { get; set; } = string.Empty;
+    public DateTimeOffset? UsedAt { get; set; }
+    public string? UsedByName { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+    public string? VoidReason { get; set; }
 }
 
 public sealed class Member : Entity
@@ -103,4 +154,6 @@ public sealed class MemberVisit
     public DateTimeOffset At { get; set; }
     public string? Facility { get; set; }
     public string ByName { get; set; } = string.Empty;
+    /// <summary>Sprint 5.5.</summary>
+    public Guid? FacilityId { get; set; }
 }

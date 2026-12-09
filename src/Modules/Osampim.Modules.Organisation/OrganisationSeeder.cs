@@ -20,7 +20,7 @@ public sealed class OrganisationSeeder : IModuleSeeder
         var config = services.GetRequiredService<IConfiguration>();
         var log = services.GetRequiredService<ILogger<OrganisationSeeder>>();
 
-        var company = await db.Companies.FirstOrDefaultAsync(ct);
+        var company = await db.Companies.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
         if (company is null)
         {
             company = new Company { Name = config["Seed:CompanyName"] ?? "Osampim Hotel" };

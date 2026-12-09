@@ -41,7 +41,7 @@ public sealed class ProfileService
             var guests = (await _ctx.Guests.SearchAsync(CompanyId, text, 200, ct)).ToList();
             // Membership numbers are searched too.
             var byMember = await _db.Profiles.AsNoTracking().Where(p => p.CompanyId == CompanyId && p.MembershipNumber != null && EF.Functions.ILike(p.MembershipNumber, $"%{text}%"))
-                .Select(p => p.Id).Take(50).ToListAsync(ct);
+                .OrderBy(p => p.MembershipNumber).Select(p => p.Id).Take(50).ToListAsync(ct);
             var missing = byMember.Where(id => guests.All(g => g.Id != id)).ToList();
             if (missing.Count > 0) guests.AddRange((await _ctx.Guests.GetAsync(CompanyId, missing, ct)).Values);
             var ids = guests.Select(g => g.Id).ToList();

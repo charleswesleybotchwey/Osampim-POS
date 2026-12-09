@@ -17,6 +17,7 @@ import { formatDateTime } from '@/lib/utils'
 import { BAUDS, SCALE_PROTOCOLS, type LabelLanguage, type ScaleProtocol, type TerminalHardware } from '@/lib/hardware'
 import { isDesktopApp } from '@/lib/printer'
 import { ConnectDeviceButton, JoinRequestsPanel } from './JoinRequests'
+import { RemoveButton } from '@/components/RemoveButton'
 
 /** Devices send a heartbeat every minute; three missed beats means the device is off or cut off. */
 const isOnline = (t: Terminal) => !!t.lastSeenAt && Date.now() - new Date(t.lastSeenAt).getTime() < 3 * 60_000
@@ -153,7 +154,7 @@ export function TerminalsPage() {
               <HardwareFields value={edit.form.hardware} onChange={(h) => setEdit({ ...edit, form: { ...edit.form, hardware: h } })} />
               <SwitchField label="Allow offline sales" checked={edit.form.allowOffline} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, allowOffline: v } })} />
               <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
-              <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
+              <DialogFooter>{edit.id && can && <RemoveButton kind="terminal" id={edit.id} name={`${edit.form.code} ${edit.form.name}`} invalidate={[['terminals'], ['outlets']]} onDone={() => setEdit(null)} />}<Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
             </form>
           </DialogContent>
         )}

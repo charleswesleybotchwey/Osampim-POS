@@ -19,6 +19,7 @@ import { ImageField } from '@/features/online/shared'
 import { CustomFieldsPanel } from '@/features/automation/FieldsPage'
 import { usePosConfig } from '@/features/pos/usePos'
 import { printLabels, type LabelItem } from '@/lib/hardware'
+import { RemoveButton } from '@/components/RemoveButton'
 
 type Form = {
   sku: string; name: string; shortName: string; kind: ProductKind; categoryId: string; description: string; station: string; imageUrl: string | null
@@ -173,7 +174,7 @@ export function ProductsPage() {
                 <SwitchField label="Sold by weight" hint="The price is per kg; the till weighs it" checked={edit.form.soldByWeight} onCheckedChange={(v) => setForm({ soldByWeight: v })} />
               </div>
               <CustomFieldsPanel entity="product" recordId={edit.id} />
-              <DialogFooter><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
+              <DialogFooter>{edit.id && can && <RemoveButton kind="product" id={edit.id} name={edit.form.name} invalidate={[['products'], ['catalogue-snapshot']]} onDone={() => setEdit(null)} />}<Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
             </form>
           </DialogContent>
         )}

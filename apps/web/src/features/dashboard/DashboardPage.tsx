@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { Store, MonitorSmartphone, Users, DatabaseBackup, Server, Boxes, Wallet, ReceiptText, Calculator, Undo2, TrendingUp, TrendingDown, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -113,6 +113,13 @@ function SalesChart({ days }: { days: { day: string; total: number }[] }) {
  * Dashboard: shows live configuration and system health only. Revenue, occupancy, stock and vendor tiles
  * are added by the sprints that make those numbers real (blueprint area 02).
  */
+/** Sprint 5.5: staff who only work a facility desk (gym, pool) start at the desk; everyone else at the dashboard. */
+export function HomePage() {
+  const has = useSession((s) => s.has)
+  const deskOnly = !has('memberships.view') && has('memberships.checkin|memberships.daypass') && !has('org.view') && !has('reports.view') && !has('sales.sell') && !has('frontdesk.view')
+  return deskOnly ? <Navigate to="/memberships/check-in" replace /> : <DashboardPage />
+}
+
 export function DashboardPage() {
   const user = useSession((s) => s.user)
   const has = useSession((s) => s.has)

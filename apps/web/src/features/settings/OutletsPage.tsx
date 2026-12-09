@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { SwitchField } from '@/components/ui/switch'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { useSession } from '@/stores/session'
+import { RemoveButton } from '@/components/RemoveButton'
 
 type BranchForm = { code: string; name: string; address: string; phone: string; email: string; isActive: boolean; isDefault: boolean }
 type OutletForm = { branchId: string; code: string; name: string; type: OutletType; isActive: boolean; trackTables: boolean; sendToKitchen: boolean; sortOrder: number }
@@ -137,7 +138,7 @@ export function OutletsPage() {
               <SwitchField label="Track tables" hint="Floor plan, table status, split bills" checked={outletEdit.form.trackTables} onCheckedChange={(v) => setOutletEdit({ ...outletEdit, form: { ...outletEdit.form, trackTables: v } })} />
               <SwitchField label="Send tickets to kitchen/bar" checked={outletEdit.form.sendToKitchen} onCheckedChange={(v) => setOutletEdit({ ...outletEdit, form: { ...outletEdit.form, sendToKitchen: v } })} />
               <SwitchField label="Active" checked={outletEdit.form.isActive} onCheckedChange={(v) => setOutletEdit({ ...outletEdit, form: { ...outletEdit.form, isActive: v } })} />
-              <DialogFooter><Button type="submit" loading={saveOutlet.isPending}>Save</Button></DialogFooter>
+              <DialogFooter>{outletEdit.id && can && <RemoveButton kind="outlet" id={outletEdit.id} name={outletEdit.form.name} invalidate={[['outlets'], ['branches'], ['terminals']]} onDone={() => setOutletEdit(null)} />}<Button type="submit" loading={saveOutlet.isPending}>Save</Button></DialogFooter>
             </form>
           </DialogContent>
         )}

@@ -39,8 +39,11 @@ public sealed class IdentitySeeder : IModuleSeeder
                 Permissions.FrontDeskView, Permissions.ReservationsManage, Permissions.CheckIn, Permissions.CheckOut, Permissions.RoomMove, Permissions.FolioPost, Permissions.KeysIssue,
                 Permissions.PosSell, Permissions.PosRoomCharge, Permissions.CashSessionOpen, Permissions.CashSessionClose, Permissions.PosReprint,
                 Permissions.CrmView, Permissions.CrmManage, Permissions.EventsView, Permissions.EventsQuote, Permissions.EventsManage,
-                Permissions.PortalView, Permissions.PortalEnquiries, Permissions.MembershipsView, Permissions.MembershipsManage, Permissions.MembershipsCheckIn,
+                Permissions.PortalView, Permissions.PortalEnquiries, Permissions.MembershipsView, Permissions.MembershipsManage, Permissions.MembershipsCheckIn, Permissions.MembershipsDayPass,
                 Permissions.HousekeepingView, Permissions.MaintenanceTicketCreate, Permissions.OrganisationView, Permissions.HrSelfService, Permissions.LeaveRequest, Permissions.AttendanceClock, Permissions.ReportsView)),
+            // Sprint 5.5: works at a gym, pool or spa only; assign the facility under Memberships → Facilities.
+            ["Facility Attendant"] = ("Checks members and day-pass holders in at a gym, pool or spa, and sells day passes", P(Permissions.MembershipsCheckIn, Permissions.MembershipsDayPass,
+                Permissions.HrSelfService, Permissions.AttendanceClock, Permissions.LeaveRequest)),
             ["Restaurant Manager"] = ("Runs restaurant/bar outlets: menu, tables, staff, approvals, outlet reports", P(
                 Permissions.CatalogueView, Permissions.CatalogueManage, Permissions.PricesManage, Permissions.OrganisationView,
                 Permissions.PosSell, Permissions.PosVoid, Permissions.PosRefund, Permissions.PosDiscount, Permissions.PosPriceOverride, Permissions.PosPriceLevel, Permissions.PosComplimentary, Permissions.PosRoomCharge,

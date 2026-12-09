@@ -191,6 +191,8 @@ public static class Permissions
     public const string IntelligenceFlags = "intelligence.flags";
     public const string MembershipsManage = "memberships.manage";
     public const string MembershipsCheckIn = "memberships.checkin";
+    // Sprint 5.5: selling one-off facility passes to non-members.
+    public const string MembershipsDayPass = "memberships.daypass";
     // Sprint 5.3
     public const string DevicesManage = "devices.manage";
     public const string KeysIssue = "devices.keys";
