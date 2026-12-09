@@ -22,4 +22,4 @@ export interface StockMovementSummary { from: string; to: string; rows: StockMov
 export interface ValuationItem { itemId: string; sku: string; name: string; group?: string | null; baseUnit: string; locationId: string; locationName: string; qty: number; avgCost: number; value: number }
 export interface Valuation { total: number; byLocation: { locationId: string; locationName: string; items: number; value: number }[]; items: ValuationItem[] }
 
-export const METHOD_LABEL: Record<PaymentMethod, string> = { Cash: 'Cash', MobileMoney: 'Mobile money', Card: 'Card', BankTransfer: 'Bank transfer', RoomCharge: 'Room charge', Voucher: 'Voucher', CustomerCredit: 'Customer credit', Complimentary: 'Complimentary' }
+export const METHOD_LABEL: Record<PaymentMethod, string> = { Cash: 'Cash', MobileMoney: 'Mobile money', Card: 'Card', BankTransfer: 'Bank transfer', RoomCharge: 'Room charge', Voucher: 'Voucher', CustomerCredit: 'Customer credit', Complimentary: 'Complimentary', Points: 'Loyalty points' }

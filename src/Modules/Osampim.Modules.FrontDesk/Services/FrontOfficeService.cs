@@ -471,6 +471,10 @@ public sealed class FrontOfficeService
 
             folio.Status = FolioStatus.Closed; folio.ClosedAt = _clock.UtcNow;
             stay.Status = StayStatus.CheckedOut; stay.CheckedOutAt = _clock.UtcNow; stay.CheckedOutBy = _user.UserId;
+            // CRM: the stay counts as a visit with what the guest was charged (rooms, extras, outlet bills, fees; taxes excluded) — Sprint 4.1.
+            var spent = StayMath.R2(folio.Postings.Where(p => p.Kind is PostingKind.Room or PostingKind.Extra or PostingKind.Pos or PostingKind.Fee or PostingKind.Adjustment).Sum(p => p.Amount));
+            stay.Raise(new Osampim.Modules.Crm.Contracts.CustomerActivity(CompanyId, branch, stay.GuestId, Osampim.Modules.Crm.Contracts.ActivityChannels.Stay, stay.Id, null, res.Number,
+                $"Stay in room {room.Number}, {stay.Arrival:d MMM} – {stay.Departure:d MMM yyyy}", spent, _clock.UtcNow));
             room.IsOccupied = false; room.Housekeeping = HousekeepingStatus.Dirty; room.DoNotDisturb = false; room.DndSince = null;
             if (await SettingAsync(branch, "housekeeping.auto_tasks", true, ct)) await HousekeepingService.EnsureTaskAsync(_db, CompanyId, room, Today, HkTaskKind.Departure, ct);
             var stays = await _db.Stays.Where(s => s.ReservationId == res.Id).ToListAsync(ct);

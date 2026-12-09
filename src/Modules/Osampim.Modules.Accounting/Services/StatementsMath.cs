@@ -29,6 +29,7 @@ public static class StatementsMath
         "Fuel" or "MaintenanceCost" => (FlowSection.Operating, "Fuel, repairs and maintenance"),
         "EventExpense" => (FlowSection.Operating, "Event costs"),
         "Bank" => (FlowSection.Operating, "Bank charges and direct receipts"),
+        "Voucher" => (FlowSection.Operating, "Gift vouchers sold and refunded"),
         _ => (FlowSection.Operating, "Other operating receipts and payments"),
     };
 

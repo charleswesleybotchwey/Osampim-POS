@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet, LayoutGrid, Bike, MoreVertical, Printer, Split, Combine, MoveRight, UserRound, ChefHat, Flame, GlassWater } from 'lucide-react'
+import { ArrowLeft, Search, ShoppingCart, PauseCircle, ListOrdered, Percent, Trash2, Ban, RefreshCw, FileText, Wallet, LayoutGrid, Bike, MoreVertical, Printer, Split, Combine, MoveRight, UserRound, ChefHat, Flame, GlassWater, BadgeCheck, Ticket, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
 import { ErrorBox, Loading } from '@/components/ui/page'
@@ -18,7 +18,9 @@ import { useCart, type CartLine } from './store'
 import { computeOrder } from './calc'
 import { useCatalogueSnapshot, usePosConfig } from './usePos'
 import { ORDER_TYPES, type OrderDto, type OrderSummary, type OrderType, type PaymentRequest, type ReceiptDto, type UpsertOrder } from './types'
-import { DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog, RefundDialog, TenderDialog, printReceipt } from './dialogs'
+import { CouponDialog, DiscountDialog, LineDialog, ModifierDialog, OrdersDialog, ReceiptDialog, RefundDialog, TenderDialog, printReceipt } from './dialogs'
+import { GuestLine, GuestPicker } from '@/features/crm/shared'
+import type { GuestCard } from '@/features/crm/types'
 import { DeliveriesDialog, MergeDialog, MoveTableDialog, SplitDialog, TablesView, WaiterDialog, useFloorPlan } from './tables'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DrawerMenu, OpenSessionDialog, useCashSession } from './session'
@@ -31,6 +33,9 @@ export function PosPage() {
   const snapshot = useCatalogueSnapshot()
   const config = usePosConfig()
   const cart = useCart()
+  const onlineNow = useSession((s) => s.online)
+  const guest = useQuery({ queryKey: ['pos-guest', cart.customerId], enabled: !!cart.customerId && onlineNow, staleTime: 60_000,
+    queryFn: () => get<GuestCard>(`/api/crm/guests/card?guestId=${cart.customerId}`) })
 
   const [category, setCategory] = useState<string>('')
   const [search, setSearch] = useState('')
@@ -38,6 +43,8 @@ export function PosPage() {
   const [modifierFor, setModifierFor] = useState<Product | null>(null)
   const [editLine, setEditLine] = useState<CartLine | null>(null)
   const [discountOpen, setDiscountOpen] = useState(false)
+  const [guestOpen, setGuestOpen] = useState(false)
+  const [couponOpen, setCouponOpen] = useState(false)
   const [ordersOpen, setOrdersOpen] = useState(false)
   const [tender, setTender] = useState<OrderDto | null>(null)
   const [receiptId, setReceiptId] = useState<string | null>(null)
@@ -111,6 +118,7 @@ export function PosPage() {
     outletId, localNumber: c.localNumber, type: c.type, priceLevel: c.priceLevel, customerName: c.customerName || null, tableName: c.tableName || null, covers: c.covers,
     tableId: c.type === 'DineIn' ? c.tableId : null, waiterId: c.waiterId, customerPhone: c.customerPhone || null, deliveryAddress: c.deliveryAddress || null, roomNumber: c.roomNumber || null, tabLimit: c.type === 'Tab' ? c.tabLimit : null,
     notes: c.notes || null, discountType: c.discountType, discountValue: c.discountValue, discountReason: c.discountReason || null, openedAt: c.openedAt, version: c.version, isQuotation: c.isQuotation,
+    customerId: c.customerId || null, couponCode: c.couponCode || null,
     lines: c.lines.map((l, i) => ({ id: l.id, productId: l.productId, qty: l.qty, modifierIds: l.modifierIds, notes: l.notes || null, discountType: l.discountType, discountValue: l.discountValue, sortOrder: i, isVoided: l.isVoided || undefined, voidReason: l.voidReason ?? null })),
   } }
 
@@ -326,6 +334,9 @@ export function PosPage() {
                 <Input className="h-9" placeholder={cart.type === 'DineIn' ? (hasTables ? 'Tap the tables button to seat' : 'Table') : cart.type === 'Tab' ? 'Guest name (required for a tab)' : 'Customer (optional)'} value={cart.type === 'DineIn' ? cart.tableName : cart.customerName}
                   onChange={(e) => cart.setMeta(cart.type === 'DineIn' ? { tableName: e.target.value } : { customerName: e.target.value })} />
               )}
+              {has('crm.view') && online && (
+                <Button variant={cart.customerId ? 'secondary' : 'outline'} size="icon" className="h-9 w-9 shrink-0" title="Guest / loyalty member" onClick={() => setGuestOpen(true)}><BadgeCheck /></Button>
+              )}
               <Select className="h-9 w-32 md:hidden" value={cart.type} onChange={(e) => cart.setMeta({ type: e.target.value as OrderType })}>{ORDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select>
               {cart.serverNumber && online && !cart.isQuotation && (
                 <DropdownMenu>
@@ -340,6 +351,9 @@ export function PosPage() {
                 </DropdownMenu>
               )}
             </div>
+            {cart.customerId && (guest.data
+              ? <GuestLine g={guest.data} onClear={() => cart.setMeta({ customerId: null, ...(cart.couponCode ? { couponCode: '', discountType: 'None', discountValue: 0, discountReason: '' } : {}) })} />
+              : <div className="flex items-center justify-between rounded-md border px-2 py-1 text-sm"><span>{cart.customerName || 'Guest'} (offline)</span><button onClick={() => cart.setMeta({ customerId: null })}><X className="h-4 w-4" /></button></div>)}
             {cart.type === 'Delivery' && (
               <div className="grid grid-cols-[8rem_1fr] gap-2">
                 <Input className="h-9" inputMode="tel" placeholder="Phone" value={cart.customerPhone} onChange={(e) => cart.setMeta({ customerPhone: e.target.value })} />
@@ -380,7 +394,10 @@ export function PosPage() {
           </div>
           <div className="space-y-1 border-t p-3 text-sm">
             <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span className="tabular-nums">{formatMoney(totals.subtotal)}</span></div>
-            {totals.discountAmount > 0 && <div className="flex justify-between text-success"><span>Discount {cart.discountType === 'Percent' ? `${cart.discountValue}%` : ''}</span><span className="tabular-nums">−{formatMoney(totals.discountAmount)}</span></div>}
+            {totals.discountAmount > 0 && <div className="flex items-center justify-between text-success"><span>{cart.couponCode ? <>Coupon {cart.couponCode} <button className="ml-1 align-middle text-muted-foreground" title="Remove the coupon" onClick={() => cart.setMeta({ couponCode: '', discountType: 'None', discountValue: 0, discountReason: '' })}><X className="inline h-3.5 w-3.5" /></button></> : <>Discount {cart.discountType === 'Percent' ? `${cart.discountValue}%` : ''}</>}</span><span className="tabular-nums">−{formatMoney(totals.discountAmount)}</span></div>}
+            {!cart.couponCode && online && !cart.isQuotation && shown.length > 0 && cart.discountType === 'None' && (
+              <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setCouponOpen(true)}><Ticket className="h-3.5 w-3.5" /> Add a coupon</button>
+            )}
             {totals.serviceChargeAmount > 0 && <div className="flex justify-between text-muted-foreground"><span>Service charge</span><span className="tabular-nums">{formatMoney(totals.serviceChargeAmount)}</span></div>}
             {totals.taxLines.map((t) => <div key={t.code} className="flex justify-between text-xs text-muted-foreground"><span>{t.name} {(t.rate * 100).toFixed(1)}%{config.data?.pricesIncludeTax ? ' incl.' : ''}</span><span className="tabular-nums">{formatMoney(t.amount)}</span></div>)}
             <div className="flex justify-between pt-1 text-xl font-semibold"><span>Total</span><span className="tabular-nums">{formatMoney(totals.total)}</span></div>
@@ -392,7 +409,7 @@ export function PosPage() {
             </div>
           )}
           <div className={cn('grid gap-2 border-t p-2', has('sales.quotations') ? 'grid-cols-5' : 'grid-cols-4')}>
-            <Button variant="outline" onClick={() => setDiscountOpen(true)} disabled={!canDiscount || shown.length === 0} title="Discount"><Percent /></Button>
+            <Button variant="outline" onClick={() => setDiscountOpen(true)} disabled={!canDiscount || shown.length === 0 || !!cart.couponCode} title="Discount"><Percent /></Button>
             <Button variant="outline" onClick={() => hold.mutate()} disabled={shown.length === 0 || cart.isQuotation} loading={hold.isPending} title="Hold"><PauseCircle /></Button>
             {has('sales.quotations') && <Button variant={cart.isQuotation ? 'secondary' : 'outline'} onClick={() => cart.setMeta({ isQuotation: !cart.isQuotation })} disabled={!!cart.serverNumber && !cart.isQuotation} title="Quotation"><FileText /></Button>}
             <Button variant="outline" onClick={clear} disabled={shown.length === 0 && !cart.serverNumber && !cart.queued} title={cart.serverNumber || cart.queued ? 'Void' : 'Clear'}>{cart.serverNumber || cart.queued ? <Ban /> : <Trash2 />}</Button>
@@ -421,6 +438,10 @@ export function PosPage() {
         if (o.status === 'Held') { try { await post(`/api/orders/${o.id}/resume`) } catch (e) { toast.error((e as Error).message); return } }
         cart.loadFromOrder(o); setPane('cart')
       }} />
+      <GuestPicker open={guestOpen} onClose={() => setGuestOpen(false)} title="Guest on this bill"
+        onPick={(g: GuestCard) => { cart.setMeta({ customerId: g.id, customerName: cart.customerName || g.fullName }); qc.setQueryData(['pos-guest', g.id], g) }} />
+      <CouponDialog open={couponOpen} subtotal={totals.subtotal} guestId={cart.customerId} onClose={() => setCouponOpen(false)}
+        onApply={(code, discount, reason) => { cart.setMeta({ couponCode: code, discountType: 'Amount', discountValue: discount, discountReason: reason }); setCouponOpen(false) }} />
       <TenderDialog order={tender} paying={pay.isPending} error={pay.error} onClose={() => setTender(null)} onPay={(payments) => pay.mutate(payments)} />
       <ReceiptDialog orderId={receiptId} cfg={config.data} autoPrint={receiptId === cart.orderId} onRefund={(o) => { setReceiptId(null); setRefundOrder(o) }} onDone={() => { const wasCurrent = receiptId === cart.orderId; setReceiptId(null); if (wasCurrent) cart.newOrder(config.data?.terminalCode); searchRef.current?.focus() }} />
       <ReceiptDialog orderId={null} receipt={localReceiptDto} cfg={config.data} autoPrint onDone={() => { setLocalReceipt(null); cart.newOrder(config.data?.terminalCode); searchRef.current?.focus() }} />

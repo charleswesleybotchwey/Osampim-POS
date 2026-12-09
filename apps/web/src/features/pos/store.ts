@@ -19,6 +19,10 @@ interface CartState {
   type: OrderType
   priceLevel: PriceLevel
   customerName: string
+  /** The guest's CRM profile (loyalty points, visit history); null for an anonymous bill. */
+  customerId: string | null
+  /** Coupon giving the order discount; the server checks it each time the bill is saved. */
+  couponCode: string
   tableName: string
   tableId: string | null
   covers: number
@@ -46,7 +50,7 @@ interface CartState {
   removeLine: (lineId: string) => void
   voidLine: (lineId: string, reason: string) => void
   setLine: (lineId: string, patch: Partial<CartLine>) => void
-  setMeta: (patch: Partial<Pick<CartState, 'type' | 'priceLevel' | 'customerName' | 'tableName' | 'tableId' | 'covers' | 'waiterId' | 'customerPhone' | 'deliveryAddress' | 'roomNumber' | 'notes' | 'discountType' | 'discountValue' | 'discountReason' | 'isQuotation' | 'tabLimit'>>) => void
+  setMeta: (patch: Partial<Pick<CartState, 'type' | 'priceLevel' | 'customerName' | 'customerId' | 'couponCode' | 'tableName' | 'tableId' | 'covers' | 'waiterId' | 'customerPhone' | 'deliveryAddress' | 'roomNumber' | 'notes' | 'discountType' | 'discountValue' | 'discountReason' | 'isQuotation' | 'tabLimit'>>) => void
   loadFromOrder: (o: OrderDto) => void
   markSaved: (o: OrderDto) => void
   /** The save went to the outbox: nothing to re-send, but the server number/version are not known yet. */
@@ -61,13 +65,13 @@ export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
       orderId: uuid(), localSeq: 1, localNumber: null, serverNumber: null, version: null, openedAt: new Date(deviceNow()).toISOString(),
-      type: 'Retail', priceLevel: 'Regular', customerName: '', tableName: '', tableId: null, covers: 0, waiterId: null, customerPhone: '', deliveryAddress: '', roomNumber: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, tabLimit: null, lines: [], dirty: false, queued: false, amountPaid: 0,
+      type: 'Retail', priceLevel: 'Regular', customerName: '', customerId: null, couponCode: '', tableName: '', tableId: null, covers: 0, waiterId: null, customerPhone: '', deliveryAddress: '', roomNumber: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, tabLimit: null, lines: [], dirty: false, queued: false, amountPaid: 0,
 
       newOrder: (terminalCode) => {
         const seq = get().localSeq
         set({
           orderId: uuid(), localSeq: seq + 1, localNumber: terminalCode ? `${terminalCode}-${String(seq).padStart(6, '0')}` : null, serverNumber: null, version: null,
-          openedAt: new Date(deviceNow()).toISOString(), type: get().type, priceLevel: 'Regular', customerName: '', tableName: '', tableId: null, covers: 0, waiterId: null, customerPhone: '', deliveryAddress: '', roomNumber: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, tabLimit: null, lines: [], dirty: false, queued: false, amountPaid: 0,
+          openedAt: new Date(deviceNow()).toISOString(), type: get().type, priceLevel: 'Regular', customerName: '', customerId: null, couponCode: '', tableName: '', tableId: null, covers: 0, waiterId: null, customerPhone: '', deliveryAddress: '', roomNumber: '', notes: '', discountType: 'None', discountValue: 0, discountReason: '', isQuotation: false, tabLimit: null, lines: [], dirty: false, queued: false, amountPaid: 0,
         })
       },
       addProduct: (p, price, modifiers) => {
@@ -85,13 +89,15 @@ export const useCart = create<CartState>()(
       setMeta: (patch) => set({ ...patch, dirty: true }),
       loadFromOrder: (o) => set({
         orderId: o.id, localNumber: o.localNumber ?? null, serverNumber: o.number, version: o.version, openedAt: o.openedAt, type: o.type, priceLevel: o.priceLevel,
-        customerName: o.customerName ?? '', tableName: o.tableName ?? '', tableId: o.tableId ?? null, covers: o.covers, waiterId: o.waiterId ?? null, customerPhone: o.customerPhone ?? '', deliveryAddress: o.deliveryAddress ?? '', roomNumber: o.roomNumber ?? '', notes: o.notes ?? '', discountType: o.discountType, discountValue: o.discountValue, discountReason: o.discountReason ?? '', isQuotation: o.status === 'Quotation', tabLimit: o.tabLimit ?? null,
+        customerName: o.customerName ?? '', customerId: o.customerId ?? null, couponCode: o.couponCode ?? '', tableName: o.tableName ?? '', tableId: o.tableId ?? null, covers: o.covers, waiterId: o.waiterId ?? null, customerPhone: o.customerPhone ?? '', deliveryAddress: o.deliveryAddress ?? '', roomNumber: o.roomNumber ?? '', notes: o.notes ?? '', discountType: o.discountType, discountValue: o.discountValue, discountReason: o.discountReason ?? '', isQuotation: o.status === 'Quotation', tabLimit: o.tabLimit ?? null,
         lines: o.lines.filter((l) => !l.isVoided).map((l) => ({ id: l.id, productId: l.productId, name: l.name, unitPrice: l.unitPrice, priceLevel: l.priceLevel, qty: l.qty, modifierIds: l.modifiers.map((m) => m.modifierId), modifiers: l.modifiers, notes: l.notes ?? '', discountType: l.discountType, discountValue: l.discountValue, taxExempt: l.taxExempt, station: l.station, sentQty: l.sentQty ?? 0, promoName: l.promoName, compReason: l.compReason })),
         dirty: false, queued: false, amountPaid: o.amountPaid,
       }),
       // The server decides happy-hour prices, comps and what the kitchen has; voided lines leave the cart once saved.
       markSaved: (o) => set({
         serverNumber: o.number, version: o.version, dirty: false, amountPaid: o.amountPaid,
+        // A coupon's discount is worked out by the server (it may change with the bill).
+        ...(o.couponCode ? { couponCode: o.couponCode, discountType: o.discountType, discountValue: o.discountValue, discountReason: o.discountReason ?? '' } : {}),
         lines: get().lines.flatMap((l) => {
           const s = o.lines.find((x) => x.id === l.id)
           if (!s) return l.isVoided ? [] : [l]

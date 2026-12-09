@@ -139,3 +139,6 @@ assert again["closed"] and r2(again["history"][0]["netProfit"]) == r2(expected -
 tbal = tb()
 assert r2(tbal["totalDebit"]) == r2(tbal["totalCredit"])
 print("statements smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-crm.py"), run_name="__main__")

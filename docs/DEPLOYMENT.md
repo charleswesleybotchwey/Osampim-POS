@@ -93,3 +93,20 @@ latency, which is fine for this app.
 - Keep the generated keys (`appsettings.Production.json` on Windows, `.env` on the cloud server) private and
   backed up with the data: without the database password a backup cannot be restored onto the same install.
 - Test a restore once before going live.
+
+---
+
+## Guest messages (SMS, WhatsApp, e-mail) — Sprint 4.1
+
+Campaigns and birthday greetings only go to guests who agreed to the channel. The providers are set in the server configuration (`appsettings.Production.json` on Windows, `.env` on the cloud server — use `__` instead of `:` in environment variables), never in the database:
+
+```json
+"Messaging": {
+  "Smtp": { "Host": "smtp.gmail.com", "Port": 587, "User": "hotel@example.com", "Password": "app-password", "From": "Osampim Lodge <hotel@example.com>", "EnableSsl": true },
+  "Sms": { "Url": "https://sms.arkesel.com/api/v2/sms/send", "ApiKey": "…", "AuthHeader": "api-key", "Sender": "OSAMPIM" },
+  "WhatsApp": { "Url": "https://your-gateway.example/whatsapp/send", "ApiKey": "…", "AuthHeader": "Authorization", "Body": "{\"to\":\"{to}\",\"message\":\"{message}\"}" }
+}
+```
+
+`Body` is the JSON the gateway expects, with `{to}` (international form, e.g. 233244…), `{message}` and `{sender}`; the SMS default suits Arkesel v2. Under Settings → System set `crm.messaging.sender_name` (the hotel's name in messages) and `crm.messaging.public_url` (this server's public address, for the unsubscribe link). `crm.messaging.mode` = `simulate` marks messages sent without sending (for training), `off` holds them.
+

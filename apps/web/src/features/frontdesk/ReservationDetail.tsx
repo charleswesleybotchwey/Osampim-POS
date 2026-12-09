@@ -18,6 +18,7 @@ import { useRooms } from './hooks'
 import { DEPOSIT_LABEL, KIND_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_VARIANT, fmtDay, todayIso, type DepositMethod, type Reservation } from './types'
 import { printConfirmation } from './print'
 import { CheckInDialog } from './CheckInDialog'
+import { GuestInsight } from '@/features/crm/GuestInsight'
 import { FolioDialog } from './FolioDialog'
 import type { Stay } from './office'
 
@@ -74,6 +75,7 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg bg-muted p-3 text-sm"><div className="text-xs text-muted-foreground">Guest</div><div className="font-medium">{r.guest.fullName}{r.guest.isVip && ' ★'}</div><div className="text-muted-foreground">{[r.guest.phone, r.guest.email].filter(Boolean).join(' · ')}</div>{r.corporateName && <div>{r.corporateName}</div>}{r.groupName && <div>Group: {r.groupName}</div>}</div>
+              <GuestInsight guestId={r.guest.id} from={r.arrival} to={r.departure} />
               <div className="rounded-lg bg-muted p-3 text-sm"><div className="text-xs text-muted-foreground">Stay</div><div className="font-medium">{fmtDay(r.arrival, { weekday: 'short', day: 'numeric', month: 'short' })} → {fmtDay(r.departure, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</div><div className="text-muted-foreground">{r.nights} night{r.nights === 1 ? '' : 's'}{r.eta ? ` · ETA ${r.eta.slice(0, 5)}` : ''}</div></div>
               <div className="rounded-lg bg-muted p-3 text-sm"><div className="text-xs text-muted-foreground">Money</div><div className="font-medium">{formatMoney(r.totalAmount)} rooms</div><div className="text-muted-foreground">Deposit {formatMoney(r.depositBalance)} of {formatMoney(r.depositRequired)}</div>{retained > 0 && <div className="text-destructive">{r.status === 'Cancelled' ? 'Cancellation' : 'No-show'} fee {formatMoney(retained)}</div>}</div>
             </div>

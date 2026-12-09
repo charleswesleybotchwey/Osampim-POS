@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Plus, Printer, Trash2, CalendarCheck, FileText, Ban, Receipt } from 'lucide-react'
+import { Plus, Printer, Trash2, CalendarCheck, FileText, Ban, Receipt, BadgeCheck } from 'lucide-react'
 import { get, post, put } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
@@ -14,6 +14,9 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { StatusBadge, fmtDate, fmtShort, fmtSpan, fromLocalInput, money, printEvent, toLocalInput, usePackages, useSettings, useVenues } from './shared'
 import { CATEGORIES, KINDS, type Availability, type Dashboard, type EventDetail, type EventKind, type EventSummary, type LineCategory, type MoneyAccount } from './types'
+import { GuestLine, GuestPicker } from '@/features/crm/shared'
+import { GuestInsight } from '@/features/crm/GuestInsight'
+import type { GuestCard } from '@/features/crm/types'
 
 export function EventsOverviewPage() {
   const q = useQuery({ queryKey: ['ev-dashboard'], queryFn: () => get<Dashboard>('/api/events/dashboard') })
@@ -90,6 +93,7 @@ export function EventEditor({ id, onClose, onSaved, defaults }: { id: string | n
   const existing = useQuery({ queryKey: ['event', id], enabled: !!id, queryFn: () => get<EventDetail>(`/api/events/${id}`) })
   const venues = useVenues(); const packages = usePackages(); const settings = useSettings()
   const [eventId] = useState(() => id ?? crypto.randomUUID())
+  const has = useSession((s) => s.has)
   const start0 = defaults?.start ?? (() => { const d = new Date(); d.setDate(d.getDate() + 30); d.setHours(10, 0, 0, 0); return toLocalInput(d.toISOString()) })()
   const end0 = toLocalInput(new Date(new Date(fromLocalInput(start0)).getTime() + 8 * 3600_000).toISOString())
   const [f, setF] = useState({ title: '', kind: 'Wedding' as EventKind, clientName: '', clientPhone: '', clientEmail: '', clientCompany: '', clientTin: '', guests: '100', startAt: start0, endAt: end0,
@@ -97,6 +101,7 @@ export function EventEditor({ id, onClose, onSaved, defaults }: { id: string | n
   const [venueRows, setVenueRows] = useState<VenueRow[]>(defaults ? [{ venueId: defaults.venueId, startAt: start0, endAt: end0, layout: '' }] : [])
   const [lines, setLines] = useState<LineRow[]>([])
   const [staff, setStaff] = useState<StaffRow[]>([])
+  const [guest, setGuest] = useState<GuestCard | null>(null); const [guestId, setGuestId] = useState<string | null>(null); const [pickGuest, setPickGuest] = useState(false)
   const [loaded, setLoaded] = useState(!id)
   useEffect(() => {
     const e = existing.data; if (!e || loaded) return
@@ -106,6 +111,7 @@ export function EventEditor({ id, onClose, onSaved, defaults }: { id: string | n
     setVenueRows(e.venueBookings.map((v) => ({ venueId: v.venueId, startAt: toLocalInput(v.startAt), endAt: toLocalInput(v.endAt), layout: v.layout ?? '' })))
     setLines(e.lines.map((l) => ({ category: l.category, description: l.description, qty: String(l.qty), unitPrice: String(l.unitPrice), perGuest: l.perGuest })))
     setStaff(e.staff.map((s) => ({ name: s.name, role: s.role, hours: String(s.hours), cost: String(s.cost) })))
+    setGuestId(e.guestId ?? null)
     setLoaded(true)
   }, [existing.data, loaded])
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
@@ -133,7 +139,7 @@ export function EventEditor({ id, onClose, onSaved, defaults }: { id: string | n
       guests, startAt: fromLocalInput(f.startAt), endAt: fromLocalInput(f.endAt), notes: f.notes || null, packageId: f.packageId || null, discount: Number(f.discount) || 0,
       venues: venueRows.map((v) => ({ venueId: v.venueId, startAt: fromLocalInput(v.startAt), endAt: fromLocalInput(v.endAt), layout: v.layout || null })),
       lines: lines.map((l) => ({ category: l.category, description: l.description, qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, perGuest: l.perGuest })),
-      staff: staff.map((s) => ({ name: s.name, role: s.role, userId: null, hours: Number(s.hours) || 0, cost: Number(s.cost) || 0 })), instalments: null }),
+      staff: staff.map((s) => ({ name: s.name, role: s.role, userId: null, hours: Number(s.hours) || 0, cost: Number(s.cost) || 0 })), instalments: null, guestId }),
     onSuccess: (e) => { toast.success(`${e.summary.number} saved`); qc.invalidateQueries({ queryKey: ['events'] }); qc.invalidateQueries({ queryKey: ['event', e.summary.id] }); qc.invalidateQueries({ queryKey: ['ev-calendar'] }); onSaved(e.summary.id) },
     onError: (e) => toast.error(e.message),
   })
@@ -142,18 +148,22 @@ export function EventEditor({ id, onClose, onSaved, defaults }: { id: string | n
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={id ? `Edit ${existing.data?.summary.number ?? ''}` : 'New event enquiry'} className="max-w-4xl">
+        <GuestPicker open={pickGuest} onClose={() => setPickGuest(false)} title="Client's guest profile" onPick={(g) => {
+          setGuest(g); setGuestId(g.id); set({ clientName: f.clientName || g.fullName, clientPhone: f.clientPhone || (g.phone && !g.phone.includes('*') ? g.phone : ''), clientEmail: f.clientEmail || (g.email && !g.email.includes('*') ? g.email : '') }) }} />
         <form className="min-w-0 space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-4">
             <Field label="Event" className="sm:col-span-2"><Input value={f.title} onChange={(e) => set({ title: e.target.value })} required placeholder="Mensah–Owusu wedding reception" /></Field>
             <Field label="Kind"><Select value={f.kind} onChange={(e) => set({ kind: e.target.value as EventKind })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</Select></Field>
             <Field label="Guests"><Input type="number" min={1} value={f.guests} onChange={(e) => set({ guests: e.target.value })} required /></Field>
-            <Field label="Client"><Input value={f.clientName} onChange={(e) => set({ clientName: e.target.value })} required /></Field>
+            <Field label="Client"><div className="flex gap-1"><Input value={f.clientName} onChange={(e) => set({ clientName: e.target.value })} required />
+              {has('crm.view') && <Button type="button" variant={guestId ? 'secondary' : 'outline'} size="icon" className="shrink-0" title={guestId ? 'Linked to the guest profile' : 'Link to a guest profile (visits, spend, points)'} onClick={() => setPickGuest(true)}><BadgeCheck /></Button>}</div></Field>
             <Field label="Company"><Input value={f.clientCompany} onChange={(e) => set({ clientCompany: e.target.value })} /></Field>
             <Field label="Phone"><Input value={f.clientPhone} onChange={(e) => set({ clientPhone: e.target.value })} /></Field>
             <Field label="Email"><Input type="email" value={f.clientEmail} onChange={(e) => set({ clientEmail: e.target.value })} /></Field>
             <Field label="Starts"><Input type="datetime-local" value={f.startAt} onChange={(e) => set({ startAt: e.target.value })} required /></Field>
             <Field label="Ends"><Input type="datetime-local" value={f.endAt} onChange={(e) => set({ endAt: e.target.value })} required /></Field>
             <Field label="TIN (invoices)"><Input value={f.clientTin} onChange={(e) => set({ clientTin: e.target.value })} /></Field>
+            {guestId && <div className="sm:col-span-4">{guest ? <GuestLine g={guest} onClear={() => { setGuestId(null); setGuest(null) }} /> : <GuestInsight guestId={guestId} />}</div>}
             <Field label="Package"><Select value={f.packageId} onChange={(e) => applyPackage(e.target.value)}><option value="">None</option>{(packages.data ?? []).filter((p) => p.isActive).map((p) => <option key={p.id} value={p.id}>{p.name} · {money(p.pricePerGuest)}/guest</option>)}</Select></Field>
           </div>
 

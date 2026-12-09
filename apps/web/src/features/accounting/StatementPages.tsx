@@ -312,7 +312,7 @@ export function BudgetsPage() {
 // ================= cost centres =================
 
 const SOURCES = ['FrontOffice', 'Sales', 'Refund', 'CashSession', 'Stock', 'GRN', 'Bill', 'BillPayment', 'BillVoid', 'DebitNote', 'EventInvoice', 'EventPayment', 'EventExpense', 'EventCancellation',
-  'MaintenanceCost', 'Fuel', 'Depreciation', 'AssetAcquisition', 'AssetDisposal', 'VendorStatement', 'VendorSettlement', 'Payroll', 'PayrollPayment', 'StaffLoan', 'PettyCash', 'PettyCashTopUp', 'Bank']
+  'MaintenanceCost', 'Fuel', 'Depreciation', 'AssetAcquisition', 'AssetDisposal', 'VendorStatement', 'VendorSettlement', 'Payroll', 'PayrollPayment', 'StaffLoan', 'PettyCash', 'PettyCashTopUp', 'Bank', 'Loyalty', 'Voucher']
 
 export function CostCentresPage() {
   const can = useSession((s) => s.has)('accounting.chart.manage')

@@ -24,6 +24,7 @@ export interface EventDetail {
   pricesIncludeTax: boolean; subtotal: number; discount: number; net: number; taxes: { code: string; name: string; rate: number; amount: number }[]; taxTotal: number
   quoteValidUntil: string | null; quotedAt: string | null; confirmedAt: string | null; invoicedAt: string | null; cancelledReason: string | null; cancellationFee: number; createdByName: string
   venueBookings: EventVenue[]; lines: EventLine[]; staff: EventStaff[]; instalments: Instalment[]; payments: Payment[]; expenses: Expense[]; profit: Profit
+  guestId?: string | null
 }
 export interface CalendarEntry { eventId: string; number: string; title: string; status: EventStatus; venueId: string; venue: string; startAt: string; endAt: string; guests: number; clientName: string }
 export interface Availability { venueId: string; venue: string; free: boolean; clashWith: string | null; suggestedCharge: number; capacitySeated: number; capacityStanding: number }

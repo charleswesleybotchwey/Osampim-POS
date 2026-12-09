@@ -45,6 +45,12 @@ import { TicketsPage } from '@/features/maintenance/TicketsPage'
 import { AssetsPage } from '@/features/maintenance/AssetPages'
 import { MetersPage, OverviewPage as MaintenanceOverviewPage, PreventivePage } from '@/features/maintenance/PlanningPages'
 import { EventsLayout } from '@/features/events/shared'
+import { CrmLayout } from '@/features/crm/shared'
+import { GuestsPage as CrmGuestsPage } from '@/features/crm/GuestsPage'
+import { LoyaltyPage } from '@/features/crm/LoyaltyPage'
+import { VouchersPage } from '@/features/crm/VouchersPage'
+import { FeedbackPage } from '@/features/crm/FeedbackPage'
+import { CampaignsPage } from '@/features/crm/CampaignsPage'
 import { BookingsPage, EventsOverviewPage } from '@/features/events/BookingPages'
 import { EventCalendarPage, EventSetupPage } from '@/features/events/CalendarSetupPages'
 import { MaintenanceHome } from '@/features/maintenance/Home'
@@ -240,6 +246,23 @@ export const router = createBrowserRouter([
                     { path: 'meters', element: <MetersPage /> },
                   ] },
                   { element: <RequirePermission permission="assets.view" />, children: [{ path: 'assets', element: <AssetsPage /> }] },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="crm.view" />,
+            children: [
+              {
+                path: '/crm',
+                element: <CrmLayout />,
+                children: [
+                  { index: true, element: <Navigate to="guests" replace /> },
+                  { path: 'guests', element: <CrmGuestsPage /> },
+                  { path: 'loyalty', element: <LoyaltyPage /> },
+                  { path: 'vouchers', element: <VouchersPage /> },
+                  { path: 'feedback', element: <FeedbackPage /> },
+                  { element: <RequirePermission permission="crm.campaigns.send" />, children: [{ path: 'campaigns', element: <CampaignsPage /> }] },
                 ],
               },
             ],

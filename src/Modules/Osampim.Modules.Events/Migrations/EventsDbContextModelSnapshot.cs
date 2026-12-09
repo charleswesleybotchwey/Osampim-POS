@@ -295,6 +295,10 @@ namespace Osampim.Modules.Events.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("total");
 
+                    b.Property<Guid?>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -313,6 +317,9 @@ namespace Osampim.Modules.Events.Migrations
 
                     b.HasIndex("BranchId", "Status")
                         .HasDatabaseName("ix_events_branch_id_status");
+
+                    b.HasIndex("GuestId")
+                        .HasDatabaseName("ix_events_guest_id");
 
                     b.ToTable("events", "events");
                 });

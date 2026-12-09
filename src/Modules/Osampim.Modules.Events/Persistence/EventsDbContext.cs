@@ -60,6 +60,7 @@ public sealed class EventsDbContext : ModuleDbContext
             b.Property(x => x.ClientEmail).HasMaxLength(128);
             b.Property(x => x.ClientCompany).HasMaxLength(128);
             b.Property(x => x.ClientTin).HasMaxLength(32);
+            b.HasIndex(x => x.GuestId);
             b.Property(x => x.Notes).HasMaxLength(2048);
             b.Property(x => x.InvoiceNumber).HasMaxLength(24);
             b.Property(x => x.CancelledReason).HasMaxLength(256);

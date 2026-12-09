@@ -275,6 +275,39 @@ New accounts: 1130 Event receivables (`event_receivable`), 1510 Accumulated depr
 | POST | /year-end/{year}/close | accounting.periods.manage | after the year has ended, with no drafts and earlier years closed: per-branch closing journal (source YearEnd, 31 Dec, YE{year}) moving income and expenses to retained earnings, all 12 months locked |
 | POST | /year-end/{year}/reopen | accounting.periods.manage | `{reason}`; refused while a later year is closed; reverses the closing journals (YearEndReopen) and reopens December |
 
+#### Sprint 4.1 — CRM & loyalty (`/api/crm`)
+
+The guest record stays with the front desk (`IGuestDirectory` in FrontDesk.Contracts); CRM keeps one profile per guest (same id) with loyalty, preferences, consent and history. Floor staff (`crm.view` without `crm.manage`) see phone numbers and e-mails masked.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /guests?search=&tierId=&members=&sort=spend\|points\|visits&take= | crm.view | cards: tier, membership number, points and their GH₵ value, visits, spend, last visit, preferences; search covers name, phone (any format), e-mail and membership number |
+| GET | /guests/card?guestId= \| ?member= | crm.view | the POS/front-desk card |
+| GET | /guests/{id} | crm.view | 360° view: contact, consent, points ledger, activity (stays, bills, events, refunds), bookings, vouchers, feedback, messages, next tier and spend to reach it, points expiring in 60 days, possible duplicates (same phone or e-mail) |
+| POST, PUT | /guests · /guests/{id} | crm.manage | `{fullName, phone, email, nationality, address, corporateAccountId, notes, birthday, anniversary, preferences (comma list), crmNotes, enrol?, consent?{email, sms, whatsApp, source}}`; a new guest whose phone or e-mail is on file is refused (409) |
+| POST | /guests/quick | sales.sell | `{fullName, phone, email, enrol, consentSms, consentWhatsApp, consentEmail}` from the till; same duplicate check |
+| POST | /guests/{id}/consent · /enrol | crm.manage | consent needs its source (registration card, phone…); opting in lifts an unsubscribe; enrolment gives an MBR- number (and the welcome points) |
+| POST | /guests/{id}/tier · /points | crm.loyalty.manage | `{tierId?, reason}` fixes a tier (null follows spend again); `{id, points, reason}` adds (bonus lot) or takes away points, journalled |
+| GET | /loyalty/settings · /loyalty/dashboard | crm.view | members, points outstanding and their liability, earned/used in 30 days, expiring in 60, repeat rate, tiers, best guests, birthdays and anniversaries in 14 days |
+| GET, POST, PUT | /tiers · /tiers/{id} | crm.view / crm.loyalty.manage | `{name, rank, minSpend (12-month), earnMultiplier, isVip, benefits, color, isActive}`; ranks unique among active tiers; VIP tiers set the front-desk VIP flag |
+| POST | /upkeep | crm.loyalty.manage | expires points and vouchers past their date, moves tiers, queues today's birthday/anniversary greetings (also runs hourly) |
+| GET | /vouchers?status=&search= · /vouchers/lookup?code= · /vouchers/{id} | crm.view | codes GV-XXXX-XXXX (typed with or without dashes) |
+| POST | /vouchers | crm.loyalty.manage | `{id, kind: Gift\|Promotional, value, price, paidFromAccountId, guestId?, issuedToName?, expiresOn?, note?}`: gift → Dr money (and the discount to loyalty cost) / Cr 2310; promotional → Dr 6160 / Cr 2310 |
+| POST | /vouchers/{id}/cancel | crm.loyalty.manage | `{reason, refundFromAccountId}` unused vouchers only; reverses the issue |
+| GET, POST, PUT | /coupons · /coupons/{id} | crm.view / crm.loyalty.manage | `{code, description, discountType: Percent\|Amount, discountValue, minSpend, maxDiscount?, validFrom?, validTo?, usageLimit?, perGuestLimit?, membersOnly, isActive}` |
+| POST | /coupons/check | crm.view | `{code, guestId?, subtotal}` → discount or the reason it cannot be used |
+| GET | /feedback?status=&kind=&department=&open=&search= · /feedback/{id} | crm.view | staff without crm.manage see what they logged |
+| POST | /feedback | crm.view | `{id, kind: Compliment\|Complaint\|Suggestion\|Survey, channel, department, rating 1–5?, subject, details?, reference?, guestId?, guestName?, contact?}`; FB- number; complaints due within `crm.feedback.response_hours`; compliments close at once |
+| POST | /feedback/{id}/assign · /resolve | crm.manage | `{userId?, status?}`; `{resolution, goodwillVoucher? (needs crm.loyalty.manage), close}` |
+| GET | /feedback/dashboard · /feedback/departments · /staff | crm.manage / crm.view / crm.manage | |
+| GET, POST, PUT | /campaigns · /campaigns/{id} | crm.campaigns.send | `{name, kind: Manual\|Birthday\|Anniversary, channel: Sms\|WhatsApp\|Email, subject?, body ({first_name} {name} {points} {points_value} {tier} {membership} {hotel} {unsubscribe}), audience?{tierId, membersOnly, lastVisitWithinDays, noVisitForDays, minSpend, birthdayMonth, preference}}` |
+| GET | /campaigns/{id}/preview | crm.campaigns.send | matching, reachable (consented with an address), no consent, no address, sample names, the message as the first guest gets it |
+| POST | /campaigns/{id}/send · /on · /off · /test | crm.campaigns.send | send queues one message per consenting guest, once; greetings are switched on/off; `/test {to}` sends to your own address |
+| GET, POST | /messages?campaignId=&status= · /messages/{id}/retry · /messages/send-now · /messaging/status | crm.manage / crm.campaigns.send | |
+| GET | /api/public/crm/unsubscribe?t= | anonymous | the link in marketing e-mails; stops all marketing to the guest |
+
+POS (`/api/orders`): `customerId` and `couponCode` on the bill (the coupon sets the bill discount, re-checked on every save, no discount right needed); payment methods `Points` (members on the bill; amount in GH₵, whole points rounded up; from `crm.loyalty.min_redeem`) and `Voucher` (`reference` = code); neither can pay more than is due or carry a tip; reversing such a payment gives the points or voucher balance back. Bills with a guest raise `CustomerActivity` (Crm.Contracts) when paid (spend excludes room charges, points, vouchers and complimentary) and when refunded; check-out and event invoices raise it too (events have `guestId`). New accounts 2330 Loyalty points outstanding (`loyalty_liability`, `pay.Points`), 4270 Expired vouchers (`revenue.breakage`), 6160 Loyalty and promotions (`loyalty_cost`).
+
 ### Sprint 1.1 — Catalogue & POS
 
 | Method | Path | Permission | Notes |
@@ -336,5 +369,5 @@ All posting endpoints take a client `id` and are idempotent. Concurrent changes 
 | 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |
-| 4.x | /crm, /public | guests, loyalty, vouchers, campaigns; public booking & QR ordering (separate anonymous surface with its own rate limits) |
+| 4.2 | /public | public booking & QR ordering (separate anonymous surface with its own rate limits) |
 | 5.x | /intelligence, /branches/consolidated | assistant queries, forecasts; consolidated reports; public API keys |

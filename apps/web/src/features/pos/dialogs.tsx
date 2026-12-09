@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2, CloudOff, BedDouble, Ban, ChefHat } from 'lucide-react'
+import { Delete, Printer, Banknote, Smartphone, CreditCard, Landmark, Gift, Trash2, CloudOff, BedDouble, Ban, ChefHat, Star, Ticket } from 'lucide-react'
+import type { GuestCard, Voucher } from '@/features/crm/types'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
@@ -162,7 +163,10 @@ const METHODS: { method: PaymentMethod; label: string; icon: typeof Banknote; pe
   { method: 'BankTransfer', label: 'Transfer', icon: Landmark },
   { method: 'RoomCharge', label: 'Charge to room', icon: BedDouble, permission: 'sales.room_charge' },
   { method: 'Complimentary', label: 'Complimentary', icon: Gift, permission: 'sales.complimentary' },
+  { method: 'Points', label: 'Points', icon: Star },
+  { method: 'Voucher', label: 'Voucher', icon: Ticket },
 ]
+const methodLabel = (m: PaymentMethod) => (m === 'RoomCharge' ? 'Room charge' : m === 'Points' ? 'Loyalty points' : m)
 
 function Keypad({ onKey }: { onKey: (k: string) => void }) {
   return (
@@ -187,21 +191,34 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   const [roomSearch, setRoomSearch] = useState('')
   const [room, setRoom] = useState<ChargeableRoom | null>(null)
   const rooms = useQuery({ queryKey: ['pos-rooms'], enabled: !!order && method === 'RoomCharge' && online, staleTime: 15_000, queryFn: () => get<ChargeableRoom[]>('/api/pos/rooms') })
+  // Loyalty: the member on the bill and the voucher typed in (both checked again by the server when paying).
+  const member = useQuery({ queryKey: ['pos-guest', order?.customerId], enabled: !!order?.customerId && online, staleTime: 15_000, queryFn: () => get<GuestCard>(`/api/crm/guests/card?guestId=${order!.customerId}`) })
+  const [voucher, setVoucher] = useState<Voucher | null>(null)
+  const lookup = useMutation({ mutationFn: (code: string) => get<Voucher>(`/api/crm/vouchers/lookup?code=${encodeURIComponent(code)}`), onSuccess: setVoucher, onError: (e) => { setVoucher(null); toast.error(e.message) } })
   const due = order ? round2(order.total - order.amountPaid) : 0
   const queuedTotal = round2(queued.reduce((s, p) => s + p.amount, 0))
   const remaining = round2(due - queuedTotal)
-  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setTip(''); setMethod('Cash'); setRoom(null); setRoomSearch('') }, [order?.id])
+  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setTip(''); setMethod('Cash'); setRoom(null); setRoomSearch(''); setVoucher(null) }, [order?.id])
   if (!order) return null
 
   const entered = Number(amount) || 0
   const key = (k: string) => setAmount((a) => (k === '⌫' ? a.slice(0, -1) : k === '.' && a.includes('.') ? a : a + k))
   const quick = [remaining, Math.ceil(remaining / 10) * 10, Math.ceil(remaining / 50) * 50, Math.ceil(remaining / 100) * 100].filter((v, i, arr) => v > 0 && arr.indexOf(v) === i)
 
-  const tipAmount = method === 'Complimentary' ? 0 : Math.max(0, round2(Number(tip) || 0))
+  const wallet = method === 'Points' || method === 'Voucher'
+  const queuedPoints = round2(queued.filter((p) => p.method === 'Points').reduce((s, p) => s + p.amount, 0))
+  const pointsLeft = member.data ? round2(member.data.pointsValue - queuedPoints) : 0
+  const voucherLeft = voucher ? round2(voucher.balance - queued.filter((p) => p.method === 'Voucher' && p.reference === voucher.code).reduce((s, p) => s + p.amount, 0)) : 0
+  const walletMax = method === 'Points' ? Math.min(remaining, pointsLeft) : method === 'Voucher' ? Math.min(remaining, voucherLeft) : remaining
+  const tipAmount = method === 'Complimentary' || wallet ? 0 : Math.max(0, round2(Number(tip) || 0))
   const add = () => {
     // For cash the amount keyed is what the guest handed over (tip included); for other methods it is the bill part, the tip on top.
-    const amt = method === 'Complimentary' ? remaining : entered > 0 ? (method === 'Cash' ? entered - tipAmount : entered) : remaining
+    const amt = method === 'Complimentary' ? remaining : wallet ? Math.min(entered > 0 ? entered : walletMax, walletMax) : entered > 0 ? (method === 'Cash' ? entered - tipAmount : entered) : remaining
     if (amt <= 0) return
+    if (wallet) {
+      setQueued([...queued, { id: uuid(), method, amount: round2(amt), reference: method === 'Voucher' ? voucher!.code : null, tip: 0 }]); setAmount('')
+      return
+    }
     const p: PaymentRequest = method === 'RoomCharge'
       ? { id: uuid(), method, amount: Math.min(amt, remaining), reference: `Room ${room!.roomNumber}`, note: room!.guestName, folioId: room!.folioId, tip: tipAmount }
       : { id: uuid(), method, amount: method === 'Cash' ? Math.min(amt, remaining) : amt, tendered: method === 'Cash' ? (entered > 0 ? entered : amt + tipAmount) : null, reference: reference || null, provider: method === 'MobileMoney' ? provider : null, note: note || null, tip: tipAmount }
@@ -209,7 +226,9 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   }
   const change = queued.filter((p) => p.method === 'Cash').reduce((s, p) => s + Math.max(0, (p.tendered ?? p.amount) - p.amount - (p.tip ?? 0)), 0)
   const tips = queued.reduce((s, p) => s + (p.tip ?? 0), 0)
-  const canAdd = method === 'RoomCharge' ? !!room && online : method === 'Complimentary' ? note.trim().length > 0 : (method === 'Cash' ? true : reference.trim().length > 0) && (entered > 0 || remaining > 0)
+  const canAdd = method === 'RoomCharge' ? !!room && online : method === 'Complimentary' ? note.trim().length > 0
+    : wallet ? online && walletMax > 0 && entered <= walletMax + 0.004
+    : (method === 'Cash' ? true : reference.trim().length > 0) && (entered > 0 || remaining > 0)
   const settle = () => {
     // The cash payment carries the tendered amount; the server computes change.
     onPay(queued.map((p) => (p.method === 'Cash' && p.tendered ? { ...p, amount: round2(p.tendered - (p.tip ?? 0)) } : p)))
@@ -225,14 +244,15 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
               <div className="text-right text-sm text-muted-foreground">Bill {formatMoney(order.total)}{order.amountPaid > 0 && <div>Paid {formatMoney(order.amountPaid)}</div>}</div>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {METHODS.filter((m) => (!m.permission || has(m.permission)) && (m.method !== 'RoomCharge' || online)).map((m) => (
+              {METHODS.filter((m) => (!m.permission || has(m.permission)) && (m.method !== 'RoomCharge' || online) && (m.method !== 'Voucher' || online)
+                && (m.method !== 'Points' || (online && !!member.data?.membershipNumber))).map((m) => (
                 <Button key={m.method} type="button" variant={method === m.method ? 'accent' : 'outline'} className="h-auto flex-col gap-1 py-2 text-xs" onClick={() => setMethod(m.method)}><m.icon className="!size-5" />{m.label}</Button>
               ))}
             </div>
             {method !== 'Complimentary' && (
               <>
-                <Input className="h-14 text-right text-2xl tabular-nums" inputMode="decimal" placeholder={formatMoney(remaining)} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
-                <div className="grid grid-cols-4 gap-2">{quick.map((v) => <Button key={v} type="button" variant="secondary" onClick={() => setAmount(String(v))}>{formatMoney(v)}</Button>)}</div>
+                <Input className="h-14 text-right text-2xl tabular-nums" inputMode="decimal" placeholder={formatMoney(wallet ? walletMax : remaining)} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
+                {!wallet && <div className="grid grid-cols-4 gap-2">{quick.map((v) => <Button key={v} type="button" variant="secondary" onClick={() => setAmount(String(v))}>{formatMoney(v)}</Button>)}</div>}
               </>
             )}
             {method === 'MobileMoney' && (
@@ -258,18 +278,33 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
               </div>
             )}
             {method === 'Complimentary' && <Input placeholder="Reason (required, e.g. manager's guest)" value={note} onChange={(e) => setNote(e.target.value)} />}
-            {method !== 'Complimentary' && (
+            {method === 'Points' && member.data && (
+              <div className="rounded-md border p-2 text-sm"><b>{member.data.fullName}</b> has {Math.round(member.data.pointsBalance).toLocaleString('en-GB')} points worth <b>{formatMoney(member.data.pointsValue)}</b>
+                {queuedPoints > 0 && <> ({formatMoney(pointsLeft)} still available)</>}. Up to {formatMoney(walletMax)} can go on points.</div>
+            )}
+            {method === 'Voucher' && (
+              <div className="space-y-2">
+                <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (reference.trim()) lookup.mutate(reference.trim()) }}>
+                  <Input className="font-mono uppercase" placeholder="Voucher code (GV-XXXX-XXXX)" value={reference} onChange={(e) => { setReference(e.target.value.toUpperCase()); setVoucher(null) }} />
+                  <Button type="submit" variant="outline" loading={lookup.isPending}>Check</Button>
+                </form>
+                {voucher && (voucher.status === 'Active'
+                  ? <div className="rounded-md border p-2 text-sm">Voucher <span className="font-mono">{voucher.code}</span>{voucher.issuedToName ? ` for ${voucher.issuedToName}` : ''}: <b>{formatMoney(voucherLeft)}</b> available{voucher.expiresOn ? `, valid until ${new Date(voucher.expiresOn + 'T12:00:00').toLocaleDateString('en-GB')}` : ''}.</div>
+                  : <div className="rounded-md border border-destructive/50 p-2 text-sm text-destructive">Voucher {voucher.code} is {voucher.status.toLowerCase()}.</div>)}
+              </div>
+            )}
+            {method !== 'Complimentary' && !wallet && (
               <div className="flex items-center gap-2 text-sm"><span className="text-muted-foreground">Tip</span>
                 <Input className="h-9 w-28 text-right tabular-nums" inputMode="decimal" placeholder="0.00" value={tip} onChange={(e) => setTip(e.target.value.replace(/[^0-9.]/g, ''))} />
                 <span className="text-xs text-muted-foreground">{method === 'Cash' ? 'kept from the cash handed over' : 'added on top of the bill'}</span></div>
             )}
             {method === 'Cash' && entered - tipAmount > remaining && <div className="text-sm">Change: <b>{formatMoney(round2(entered - tipAmount - remaining))}</b></div>}
-            <Button type="button" className="w-full" size="lg" variant="secondary" onClick={add} disabled={!canAdd || remaining <= 0}>Add payment{entered > 0 ? ` · ${formatMoney(method === 'Cash' ? Math.min(entered, remaining) : entered)}` : remaining > 0 ? ` · ${formatMoney(remaining)}` : ''}</Button>
+            <Button type="button" className="w-full" size="lg" variant="secondary" onClick={add} disabled={!canAdd || remaining <= 0}>Add payment{entered > 0 ? ` · ${formatMoney(method === 'Cash' ? Math.min(entered, remaining) : entered)}` : wallet ? (walletMax > 0 ? ` · ${formatMoney(walletMax)}` : '') : remaining > 0 ? ` · ${formatMoney(remaining)}` : ''}</Button>
             {queued.length > 0 && (
               <div className="divide-y rounded-lg border text-sm">
                 {queued.map((p) => (
                   <div key={p.id} className="flex items-center justify-between px-3 py-2">
-                    <span>{p.method === 'RoomCharge' ? 'Room charge' : p.method}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}{p.tip ? ` · tip ${formatMoney(p.tip)}` : ''}</span>
+                    <span>{methodLabel(p.method)}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}{p.tip ? ` · tip ${formatMoney(p.tip)}` : ''}</span>
                     <span className="flex items-center gap-2 tabular-nums">{formatMoney(p.amount)}<button type="button" onClick={() => setQueued(queued.filter((x) => x.id !== p.id))} className="text-muted-foreground"><Trash2 className="h-4 w-4" /></button></span>
                   </div>
                 ))}
@@ -284,6 +319,29 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
             </Button>
           </div>
         </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------- Coupon ----------
+interface CouponQuote { couponId: string; code: string; description: string; discountType: string; discountValue: number; discount: number }
+
+/** Checks a coupon against the bill (and the guest on it) and applies its discount; the server checks it again when the bill is saved. */
+export function CouponDialog({ open, subtotal, guestId, onApply, onClose }: { open: boolean; subtotal: number; guestId: string | null; onApply: (code: string, discount: number, reason: string) => void; onClose: () => void }) {
+  const [code, setCode] = useState('')
+  const [quote, setQuote] = useState<CouponQuote | null>(null)
+  useEffect(() => { if (!open) { setCode(''); setQuote(null) } }, [open])
+  const check = useMutation({ mutationFn: () => post<CouponQuote>('/api/crm/coupons/check', { code, guestId, subtotal }), onSuccess: setQuote, onError: (e) => { setQuote(null); toast.error(e.message) } })
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title="Coupon">
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (quote) onApply(quote.code, quote.discount, `Coupon ${quote.code}: ${quote.description}`); else check.mutate() }}>
+          <Input autoFocus className="h-12 font-mono text-lg uppercase" placeholder="Code" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/\s/g, '')); setQuote(null) }} />
+          {quote && <div className="rounded-md border border-success/50 bg-success/10 p-3 text-sm"><b>{quote.description}</b> — {formatMoney(quote.discount)} off this bill.</div>}
+          {!guestId && !quote && <p className="text-xs text-muted-foreground">Some coupons are for loyalty members or once per guest: add the guest to the bill first.</p>}
+          <DialogFooter><Button type="submit" disabled={code.length < 3} loading={check.isPending}>{quote ? 'Apply' : 'Check'}</Button></DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )

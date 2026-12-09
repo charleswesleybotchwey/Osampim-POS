@@ -31,12 +31,15 @@ public sealed class OrderService
     private readonly IStockAvailability _stock;
     private readonly KitchenService _kitchen;
     private readonly IOutletScope _scope;
+    private readonly Osampim.Modules.Crm.Contracts.ICoupons _coupons;
+    private readonly Osampim.Modules.Crm.Contracts.ILoyaltyWallet _wallet;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
         ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op,
-        IRoomChargeDirectory rooms, IBranchDirectory branches, IStockAvailability stock, KitchenService kitchen, IOutletScope scope)
+        IRoomChargeDirectory rooms, IBranchDirectory branches, IStockAvailability stock, KitchenService kitchen, IOutletScope scope,
+        Osampim.Modules.Crm.Contracts.ICoupons coupons, Osampim.Modules.Crm.Contracts.ILoyaltyWallet wallet)
     {
-        _scope = scope;
+        _scope = scope; _coupons = coupons; _wallet = wallet;
         _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op; _rooms = rooms; _branches = branches; _stock = stock; _kitchen = kitchen;
     }
 
@@ -53,7 +56,9 @@ public sealed class OrderService
         if (req.PriceLevel != PriceLevel.Regular && !_user.Has(Permissions.PosPriceLevel)) return Error.Forbidden("You are not allowed to change the price level.");
         if (req.IsQuotation && !_user.Has(Permissions.PosQuotations)) return Error.Forbidden("You are not allowed to create quotations.");
         // Line discounts are checked line by line below: lines carrying a happy-hour price or a comp keep them without the discount right.
-        var hasDiscount = req.DiscountType != DiscountType.None && req.DiscountValue > 0;
+        // A coupon sets the bill discount itself (checked by CRM), so it needs no discount right.
+        var coupon = string.IsNullOrWhiteSpace(req.CouponCode) ? null : req.CouponCode.Trim().ToUpperInvariant().Replace(" ", "");
+        var hasDiscount = coupon is null && req.DiscountType != DiscountType.None && req.DiscountValue > 0;
         if (hasDiscount && !_user.Has(Permissions.PosDiscount)) return Error.Forbidden("You are not allowed to give discounts.");
         if (req.Type == OrderType.Tab)
         {
@@ -182,6 +187,18 @@ public sealed class OrderService
         if (_op.CapturedOfflineAt is null && !req.IsQuotation && await SettingOnAsync(order.BranchId, "pos.block_unavailable", false, ct)
             && await ShortageAsync(order, ct) is { } shortage) return shortage;
 
+        order.CouponCode = coupon;
+        if (coupon is not null)
+        {
+            if (req.IsQuotation) return Error.Validation("Coupons are used on sales, not quotations.");
+            order.DiscountType = DiscountType.None; order.DiscountValue = 0;
+            await RecalculateAsync(order, ct);
+            var quote = await _coupons.QuoteAsync(CompanyId, coupon, order.CustomerId, order.Subtotal, order.Id, ct);
+            if (!quote.IsSuccess) return quote.Error;
+            order.DiscountType = DiscountType.Amount; order.DiscountValue = quote.Value.Discount;
+            order.DiscountReason = $"Coupon {quote.Value.Code}: {quote.Value.Description}";
+            if (order.DiscountReason.Length > 256) order.DiscountReason = order.DiscountReason[..256];
+        }
         await RecalculateAsync(order, ct);
         if (order.Type == OrderType.Tab && order.TabLimit is { } limit && order.Total > limit + 0.004m && _op.CapturedOfflineAt is null)
             return Error.Conflict($"The tab would reach {order.Total:N2}, over its limit of {limit:N2}. Settle part of it or raise the limit.");
@@ -276,10 +293,19 @@ public sealed class OrderService
         var session = await _sessions.FindOpenAsync(tracking: false, ct);
         if (session is null && req.Payments.Any(p => p.Method == PaymentMethod.Cash && !order.Payments.Any(x => x.Id == p.Id)) && await _sessions.IsRequiredAsync(order.BranchId, ct))
             return Error.Conflict("Open a cash drawer session before taking cash.");
+        // Points and vouchers are spent at once (CRM), so they may not go beyond what is still due.
+        var stillDue = OrderCalculator.R2(order.Total - PaidAmount(order));
+        var wallet = new List<Payment>();
         foreach (var p in req.Payments)
         {
             if (order.Payments.Any(x => x.Id == p.Id)) continue; // replay
             if (p.Amount <= 0) return Error.Validation("Payment amount must be positive.");
+            string? walletRef = null, walletNote = null;
+            if (p.Method is PaymentMethod.Points or PaymentMethod.Voucher)
+            {
+                if (p.Tip > 0) return Error.Validation("Take the tip in cash, card or mobile money.");
+                if (OrderCalculator.R2(p.Amount) > stillDue + 0.004m) return Error.Validation($"Only GH₵{stillDue:N2} is due; {(p.Method == PaymentMethod.Points ? "points" : "a voucher")} cannot pay more.");
+            }
             if (p.Tip < 0) return Error.Validation("A tip cannot be negative.");
             if (p.Tip > 0 && p.Method == PaymentMethod.Complimentary) return Error.Validation("A complimentary bill cannot carry a tip.");
             switch (p.Method)
@@ -298,13 +324,21 @@ public sealed class OrderService
                     if (!target.AllowCharges) return Error.Conflict($"Room {target.RoomNumber} is not allowed to charge to the room. Take another payment.");
                     if (!_user.Has(Permissions.PosRoomCharge)) return Error.Forbidden("You are not allowed to charge bills to rooms.");
                     break;
-                case PaymentMethod.Voucher or PaymentMethod.CustomerCredit:
-                    return Error.Validation($"{p.Method} is enabled in a later sprint.");
+                case PaymentMethod.CustomerCredit:
+                    return Error.Validation("Customer account (on credit) sales are not available yet; bill the company through the front desk.");
+                case PaymentMethod.Voucher:
+                    if (string.IsNullOrWhiteSpace(p.Reference)) return Error.Validation("Enter the voucher code.");
+                    walletRef = CrmCode(p.Reference);
+                    break;
+                case PaymentMethod.Points:
+                    if (order.CustomerId is null) return Error.Validation("Add the loyalty member to the bill to pay with points.");
+                    break;
             }
+            stillDue = OrderCalculator.R2(stillDue - p.Amount);
             var payment = new Payment(p.Id)
             {
                 CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = p.Method, Amount = OrderCalculator.R2(p.Amount),
-                Tendered = p.Method == PaymentMethod.Cash ? p.Tendered : null, Reference = p.Reference?.Trim(), Provider = p.Provider, Note = p.Note,
+                Tendered = p.Method == PaymentMethod.Cash ? p.Tendered : null, Reference = walletRef ?? p.Reference?.Trim(), Provider = p.Provider, Note = p.Note ?? walletNote,
                 ReceivedBy = _user.UserId, VerifiedBy = p.Method == PaymentMethod.Cash ? null : _user.UserId, ReceivedAt = now, TerminalId = _user.TerminalId,
                 Status = PaymentStatus.Confirmed, CashSessionId = session?.Id, FolioId = p.Method == PaymentMethod.RoomCharge ? p.FolioId : null, Tip = OrderCalculator.R2(p.Tip)
             };
@@ -314,6 +348,7 @@ public sealed class OrderService
                 payment.Note ??= room.GuestName;
             }
             order.Payments.Add(payment);
+            if (p.Method is PaymentMethod.Points or PaymentMethod.Voucher) wallet.Add(payment);
         }
 
         var paid = PaidAmount(order);
@@ -328,6 +363,32 @@ public sealed class OrderService
             cash.Change = OrderCalculator.R2(Math.Max(0m, (cash.Tendered ?? cash.Amount) - cash.Amount - cash.Tip));
             paid = order.Total;
         }
+        // Spend the points and vouchers last, once every payment has passed its checks; if one is refused, the others are given back.
+        var spent = new List<Payment>();
+        foreach (var w in wallet)
+        {
+            Result outcome;
+            if (w.Method == PaymentMethod.Voucher)
+            {
+                var left = await _wallet.RedeemVoucherAsync(CompanyId, w.Reference!, w.Id, w.Amount, order.Number, ct);
+                outcome = left.IsSuccess ? Result.Success() : Result.Failure(left.Error);
+                if (left.IsSuccess) w.Note ??= $"GH₵{left.Value:N2} left on the voucher";
+            }
+            else
+            {
+                var used = await _wallet.RedeemPointsAsync(CompanyId, order.CustomerId!.Value, w.Id, w.Amount, order.Number, ct);
+                outcome = used.IsSuccess ? Result.Success() : Result.Failure(used.Error);
+                if (used.IsSuccess) { w.Reference = $"{used.Value.Points:N0} points"; w.Note ??= $"{used.Value.BalanceAfter:N0} points left"; }
+            }
+            if (!outcome.IsSuccess)
+            {
+                foreach (var done in spent)
+                    if (done.Method == PaymentMethod.Points) await _wallet.ReversePointsAsync(CompanyId, done.Id, "Payment not completed", ct);
+                    else await _wallet.ReverseVoucherAsync(CompanyId, done.Id, "Payment not completed", ct);
+                return outcome.Error;
+            }
+            spent.Add(w);
+        }
         order.AmountPaid = OrderCalculator.R2(paid);
         order.ChangeDue = order.Payments.Where(x => x.Change is > 0).Sum(x => x.Change!.Value);
         order.TipTotal = TipTotal(order);
@@ -341,6 +402,7 @@ public sealed class OrderService
             order.Raise(new OrderClosed(order.Id, order.CompanyId, order.BranchId, order.OutletId, order.Number, order.Total, order.TaxTotal, now,
                 order.Lines.Where(l => !l.IsVoided).Select(l => new OrderClosedLine(l.ProductId, l.Sku, l.Qty, l.LineTotal, l.TrackStock, l.Modifiers.Select(m => m.ModifierId).ToList())).ToList(),
                 await RoomChargesAsync(order, ct)));
+            RaiseCustomerEvents(order, now);
         }
         order.Version++;
         await _db.SaveChangesAsync(ct);
@@ -480,7 +542,23 @@ public sealed class OrderService
         o.AmountRefunded, o.QuoteValidUntil,
         o.Refunds.OrderBy(r => r.RefundedAt).Select(r => new RefundDto(r.Id, r.OrderId, r.Number, r.Amount, r.Method, r.Reason, r.Reference, r.RefundedBy, r.RefundedAt, r.RestockItems,
             r.Lines.Select(l => new RefundLineDto(l.OrderLineId, l.ProductId, l.Name, l.Qty, l.Amount)).ToList())).ToList(),
-        o.CapturedOfflineAt, o.CustomerPhone, o.DeliveryAddress, o.DeliveryStatus, o.RiderName, o.RoomNumber, o.BillPrintedAt, o.TipTotal, o.MergedIntoId, o.TabLimit);
+        o.CapturedOfflineAt, o.CustomerPhone, o.DeliveryAddress, o.DeliveryStatus, o.RiderName, o.RoomNumber, o.BillPrintedAt, o.TipTotal, o.MergedIntoId, o.TabLimit, o.CouponCode);
+
+    private static string CrmCode(string code) => code.Trim().ToUpperInvariant().Replace(" ", "");
+
+    /// <summary>CRM: the visit and what the guest spent (not counting what went to a room folio or was paid with points, vouchers or on the house), and the coupon used.</summary>
+    private static void RaiseCustomerEvents(Order order, DateTimeOffset now)
+    {
+        if (order.CustomerId is { } guest)
+        {
+            var notEarning = order.Payments.Where(p => p.Status == PaymentStatus.Confirmed && p.ReversalOfId == null && p.RefundId == null
+                && p.Method is PaymentMethod.RoomCharge or PaymentMethod.Points or PaymentMethod.Voucher or PaymentMethod.Complimentary).Sum(p => p.Amount);
+            order.Raise(new Osampim.Modules.Crm.Contracts.CustomerActivity(order.CompanyId, order.BranchId, guest, Osampim.Modules.Crm.Contracts.ActivityChannels.Pos, order.Id, null,
+                order.Number, $"Bill {order.Number}", Math.Max(0, OrderCalculator.R2(order.Total - notEarning)), now));
+        }
+        if (order.CouponCode is { } code)
+            order.Raise(new Osampim.Modules.Crm.Contracts.CouponRedeemed(order.CompanyId, code, order.Id, order.Number, order.CustomerId, order.DiscountAmount, now));
+    }
 
     internal static decimal TipTotal(Order order) =>
         OrderCalculator.R2(order.Payments.Where(x => x.Status == PaymentStatus.Confirmed && x.RefundId == null && x.ReversalOfId == null).Sum(x => x.Tip));
@@ -523,7 +601,7 @@ public sealed class OrderService
         if (order.Refunds.Any(r => r.Id == req.Id)) return ToDto(order); // replay
         if (order.Status != OrderStatus.Closed) return Error.Conflict("Only paid bills can be refunded; void an open order instead.");
         if (string.IsNullOrWhiteSpace(req.Reason)) return Error.Validation("A reason is required.");
-        if (req.Method is PaymentMethod.RoomCharge or PaymentMethod.Voucher or PaymentMethod.CustomerCredit or PaymentMethod.Complimentary) return Error.Validation("Refund by cash, mobile money, card or transfer.");
+        if (req.Method is PaymentMethod.RoomCharge or PaymentMethod.Voucher or PaymentMethod.CustomerCredit or PaymentMethod.Complimentary or PaymentMethod.Points) return Error.Validation("Refund by cash, mobile money, card or transfer.");
         if (order.Payments.Any(p => p.Method == PaymentMethod.RoomCharge && p.ReversalOfId == null && !order.Payments.Any(r => r.ReversalOfId == p.Id)))
             return Error.Conflict("This bill was charged to a room. Correct it on the guest folio at the front desk.");
         if (req.Method != PaymentMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation("A reference is required for non-cash refunds.");
@@ -574,6 +652,9 @@ public sealed class OrderService
         order.Version++;
         order.Raise(new OrderRefunded(order.Id, refund.Id, order.CompanyId, order.BranchId, order.OutletId, order.Number, refund.Number, amount, refund.RestockItems,
             refund.Lines.Select(l => new OrderRefundedLine(l.ProductId, order.Lines.First(x => x.Id == l.OrderLineId).Sku, l.Qty, l.Amount)).ToList()));
+        if (order.CustomerId is { } guest)
+            order.Raise(new Osampim.Modules.Crm.Contracts.CustomerActivity(order.CompanyId, order.BranchId, guest, Osampim.Modules.Crm.Contracts.ActivityChannels.Pos, refund.Id, order.Id,
+                refund.Number, $"Refund on bill {order.Number}", -amount, now));
         await _db.SaveChangesAsync(ct);
         return ToDto(order);
     }
@@ -605,6 +686,9 @@ public sealed class OrderService
         if (order.Status == OrderStatus.Closed && order.AmountPaid < order.Total) { order.Status = OrderStatus.Open; order.ClosedAt = null; }
         order.Version++;
         await _db.SaveChangesAsync(ct);
+        // Points and voucher balances go back to the guest.
+        if (payment.Method == PaymentMethod.Points) await _wallet.ReversePointsAsync(CompanyId, payment.Id, reason.Trim(), ct);
+        if (payment.Method == PaymentMethod.Voucher) await _wallet.ReverseVoucherAsync(CompanyId, payment.Id, reason.Trim(), ct);
         return ToDto(order);
     }
 }

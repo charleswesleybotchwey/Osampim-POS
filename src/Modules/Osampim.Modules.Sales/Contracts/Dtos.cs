@@ -17,7 +17,7 @@ public sealed record OrderDto(Guid Id, string Number, string? LocalNumber, Guid 
     decimal Balance, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, string? VoidReason, int Version,
     IReadOnlyList<OrderLineDto> Lines, IReadOnlyList<PaymentDto> Payments, decimal AmountRefunded, DateOnly? QuoteValidUntil, IReadOnlyList<RefundDto> Refunds,
     DateTimeOffset? CapturedOfflineAt, string? CustomerPhone = null, string? DeliveryAddress = null, DeliveryStatus DeliveryStatus = DeliveryStatus.None,
-    string? RiderName = null, string? RoomNumber = null, DateTimeOffset? BillPrintedAt = null, decimal TipTotal = 0, Guid? MergedIntoId = null, decimal? TabLimit = null);
+    string? RiderName = null, string? RoomNumber = null, DateTimeOffset? BillPrintedAt = null, decimal TipTotal = 0, Guid? MergedIntoId = null, decimal? TabLimit = null, string? CouponCode = null);
 
 public sealed record UpsertLineRequest(Guid Id, Guid ProductId, decimal Qty, List<Guid>? ModifierIds, string? Notes,
     DiscountType DiscountType = DiscountType.None, decimal DiscountValue = 0, int SortOrder = 0, bool IsVoided = false, string? VoidReason = null);
@@ -26,7 +26,7 @@ public sealed record UpsertLineRequest(Guid Id, Guid ProductId, decimal Qty, Lis
 public sealed record UpsertOrderRequest(Guid? OutletId, string? LocalNumber, OrderType Type, PriceLevel PriceLevel, string? CustomerName, Guid? CustomerId,
     Guid? TableId, string? TableName, int Covers, string? Notes, DiscountType DiscountType, decimal DiscountValue, string? DiscountReason,
     List<UpsertLineRequest> Lines, DateTimeOffset? OpenedAt = null, int? Version = null, bool IsQuotation = false, DateOnly? QuoteValidUntil = null,
-    Guid? WaiterId = null, string? CustomerPhone = null, string? DeliveryAddress = null, string? RoomNumber = null, decimal? TabLimit = null);
+    Guid? WaiterId = null, string? CustomerPhone = null, string? DeliveryAddress = null, string? RoomNumber = null, decimal? TabLimit = null, string? CouponCode = null);
 
 public sealed record PaymentRequest(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, string? Reference, string? Provider, string? Note, Guid? FolioId = null, decimal Tip = 0);
 public sealed record PayOrderRequest(List<PaymentRequest> Payments);

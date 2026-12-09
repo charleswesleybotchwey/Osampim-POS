@@ -50,6 +50,7 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("2300", "Advance deposits from guests", AccountType.Liability, AccountSubType.None, "2000", false, new[] { "deposits" }),
         ("2310", "Gift vouchers outstanding", AccountType.Liability, AccountSubType.None, "2000", false, new[] { "pay.Voucher" }),
         ("2320", "Event deposits received", AccountType.Liability, AccountSubType.None, "2000", false, new[] { "event_deposits" }),
+        ("2330", "Loyalty points outstanding", AccountType.Liability, AccountSubType.None, "2000", false, new[] { "loyalty_liability", "pay.Points" }),
         ("2400", "Accrued expenses", AccountType.Liability, AccountSubType.None, "2000", false, Array.Empty<string>()),
         ("2500", "Salaries payable", AccountType.Liability, AccountSubType.Payable, "2000", false, new[] { "salaries_payable" }),
         ("2510", "SSNIT payable", AccountType.Liability, AccountSubType.Payable, "2000", false, new[] { "ssnit_payable" }),
@@ -79,6 +80,7 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("4250", "Other charges to vendors", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "vendor_charges" }),
         ("4210", "Staff meal recoveries", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "staff_meals" }),
         ("4260", "Gain or loss on disposal of assets", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "asset_disposal" }),
+        ("4270", "Expired vouchers", AccountType.Revenue, AccountSubType.None, "4000", false, new[] { "revenue.breakage" }),
 
         ("5000", "Cost of sales", AccountType.Expense, AccountSubType.None, null, true, Array.Empty<string>()),
         ("5010", "Cost of food and beverage sold", AccountType.Expense, AccountSubType.CostOfSales, "5000", false, new[] { "cogs" }),
@@ -105,6 +107,7 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("6130", "Transport and travel", AccountType.Expense, AccountSubType.None, "6000", false, Array.Empty<string>()),
         ("6140", "Professional fees", AccountType.Expense, AccountSubType.None, "6000", false, Array.Empty<string>()),
         ("6150", "Depreciation", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "depreciation" }),
+        ("6160", "Loyalty and promotions", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "loyalty_cost" }),
         ("6190", "Rounding differences", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "rounding" }),
     };
 
@@ -150,7 +153,7 @@ public sealed class AccountingSeeder : IModuleSeeder
                 foreach (var (code, name, sources) in new[]
                 {
                     ("ROOMS", "Rooms division", "FrontOffice"), ("FNB", "Food and beverage", "Sales,Refund,CashSession,Stock"), ("EVENTS", "Events and banquets", "EventInvoice,EventExpense,EventCancellation"),
-                    ("MAINT", "Maintenance and engineering", "MaintenanceCost,Fuel,Depreciation"), ("VENDORS", "Concessions and tenants", "VendorStatement"), ("ADMIN", "Administration and general", "Payroll,PettyCash,Bank"),
+                    ("MAINT", "Maintenance and engineering", "MaintenanceCost,Fuel,Depreciation"), ("VENDORS", "Concessions and tenants", "VendorStatement"), ("ADMIN", "Administration and general", "Payroll,PettyCash,Bank,Loyalty,Voucher"),
                 })
                     db.CostCentres.Add(new CostCentre { CompanyId = companyId, Code = code, Name = name, Sources = sources });
             await db.SaveChangesAsync(ct);

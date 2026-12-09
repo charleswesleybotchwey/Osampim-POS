@@ -14,7 +14,8 @@ public sealed class EventService
     private readonly EventsDbContext _db;
     private readonly EventsContext _ctx;
 
-    public EventService(EventsDbContext db, EventsContext ctx) { _db = db; _ctx = ctx; }
+    private readonly Osampim.Modules.FrontDesk.Contracts.IGuestDirectory _guests;
+    public EventService(EventsDbContext db, EventsContext ctx, Osampim.Modules.FrontDesk.Contracts.IGuestDirectory guests) { _db = db; _ctx = ctx; _guests = guests; }
 
     private static readonly EventStatus[] Holding = { EventStatus.Quoted, EventStatus.Confirmed, EventStatus.Invoiced };
     private IQueryable<Event> Full => _db.Events.Include(e => e.Venues).Include(e => e.Lines).Include(e => e.Staff).Include(e => e.Instalments);
@@ -89,7 +90,7 @@ public sealed class EventService
             e.Staff.Select(s => new EventStaffDto(s.Id, s.Name, s.Role, s.UserId, s.Hours, s.Cost)).ToList(), plan,
             payments.Select(p => new PaymentDto(p.Id, p.Number, p.Date, p.Amount, p.AccountId, p.Reference, p.Kind, p.RecordedByName)).ToList(),
             expenses.Select(x => new ExpenseDto(x.Id, x.Date, x.Category, x.Description, x.Amount, x.JournalId is not null, x.RecordedByName)).ToList(),
-            new ProfitDto(revenue, exp, staff, profit, revenue == 0 ? null : Math.Round(profit / revenue * 100m, 1), e.Guests == 0 ? 0 : EventsMath.R2(revenue / (e.FinalGuests ?? e.Guests)), byCat));
+            new ProfitDto(revenue, exp, staff, profit, revenue == 0 ? null : Math.Round(profit / revenue * 100m, 1), e.Guests == 0 ? 0 : EventsMath.R2(revenue / (e.FinalGuests ?? e.Guests)), byCat), e.GuestId);
     }
 
     // ================= availability =================
@@ -140,6 +141,7 @@ public sealed class EventService
         if (r.Guests <= 0) return Error.Validation("Enter the number of guests.");
         if (r.EndAt <= r.StartAt) return Error.Validation("The event ends before it starts.");
         if (r.Discount < 0) return Error.Validation("The discount cannot be negative.");
+        if (r.GuestId is { } gid && !(await _guests.GetAsync(_ctx.CompanyId, new[] { gid }, ct)).ContainsKey(gid)) return Error.Validation("The guest profile was not found.");
         var branch = await _ctx.BranchAsync(ct);
         var e = await Full.FirstOrDefaultAsync(x => x.Id == r.Id && x.CompanyId == _ctx.CompanyId, ct);
         if (e is not null && e.Status is EventStatus.Invoiced or EventStatus.Cancelled) return Error.Conflict($"{e.Number} is {e.Status.ToString().ToLowerInvariant()}.");
@@ -179,7 +181,7 @@ public sealed class EventService
             _db.Instalments.RemoveRange(e.Instalments); e.Instalments.Clear();
         }
         e.Title = r.Title.Trim(); e.Kind = r.Kind; e.ClientName = r.ClientName.Trim(); e.ClientPhone = r.ClientPhone?.Trim(); e.ClientEmail = r.ClientEmail?.Trim(); e.ClientCompany = r.ClientCompany?.Trim();
-        e.ClientTin = r.ClientTin?.Trim(); e.Guests = r.Guests; e.StartAt = r.StartAt; e.EndAt = r.EndAt; e.Notes = r.Notes?.Trim(); e.PackageId = r.PackageId; e.Discount = EventsMath.R2(r.Discount);
+        e.ClientTin = r.ClientTin?.Trim(); e.Guests = r.Guests; e.StartAt = r.StartAt; e.EndAt = r.EndAt; e.Notes = r.Notes?.Trim(); e.PackageId = r.PackageId; e.Discount = EventsMath.R2(r.Discount); e.GuestId = r.GuestId;
         foreach (var b in r.Venues ?? Array.Empty<VenueBookingRequest>())
         {
             var ev = new EventVenue { EventId = e.Id, Event = e, VenueId = b.VenueId, StartAt = b.StartAt, EndAt = b.EndAt, Layout = b.Layout?.Trim() };
@@ -338,6 +340,9 @@ public sealed class EventService
         var date = _ctx.Today;
         e.InvoiceJournalId = await _ctx.Journals.PostAsync(new JournalPostRequest(e.CompanyId, e.BranchId, date, "EventInvoice", e.Id.ToString(), $"Invoice {e.InvoiceNumber} {e.Title} ({party})", lines, e.InvoiceNumber), ct);
         e.Status = EventStatus.Invoiced; e.InvoicedAt = _ctx.Now;
+        if (e.GuestId is { } guest)
+            e.Raise(new Osampim.Modules.Crm.Contracts.CustomerActivity(e.CompanyId, e.BranchId, guest, Osampim.Modules.Crm.Contracts.ActivityChannels.Event, e.Id, null, e.InvoiceNumber!,
+                $"{e.Kind}: {e.Title}", e.Total, e.InvoicedAt.Value));
         await _db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }

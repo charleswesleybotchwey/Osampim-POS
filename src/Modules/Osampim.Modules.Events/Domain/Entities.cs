@@ -65,6 +65,8 @@ public sealed class Event : Entity
     public string? ClientEmail { get; set; }
     public string? ClientCompany { get; set; }
     public string? ClientTin { get; set; }
+    /// <summary>The client's guest profile (CRM, Sprint 4.1): the event counts toward their visits, spend and points.</summary>
+    public Guid? GuestId { get; set; }
     public int Guests { get; set; }
     public int? FinalGuests { get; set; }
     public Guid? PackageId { get; set; }

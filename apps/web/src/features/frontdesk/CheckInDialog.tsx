@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { useRooms } from './hooks'
 import { ID_TYPES, fmtDay, todayIso, type Reservation } from './types'
 import type { Stay } from './office'
+import { GuestInsight } from '@/features/crm/GuestInsight'
 
 /** Check in some or all rooms of a booking: choose clean free rooms, record the guest's ID; the deposit moves to the first folio. */
 export function CheckInDialog({ reservation: r, checkedIn, onClose, onDone }: { reservation: Reservation; checkedIn: string[]; onClose: () => void; onDone: (stays: Stay[]) => void }) {
@@ -45,6 +46,7 @@ export function CheckInDialog({ reservation: r, checkedIn, onClose, onDone }: { 
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={`Check in · ${r.guest.fullName}`} className="max-w-2xl">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); go.mutate() }}>
+          <GuestInsight guestId={r.guest.id} from={r.arrival} to={r.departure} />
           <div className="space-y-2">
             {lines.map((x) => (
               <div key={x.id} className="grid items-end gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_10rem]">

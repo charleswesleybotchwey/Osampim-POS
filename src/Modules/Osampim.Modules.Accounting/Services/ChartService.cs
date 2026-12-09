@@ -72,7 +72,7 @@ public sealed class ChartService
     {
         ("pay.Cash", "Cash", "Money received"), ("pay.MobileMoney", "Mobile money", "Money received"), ("pay.Card", "Card", "Money received"),
         ("pay.BankTransfer", "Bank transfer", "Money received"), ("pay.RoomCharge", "Charged to a room", "Money received"), ("pay.Voucher", "Gift voucher", "Money received"),
-        ("pay.CustomerCredit", "Customer account", "Money received"), ("pay.Complimentary", "Complimentary (on the house)", "Money received"),
+        ("pay.CustomerCredit", "Customer account", "Money received"), ("pay.Complimentary", "Complimentary (on the house)", "Money received"), ("pay.Points", "Loyalty points", "Money received"),
         ("revenue.sales", "Outlet sales (default)", "Revenue"), ("revenue.rooms", "Room nights", "Revenue"), ("revenue.minibar", "Minibar", "Revenue"), ("revenue.laundry", "Guest laundry", "Revenue"),
         ("revenue.folio_other", "Other folio charges", "Revenue"), ("revenue.fees", "Cancellation and no-show fees", "Revenue"), ("revenue.allowances", "Allowances and corrections", "Revenue"),
         ("tax.default", "Taxes without their own account", "Taxes"), ("tax.input", "Input tax on supplier bills", "Taxes"),
@@ -86,6 +86,7 @@ public sealed class ChartService
         ("fixed_assets", "Fixed assets at cost", "Assets"), ("accumulated_depreciation", "Accumulated depreciation", "Assets"), ("depreciation", "Depreciation expense", "Assets"), ("asset_disposal", "Gain or loss on disposal", "Assets"),
         ("repairs", "Repairs and maintenance", "Maintenance"), ("fuel", "Fuel and generator", "Maintenance"), ("utilities", "Electricity and water", "Maintenance"),
         ("revenue.events", "Events and banquets revenue", "Events"), ("event_deposits", "Event deposits received", "Events"), ("event_receivable", "Event receivables", "Events"), ("event_costs", "Event direct costs", "Events"), ("guest_ledger", "Guest ledger (folios)", "Receivables"), ("ar_city", "Company accounts (city ledger)", "Receivables"),
+        ("loyalty_liability", "Loyalty points outstanding", "CRM"), ("loyalty_cost", "Loyalty points and promotional vouchers", "CRM"), ("revenue.breakage", "Expired gift vouchers", "CRM"),
         ("inventory", "Inventory", "Stock"), ("cogs", "Cost of goods sold", "Stock"), ("stock_loss", "Wastage and breakage", "Stock"), ("stock_variance", "Count variances and adjustments", "Stock"),
         ("stock_issues", "Stores issued to departments", "Stock"), ("opening_equity", "Opening balances", "Other"), ("cash_over_short", "Cash over and short", "Other"),
         ("bank_charges", "Bank charges", "Other"), ("rounding", "Rounding", "Other"), ("retained_earnings", "Retained earnings", "Other"), ("suspense", "Suspense (anything unmapped)", "Other"),

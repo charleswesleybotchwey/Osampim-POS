@@ -1031,6 +1031,11 @@ namespace Osampim.Modules.Sales.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("tip_total");
 
+                    b.Property<string>("CouponCode")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("coupon_code");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()

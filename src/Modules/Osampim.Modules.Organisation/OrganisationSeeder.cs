@@ -124,6 +124,17 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "events.quote_valid_days", Value = "14", Description = "Days a quotation stays valid" },
             new Setting { Key = "events.prices_include_tax", Value = "false", Description = "Event prices include VAT and levies (true) or taxes are added on top (false)" },
             new Setting { Key = "events.balance_due_days", Value = "7", Description = "Days before the event by which the balance should be paid (instalment plan default)" },
+            // CRM and loyalty (Sprint 4.1)
+            new Setting { Key = "crm.loyalty.points_per_cedi", Value = "1", Description = "Loyalty points earned per GH₵1 spent (members only; multiplied by the tier's multiplier)" },
+            new Setting { Key = "crm.loyalty.point_value", Value = "0.02", Description = "What one point is worth in GH₵ when paying with points (also the liability value of points)" },
+            new Setting { Key = "crm.loyalty.expiry_months", Value = "12", Description = "Months after which unused points expire (0 = never)" },
+            new Setting { Key = "crm.loyalty.min_redeem", Value = "100", Description = "Points a member needs before paying with points" },
+            new Setting { Key = "crm.loyalty.enrol_bonus", Value = "0", Description = "Welcome points given when a guest joins the programme" },
+            new Setting { Key = "crm.loyalty.channels", Value = "Stay,Pos,Event", Description = "Where members earn points: Stay (check-out), Pos (outlet bills), Event (event invoices)" },
+            new Setting { Key = "crm.feedback.response_hours", Value = "24", Description = "Hours within which a complaint should be resolved" },
+            new Setting { Key = "crm.messaging.mode", Value = "live", Description = "live sends messages; simulate marks them sent without sending (training); off holds them in the queue" },
+            new Setting { Key = "crm.messaging.sender_name", Value = "", Description = "Hotel name used in messages ({hotel})" },
+            new Setting { Key = "crm.messaging.public_url", Value = "", Description = "Public address of the server, for the unsubscribe link in e-mails (e.g. https://pos.example.com)" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

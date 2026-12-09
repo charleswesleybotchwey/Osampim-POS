@@ -27,7 +27,7 @@ public sealed record EventSummaryDto(Guid Id, string Number, string Title, Event
 public sealed record EventDto(EventSummaryDto Summary, string? ClientPhone, string? ClientEmail, string? ClientTin, int? FinalGuests, Guid? PackageId, string? Notes, bool PricesIncludeTax,
     decimal Subtotal, decimal Discount, decimal Net, IReadOnlyList<TaxLineDto> Taxes, decimal TaxTotal, DateOnly? QuoteValidUntil, DateTimeOffset? QuotedAt, DateTimeOffset? ConfirmedAt,
     DateTimeOffset? InvoicedAt, string? CancelledReason, decimal CancellationFee, string CreatedByName, IReadOnlyList<EventVenueDto> VenueBookings, IReadOnlyList<EventLineDto> Lines,
-    IReadOnlyList<EventStaffDto> Staff, IReadOnlyList<InstalmentDto> Instalments, IReadOnlyList<PaymentDto> Payments, IReadOnlyList<ExpenseDto> Expenses, ProfitDto Profit);
+    IReadOnlyList<EventStaffDto> Staff, IReadOnlyList<InstalmentDto> Instalments, IReadOnlyList<PaymentDto> Payments, IReadOnlyList<ExpenseDto> Expenses, ProfitDto Profit, Guid? GuestId = null);
 
 public sealed record VenueBookingRequest(Guid VenueId, DateTimeOffset StartAt, DateTimeOffset EndAt, string? Layout);
 public sealed record LineRequest(LineCategory Category, string Description, decimal Qty, decimal UnitPrice, bool PerGuest);
@@ -35,7 +35,7 @@ public sealed record StaffRequest(string Name, string Role, Guid? UserId, decima
 public sealed record InstalmentRequest(string Label, DateOnly DueDate, decimal Amount);
 public sealed record SaveEventRequest(Guid Id, string Title, EventKind Kind, string ClientName, string? ClientPhone, string? ClientEmail, string? ClientCompany, string? ClientTin, int Guests,
     DateTimeOffset StartAt, DateTimeOffset EndAt, string? Notes, Guid? PackageId, decimal Discount, IReadOnlyList<VenueBookingRequest> Venues, IReadOnlyList<LineRequest>? Lines,
-    IReadOnlyList<StaffRequest>? Staff, IReadOnlyList<InstalmentRequest>? Instalments);
+    IReadOnlyList<StaffRequest>? Staff, IReadOnlyList<InstalmentRequest>? Instalments, Guid? GuestId = null);
 public sealed record PaymentRequest(Guid Id, decimal Amount, Guid AccountId, DateOnly? Date, string? Reference);
 public sealed record ExpenseRequest(Guid Id, DateOnly Date, LineCategory Category, string Description, decimal Amount, Guid? PaidFromAccountId);
 public sealed record InvoiceRequest(int? FinalGuests);

@@ -43,6 +43,7 @@ public sealed class SalesDbContext : ModuleDbContext
             b.Property(x => x.TaxLinesJson).HasColumnType("jsonb");
             b.Property(x => x.ServiceChargeRate).HasColumnType("numeric(9,6)");
             b.Property(x => x.CustomerPhone).HasMaxLength(32);
+            b.Property(x => x.CouponCode).HasMaxLength(24);
             b.Property(x => x.DeliveryAddress).HasMaxLength(256);
             b.Property(x => x.DeliveryStatus).HasConversion<string>().HasMaxLength(16);
             b.Property(x => x.RiderName).HasMaxLength(64);
