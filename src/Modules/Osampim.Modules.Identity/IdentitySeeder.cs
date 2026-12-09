@@ -38,6 +38,7 @@ public sealed class IdentitySeeder : IModuleSeeder
                 Permissions.FrontDeskView, Permissions.ReservationsManage, Permissions.CheckIn, Permissions.CheckOut, Permissions.RoomMove, Permissions.FolioPost,
                 Permissions.PosSell, Permissions.PosRoomCharge, Permissions.CashSessionOpen, Permissions.CashSessionClose, Permissions.PosReprint,
                 Permissions.CrmView, Permissions.CrmManage, Permissions.EventsView, Permissions.EventsQuote, Permissions.EventsManage,
+                Permissions.PortalView, Permissions.PortalEnquiries,
                 Permissions.HousekeepingView, Permissions.MaintenanceTicketCreate, Permissions.OrganisationView, Permissions.HrSelfService, Permissions.LeaveRequest, Permissions.AttendanceClock, Permissions.ReportsView)),
             ["Restaurant Manager"] = ("Runs restaurant/bar outlets: menu, tables, staff, approvals, outlet reports", P(
                 Permissions.CatalogueView, Permissions.CatalogueManage, Permissions.PricesManage, Permissions.OrganisationView,
@@ -46,7 +47,7 @@ public sealed class IdentitySeeder : IModuleSeeder
                 Permissions.TablesManage, Permissions.TablesLayout, Permissions.KitchenView, Permissions.KitchenBump, Permissions.BarTabs, Permissions.BarWastage,
                 Permissions.InventoryView, Permissions.InventoryTransferRequest, Permissions.InventoryCount, Permissions.RequisitionCreate,
                 Permissions.HrView, Permissions.RostersManage, Permissions.LeaveApprove, Permissions.HrSelfService, Permissions.AttendanceClock, Permissions.MaintenanceTicketCreate,
-                Permissions.CrmView, Permissions.CrmManage, Permissions.ReportsView, Permissions.ReportsExport, Permissions.UsersView)),
+                Permissions.CrmView, Permissions.CrmManage, Permissions.PortalView, Permissions.PortalQrManage, Permissions.ReportsView, Permissions.ReportsExport, Permissions.UsersView)),
             ["Waiter"] = ("Takes orders at tables and serves", P(Permissions.PosSell, Permissions.TablesManage, Permissions.KitchenView, Permissions.CatalogueView, Permissions.CrmView, Permissions.HrSelfService, Permissions.AttendanceClock, Permissions.LeaveRequest)),
             ["Cashier"] = ("Takes payments, closes bills, runs the drawer", P(Permissions.PosSell, Permissions.PosRoomCharge, Permissions.PosReprint, Permissions.PosDiscount, Permissions.CashSessionOpen, Permissions.CashSessionClose, Permissions.SalesView, Permissions.CatalogueView, Permissions.CrmView, Permissions.HrSelfService, Permissions.AttendanceClock, Permissions.LeaveRequest)),
             ["Chef"] = ("Kitchen display, kitchen stock requests", P(Permissions.KitchenView, Permissions.KitchenBump, Permissions.CatalogueView, Permissions.InventoryView, Permissions.InventoryTransferRequest, Permissions.RequisitionCreate, Permissions.MaintenanceTicketCreate, Permissions.HrSelfService, Permissions.AttendanceClock, Permissions.LeaveRequest)),

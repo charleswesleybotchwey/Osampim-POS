@@ -18,6 +18,7 @@ public sealed class CatalogueModule : IModule
     {
         services.AddModuleDbContext<CatalogueDbContext>(configuration, CatalogueDbContext.SchemaName);
         services.AddScoped<ICatalogueReader, CatalogueReader>();
+        services.AddScoped<IMenuReader, MenuReader>();
         services.AddScoped<IModuleSeeder, CatalogueSeeder>();
     }
 

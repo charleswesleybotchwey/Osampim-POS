@@ -42,3 +42,13 @@ public interface ILoyaltyWallet
     Task<Result<decimal>> RedeemVoucherAsync(Guid companyId, string code, Guid paymentId, decimal amount, string reference, CancellationToken ct);
     Task ReverseVoucherAsync(Guid companyId, Guid paymentId, string reason, CancellationToken ct);
 }
+
+/// <summary>A service message (booking confirmation, receipt) rather than marketing: no consent needed, sent once per key.</summary>
+public sealed record TransactionalMessage(Guid CompanyId, Guid? GuestId, string Channel, string To, string? Subject, string Body, string Key);
+
+/// <summary>Queues service messages on the CRM outbox (e-mail, SMS, WhatsApp) using the installation's messaging settings.</summary>
+public interface ITransactionalMessages
+{
+    /// <summary>False when the address is not usable for the channel; a repeated key is ignored (true).</summary>
+    Task<bool> QueueAsync(TransactionalMessage message, CancellationToken ct);
+}

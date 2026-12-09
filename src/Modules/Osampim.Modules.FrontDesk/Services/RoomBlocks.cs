@@ -30,6 +30,7 @@ public sealed class RoomBlocks : IRoomBlocks
         if (room is null) return Error.NotFound("Room");
         if (await ClashAsync(roomId, from, to, ct) is { } number) return Error.Conflict($"Booking {number} holds room {room.Number} then; move it before blocking the room.");
         var block = new RoomBlock { CompanyId = companyId, BranchId = room.BranchId, RoomId = roomId, Kind = BlockKind.OutOfOrder, From = from, To = to, Reason = reason.Length > 256 ? reason[..256] : reason };
+        block.Raise(new InventoryChanged(companyId, room.BranchId, from, to));
         _db.RoomBlocks.Add(block);
         await _db.SaveChangesAsync(ct);
         return block.Id;
@@ -41,6 +42,7 @@ public sealed class RoomBlocks : IRoomBlocks
         if (b is null) return Result.Failure(Error.NotFound("Room block"));
         if (to <= b.From) return Result.Failure(Error.Validation("The block must end after it starts."));
         if (to > b.To && await ClashAsync(b.RoomId, b.To, to, ct) is { } number) return Result.Failure(Error.Conflict($"Booking {number} holds the room then."));
+        b.Raise(new InventoryChanged(b.CompanyId, b.BranchId, to < b.To ? to : b.To, to < b.To ? b.To : to));
         b.To = to;
         await _db.SaveChangesAsync(ct);
         return Result.Success();
@@ -50,6 +52,7 @@ public sealed class RoomBlocks : IRoomBlocks
     {
         var b = await _db.RoomBlocks.FirstOrDefaultAsync(x => x.Id == blockId, ct);
         if (b is null) return;
+        if (b.To > on) b.Raise(new InventoryChanged(b.CompanyId, b.BranchId, b.From >= on ? b.From : on, b.To));
         if (b.From >= on) _db.RoomBlocks.Remove(b);
         else if (b.To > on) b.To = on;
         await _db.SaveChangesAsync(ct);

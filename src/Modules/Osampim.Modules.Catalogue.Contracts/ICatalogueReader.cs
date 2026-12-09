@@ -22,3 +22,17 @@ public interface ICatalogueReader
     Task<ProductPricing?> GetPricingAsync(Guid productId, Guid companyId, Guid outletId, PriceLevel level, DateTimeOffset at, CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, ProductPricing>> GetPricingAsync(IEnumerable<Guid> productIds, Guid companyId, Guid outletId, PriceLevel level, DateTimeOffset at, CancellationToken ct);
 }
+
+// ---------- Sprint 4.2: the menu guests see when they scan a table's QR code ----------
+
+public sealed record MenuOption(Guid Id, string Name, decimal PriceDelta);
+public sealed record MenuOptionGroup(Guid Id, string Name, int MinSelect, int MaxSelect, IReadOnlyList<MenuOption> Options);
+public sealed record MenuItem(Guid Id, Guid CategoryId, string Name, string? Description, string? ImageUrl, decimal Price, bool SoldOut, IReadOnlyList<MenuOptionGroup> Groups);
+public sealed record MenuCategory(Guid Id, string Name, string? ImageUrl, int SortOrder);
+public sealed record PublicMenu(IReadOnlyList<MenuCategory> Categories, IReadOnlyList<MenuItem> Items);
+
+/// <summary>An outlet's menu at regular prices as of a moment (happy-hour prices apply when the order is rung up). Services are not listed.</summary>
+public interface IMenuReader
+{
+    Task<PublicMenu> MenuAsync(Guid companyId, Guid outletId, bool vendorOutlet, DateTimeOffset at, CancellationToken ct);
+}

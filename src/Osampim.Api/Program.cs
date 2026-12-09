@@ -18,6 +18,8 @@ using Osampim.Modules.Hr;
 using Osampim.Modules.Hr.Persistence;
 using Osampim.Modules.Vendors;
 using Osampim.Modules.Vendors.Persistence;
+using Osampim.Modules.Portal;
+using Osampim.Modules.Portal.Persistence;
 using Osampim.Modules.Crm;
 using Osampim.Modules.Crm.Persistence;
 using Osampim.Modules.Events;
@@ -46,7 +48,7 @@ builder.Host.UseWindowsService(o => o.ServiceName = "Osampim POS Server");
 builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
 
 // ---- Modules (order matters only for seeding, handled by IModuleSeeder.Order) ----
-var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule() };
+var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule() };
 
 builder.Services.AddOsampimInfrastructure(builder.Configuration);
 foreach (var module in modules) module.ConfigureServices(builder.Services, builder.Configuration);
@@ -99,6 +101,15 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Sprint 4.2: the booking site and QR menus are open to the internet; limits are per address.
+    o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter("p:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Public", 120), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("public-write", ctx => RateLimitPartition.GetFixedWindowLimiter("w:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:PublicWrite", 15), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("public-assets", ctx => RateLimitPartition.GetFixedWindowLimiter("a:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:PublicAssets", 600), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("channel", ctx => RateLimitPartition.GetFixedWindowLimiter("c:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Channel", 300), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<Osampim.Shared.Abstractions.INotifier, SignalRNotifier>();
@@ -131,7 +142,7 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
     {
         sp.GetRequiredService<InfrastructureDbContext>(), sp.GetRequiredService<IdentityDbContext>(), sp.GetRequiredService<OrganisationDbContext>(),
         sp.GetRequiredService<CatalogueDbContext>(), sp.GetRequiredService<SalesDbContext>(), sp.GetRequiredService<InventoryDbContext>(),
-        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
+        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
     };
     foreach (var context in contexts)
     {
@@ -169,6 +180,9 @@ app.MapHealthChecks("/health").AllowAnonymous();
 SystemEndpoints.Map(app, modules);
 foreach (var module in modules) module.MapEndpoints(app);
 app.MapHub<NotificationsHub>("/hubs/notifications");
+// Guests' pages (booking site /book, QR menus /m/…) are a separate small page, so a phone scanning a table's code does not load the staff app.
+app.MapFallbackToFile("book/{**path}", "guest.html");
+app.MapFallbackToFile("m/{**path}", "guest.html");
 app.MapFallbackToFile("index.html");
 
 app.Run();

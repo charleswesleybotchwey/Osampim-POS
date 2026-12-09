@@ -2,11 +2,21 @@ import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+/** The guests' pages (booking site, QR menus) are a separate light page: /book… and /m/… are served guest.html, like the API server does. */
+const guestPages = (): Plugin => {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    if (req.url && /^\/(book(\/|\?|$)|m\/)/.test(req.url)) req.url = '/guest.html'
+    next()
+  }
+  return { name: 'guest-pages', configureServer: (s) => { s.middlewares.use(rewrite) }, configurePreviewServer: (s) => { s.middlewares.use(rewrite) } }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
+    guestPages(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -31,7 +41,7 @@ export default defineConfig({
         // App shell is precached; API calls are never cached by the SW (Dexie handles offline data).
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/hubs\//, /^\/swagger/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/hubs\//, /^\/swagger/, /^\/book(\/|$)/, /^\/m\//],
         runtimeCaching: [],
       },
       devOptions: { enabled: false },
@@ -47,5 +57,9 @@ export default defineConfig({
       '/hubs': { target: 'http://localhost:5000', changeOrigin: true, ws: true },
     },
   },
-  build: { sourcemap: false, chunkSizeWarningLimit: 1200 },
+  build: {
+    sourcemap: false,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: { input: { main: path.resolve(import.meta.dirname, 'index.html'), guest: path.resolve(import.meta.dirname, 'guest.html') } },
+  },
 })

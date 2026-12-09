@@ -51,6 +51,9 @@ import { LoyaltyPage } from '@/features/crm/LoyaltyPage'
 import { VouchersPage } from '@/features/crm/VouchersPage'
 import { FeedbackPage } from '@/features/crm/FeedbackPage'
 import { CampaignsPage } from '@/features/crm/CampaignsPage'
+import { OnlineLayout } from '@/features/online/shared'
+import { BookingsPage as OnlineBookingsPage, EnquiriesPage, OverviewPage as OnlineOverviewPage, QrPage, SitePage } from '@/features/online/OnlinePages'
+import { ChannelsPage } from '@/features/online/ChannelsPage'
 import { BookingsPage, EventsOverviewPage } from '@/features/events/BookingPages'
 import { EventCalendarPage, EventSetupPage } from '@/features/events/CalendarSetupPages'
 import { MaintenanceHome } from '@/features/maintenance/Home'
@@ -263,6 +266,24 @@ export const router = createBrowserRouter([
                   { path: 'vouchers', element: <VouchersPage /> },
                   { path: 'feedback', element: <FeedbackPage /> },
                   { element: <RequirePermission permission="crm.campaigns.send" />, children: [{ path: 'campaigns', element: <CampaignsPage /> }] },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="portal.view" />,
+            children: [
+              {
+                path: '/online',
+                element: <OnlineLayout />,
+                children: [
+                  { index: true, element: <Navigate to="overview" replace /> },
+                  { path: 'overview', element: <OnlineOverviewPage /> },
+                  { path: 'bookings', element: <OnlineBookingsPage /> },
+                  { path: 'site', element: <SitePage /> },
+                  { element: <RequirePermission permission="portal.enquiries" />, children: [{ path: 'enquiries', element: <EnquiriesPage /> }] },
+                  { element: <RequirePermission permission="portal.qr.manage" />, children: [{ path: 'qr', element: <QrPage /> }] },
+                  { element: <RequirePermission permission="portal.manage" />, children: [{ path: 'channels', element: <ChannelsPage /> }] },
                 ],
               },
             ],

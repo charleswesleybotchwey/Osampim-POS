@@ -28,9 +28,12 @@ Legend: ● full, ○ view only, – none. Blank areas are delivered in later ph
 | payroll.* (run, approve, pay) | ● | ● | approve | ● | – | – | – | – | – | – | – | – | run | – | – | – | – | ○ |
 | accounting.* (journals, periods, bank, petty cash, budgets, statements) | ● | ● | ○ + approve | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
 | crm.* (guests, loyalty, campaigns) | ● | ● | ● | ○ | ● | ● | ○ | ○ | – | – | – | – | – | – | – | – | – | ○ |
+| portal.* (online bookings, booking site, QR codes, enquiries, channel manager) | ● | ● | ● | – | view, enquiries | view, qr | – | – | – | – | – | – | – | – | – | – | – | ○ |
 | reports.view / financial / export | ● | ● | ● | ● | own | own outlet | – | own | – | – | stock | purchasing | hr | – | – | – | own | ● |
 | system.audit.view / backups / sync / modules | ● | ● | audit ○ | audit ○ | – | – | – | – | – | – | – | – | – | – | – | audit ○ | – | audit ○ |
 | security.incidents / visitors | ● | ● | ● | – | ○ | – | – | – | – | – | – | – | – | – | – | ● | – | ○ |
+
+QR requests from tables are accepted with `sales.sell`; releasing an unpaid online booking needs `frontdesk.reservations.manage`. Roles created before Sprint 4.2 keep their permissions: add the portal ones in Settings → Roles.
 
 Approval limits (configurable per role in Settings → Approvals): discount %, refund amount, void after send, stock adjustment value, petty-cash expense, PO value.
 Anything above a role's limit requires a supervisor/manager PIN override, which is recorded in the audit log with both users.

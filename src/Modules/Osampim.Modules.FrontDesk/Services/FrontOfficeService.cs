@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Osampim.Modules.FrontDesk.Contracts;
 using Osampim.Modules.FrontDesk.Domain;
 using Osampim.Modules.FrontDesk.Dtos;
 using Osampim.Modules.FrontDesk.Persistence;
@@ -178,6 +179,7 @@ public sealed class FrontOfficeService
             }
             res.Status = ReservationStatus.CheckedIn; res.ConfirmedAt ??= _clock.UtcNow; res.Version++;
             ReservationService.Recalculate(res);
+            ReservationService.Changed(res, inventory: true);   // a desk upgrade moves a room between types
             await _db.SaveChangesAsync(ct);
             var ids = created.Select(c => c.Stay.Id).ToList();
             return Result.Success<IReadOnlyList<StayDto>>((await StaysAsync(null, ct, ids)).ToList());
@@ -363,6 +365,7 @@ public sealed class FrontOfficeService
                 var shortage = await _res.ShortagesAsync(branch, new[] { new ReservationService.Line(target.RoomTypeId, line.RatePlanId, Today, stay.Departure, line.Adults, line.Children) }, stay.ReservationId, ct);
                 if (shortage.Count > 0 && !policy.AllowOverbooking) return Error.Conflict($"No {shortage[0].RoomTypeName} room is free for the rest of the stay.");
                 line.RoomTypeId = target.RoomTypeId;
+                stay.Raise(new InventoryChanged(CompanyId, branch, Today, stay.Departure));
             }
             var from = await _db.Rooms.FirstAsync(x => x.Id == stay.RoomId, ct);
             from.IsOccupied = false; from.Housekeeping = HousekeepingStatus.Dirty;
@@ -413,6 +416,8 @@ public sealed class FrontOfficeService
             line.Departure = req.Departure; stay.Departure = req.Departure;
             line.Total = StayMath.R2(line.Nights.Sum(n => n.Rate));
             ReservationService.Recalculate(res); res.Version++;
+            res.Raise(new InventoryChanged(res.CompanyId, res.BranchId, old < req.Departure ? old : req.Departure, old < req.Departure ? req.Departure : old));
+            ReservationService.Changed(res, inventory: false);
             await _db.SaveChangesAsync(ct);
             return Result.Success((await StaysAsync(null, ct, new[] { stayId })).First());
         }, ct);
@@ -480,7 +485,11 @@ public sealed class FrontOfficeService
             var stays = await _db.Stays.Where(s => s.ReservationId == res.Id).ToListAsync(ct);
             var open = res.Rooms.Where(r => !r.IsCancelled).Any(r => stays.All(s => s.ReservationRoomId != r.Id) || stays.Any(s => s.ReservationRoomId == r.Id && s.Status == StayStatus.InHouse));
             if (!open) res.Status = ReservationStatus.CheckedOut;
+            var bookedDeparture = res.Departure;
             ReservationService.Recalculate(res); res.Version++;
+            // An early departure frees the room for the nights not stayed.
+            if (end < bookedDeparture) res.Raise(new InventoryChanged(res.CompanyId, res.BranchId, end, bookedDeparture));
+            ReservationService.Changed(res, inventory: false);
             await _db.SaveChangesAsync(ct);
             return Result.Success((await StaysAsync(null, ct, new[] { stayId })).First());
         }, ct);

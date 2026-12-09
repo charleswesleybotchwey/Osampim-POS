@@ -96,6 +96,24 @@ latency, which is fine for this app.
 
 ---
 
+## Booking site, QR menus and channel managers — Sprint 4.2
+
+Guests reach these from the internet, so the server needs a public https address (Option 2's tunnel, Option 4, or a reverse proxy) and that address in Settings → System → `crm.messaging.public_url` (e.g. `https://book.yourhotel.com`). Booking messages, the guest's link and the QR codes all use it.
+
+Only these paths need to be public; keep everything else (staff app, `/api/*` for staff, `/hubs`) on the hotel network or behind the VPN:
+
+```
+/book  /book/*  /m/*  /guest.html  /assets/*  /favicon.svg
+/api/public/*
+/api/channel/v1/*            (only if a channel manager connects)
+```
+
+With nginx in front: `location ~ ^/(book|m/|guest\.html|assets/|favicon\.svg|api/public/|api/channel/v1/) { proxy_pass http://127.0.0.1:5000; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }` and `location / { return 404; }` on the public name, with `Proxy:Enabled=true` so rate limits see the guest's address. The guests' pages are a separate small page (`guest.html`), so a phone scanning a table loads about 0.5 MB and none of the staff app.
+
+Limits per address (appsettings `RateLimits`): `Public` 120, `PublicWrite` 15 (bookings, enquiries, table orders), `PublicAssets` 600 (pictures), `Channel` 300 requests a minute. Background work (releasing unpaid holds, closing unanswered table requests after 3 hours, sending channel webhooks) runs every 30 seconds; `Portal:Worker=false` switches it off (Online → Channel manager → Activity → Send waiting now runs it by hand).
+
+Set-up order: Front desk → Room types (photos, descriptions) and Rate plans (Sell online) → Online → Booking site (texts, cover, payment instructions, switch booking on) → QR codes (make, print, put on tables) → Channel manager (connect, give the key to the provider, map their codes).
+
 ## Guest messages (SMS, WhatsApp, e-mail) — Sprint 4.1
 
 Campaigns and birthday greetings only go to guests who agreed to the channel. The providers are set in the server configuration (`appsettings.Production.json` on Windows, `.env` on the cloud server — use `__` instead of `:` in environment variables), never in the database:

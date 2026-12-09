@@ -53,13 +53,12 @@ public sealed class OrderService
         if (_user.OutletId is not null && outletId != _user.OutletId) return Error.Forbidden("This terminal sells only in its own outlet.");
         if (await _scope.RestrictedToAsync(ct) is { } only && !only.Contains(outletId.Value)) return Error.Forbidden("You can sell only in your own outlet.");
         if (req.Lines is null || req.Lines.Count == 0) return Error.Validation("An order needs at least one line.");
-        if (req.PriceLevel != PriceLevel.Regular && !_user.Has(Permissions.PosPriceLevel)) return Error.Forbidden("You are not allowed to change the price level.");
+
         if (req.IsQuotation && !_user.Has(Permissions.PosQuotations)) return Error.Forbidden("You are not allowed to create quotations.");
         // Line discounts are checked line by line below: lines carrying a happy-hour price or a comp keep them without the discount right.
         // A coupon sets the bill discount itself (checked by CRM), so it needs no discount right.
         var coupon = string.IsNullOrWhiteSpace(req.CouponCode) ? null : req.CouponCode.Trim().ToUpperInvariant().Replace(" ", "");
         var hasDiscount = coupon is null && req.DiscountType != DiscountType.None && req.DiscountValue > 0;
-        if (hasDiscount && !_user.Has(Permissions.PosDiscount)) return Error.Forbidden("You are not allowed to give discounts.");
         if (req.Type == OrderType.Tab)
         {
             if (!_user.Has(Permissions.BarTabs)) return Error.Forbidden("You are not allowed to run tabs.");
@@ -68,6 +67,11 @@ public sealed class OrderService
         if (hasDiscount && string.IsNullOrWhiteSpace(req.DiscountReason) && req.DiscountType != DiscountType.None) return Error.Validation("A reason is required for the discount.");
 
         var order = await _db.Orders.Include(o => o.Lines).ThenInclude(l => l.Modifiers).Include(o => o.Payments).Include(o => o.Refunds).ThenInclude(r => r.Lines).FirstOrDefaultAsync(o => o.Id == id, ct);
+        // Rights are needed to set a price level or a bill discount, not to keep one a supervisor already gave (e.g. adding a QR order to the bill).
+        var levelChanged = req.PriceLevel != (order?.PriceLevel ?? PriceLevel.Regular);
+        if (req.PriceLevel != PriceLevel.Regular && levelChanged && !_user.Has(Permissions.PosPriceLevel)) return Error.Forbidden("You are not allowed to change the price level.");
+        var discountChanged = order is null || order.DiscountType != req.DiscountType || order.DiscountValue != req.DiscountValue || order.CouponCode is not null;
+        if (hasDiscount && discountChanged && !_user.Has(Permissions.PosDiscount)) return Error.Forbidden("You are not allowed to give discounts.");
         if (order is not null)
         {
             if (order.CompanyId != CompanyId) return Error.NotFound("Order");

@@ -1,3 +1,4 @@
+import { PhotosField } from '@/features/online/shared'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -21,7 +22,7 @@ const num = (v: string) => (v === '' ? 0 : Number(v))
 const optNum = (v: string) => (v === '' ? null : Number(v))
 
 // ===================== Room types =====================
-type RoomTypeForm = Omit<RoomType, 'id' | 'roomCount' | 'amenities'> & { amenities: string }
+type RoomTypeForm = Omit<RoomType, 'id' | 'roomCount' | 'amenities' | 'photos'> & { amenities: string; photos: string[] }
 export function RoomTypesPage() {
   const qc = useQueryClient()
   const can = useSession((s) => s.has('frontdesk.rooms.manage'))
@@ -34,7 +35,7 @@ export function RoomTypesPage() {
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['fd-room-types'] }); setEdit(null); toast.success('Room type saved') },
   })
-  const blank: RoomTypeForm = { code: '', name: '', description: '', bedType: 'Double', baseOccupancy: 2, maxAdults: 2, maxChildren: 1, maxOccupancy: 3, amenities: 'Air conditioning, Wi-Fi, TV', sortOrder: 0, isActive: true }
+  const blank: RoomTypeForm = { code: '', name: '', description: '', bedType: 'Double', baseOccupancy: 2, maxAdults: 2, maxChildren: 1, maxOccupancy: 3, amenities: 'Air conditioning, Wi-Fi, TV', photos: [], sortOrder: 0, isActive: true }
   if (types.isLoading) return <Loading />
   if (types.error) return <ErrorBox error={types.error} />
   return (
@@ -48,7 +49,7 @@ export function RoomTypesPage() {
               <TD className="font-mono text-xs">{t.code}</TD><TD className="font-medium">{t.name}{!t.isActive && <Badge variant="secondary" className="ml-2">inactive</Badge>}</TD><TD>{t.bedType ?? '—'}</TD>
               <TD className="text-right">{t.baseOccupancy}</TD><TD className="text-right">{t.maxAdults} / {t.maxChildren} / {t.maxOccupancy}</TD><TD className="text-right">{t.roomCount}</TD>
               <TD className="max-w-xs truncate text-muted-foreground">{t.amenities.join(', ')}</TD>
-              <TD className="text-right">{can && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: t.id, form: { ...t, amenities: t.amenities.join(', ') } })}><Pencil /></Button>}</TD>
+              <TD className="text-right">{can && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: t.id, form: { ...t, amenities: t.amenities.join(', '), photos: t.photos ?? [] } })}><Pencil /></Button>}</TD>
             </TR>
           ))}
           {types.data?.length === 0 && <EmptyRow colSpan={8}>No room types yet. Add Standard, Deluxe, Suite…</EmptyRow>}
@@ -72,7 +73,8 @@ export function RoomTypesPage() {
                 <Field label="Max guests"><Input type="number" min={1} value={edit.form.maxOccupancy} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, maxOccupancy: num(e.target.value) } })} /></Field>
               </div>
               <Field label="Amenities" hint="Comma-separated"><Input value={edit.form.amenities} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, amenities: e.target.value } })} /></Field>
-              <Field label="Description"><Textarea rows={2} value={edit.form.description ?? ''} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, description: e.target.value } })} /></Field>
+              <Field label="Description" hint="Shown to guests on the booking site."><Textarea rows={2} value={edit.form.description ?? ''} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, description: e.target.value } })} /></Field>
+              <Field label="Photos for the booking site" hint="Up to 8; the first is the cover."><PhotosField value={edit.form.photos} onChange={(photos) => setEdit({ ...edit, form: { ...edit.form, photos } })} /></Field>
               <div className="grid grid-cols-2 items-end gap-3">
                 <Field label="Sort order"><Input type="number" value={edit.form.sortOrder} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, sortOrder: num(e.target.value) } })} /></Field>
                 <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
@@ -269,7 +271,7 @@ export function RatePlansPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-semibold">{p.name} <span className="font-mono text-xs text-muted-foreground">{p.code}</span></div>
-                <div className="mt-1 flex flex-wrap gap-1"><Badge variant="secondary">{p.kind}</Badge>{p.includesBreakfast && <Badge variant="accent">Breakfast</Badge>}<Badge variant="outline">{p.pricesIncludeTax ? 'Tax included' : 'Plus tax'}</Badge>{!p.isActive && <Badge variant="secondary">inactive</Badge>}</div>
+                <div className="mt-1 flex flex-wrap gap-1"><Badge variant="secondary">{p.kind}</Badge>{p.includesBreakfast && <Badge variant="accent">Breakfast</Badge>}{p.isOnline && <Badge variant="success">Sold online</Badge>}<Badge variant="outline">{p.pricesIncludeTax ? 'Tax included' : 'Plus tax'}</Badge>{!p.isActive && <Badge variant="secondary">inactive</Badge>}</div>
               </div>
               {can && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: p.id, form: { ...p, prices: [...p.prices, ...(types.data ?? []).filter((t) => t.isActive && !p.prices.some((x) => x.roomTypeId === t.id)).map((t) => ({ roomTypeId: t.id, rate: 0, weekendRate: null, extraAdult: 0, extraChild: 0 }))] } })}><Pencil /></Button>}
             </div>
@@ -331,6 +333,7 @@ export function RatePlansPage() {
                 <SwitchField label="Prices include tax" checked={edit.form.pricesIncludeTax} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, pricesIncludeTax: v } })} />
                 <SwitchField label="Breakfast included" checked={edit.form.includesBreakfast} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, includesBreakfast: v } })} />
                 <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
+                {edit.form.kind !== 'Corporate' && <SwitchField label="Sell online" hint="On the booking site and to channel managers" checked={!!edit.form.isOnline} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isOnline: v } })} />}
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between text-sm font-medium">Seasons <Button type="button" size="sm" variant="outline" onClick={() => setEdit({ ...edit, form: { ...edit.form, seasons: [...edit.form.seasons, { name: '', from: todayIso(), to: addDays(todayIso(), 30), roomTypeId: null, adjustPercent: 10, fixedRate: null }] } })}><Plus /> Season</Button></div>

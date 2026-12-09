@@ -25,6 +25,7 @@ import { DeliveriesDialog, MergeDialog, MoveTableDialog, SplitDialog, TablesView
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DrawerMenu, OpenSessionDialog, useCashSession } from './session'
 import { SentMark, WastageDialog, useKitchenReady } from './bar'
+import { QrRequestsButton } from './qr'
 
 export function PosPage() {
   const qc = useQueryClient()
@@ -277,6 +278,7 @@ export function PosPage() {
           <DrawerMenu cfg={config.data} onSessionEnded={() => qc.invalidateQueries({ queryKey: ['cash-session'] })} />
           {hasTables && online && <Button variant="ghost" size="icon" title="Tables" onClick={() => setTablesOpen(true)}><LayoutGrid /></Button>}
           {online && <Button variant="ghost" size="icon" title="Deliveries" onClick={() => setDeliveriesOpen(true)}><Bike /></Button>}
+          {online && outletId && <QrRequestsButton outletId={outletId} onOpenBill={(id) => void loadBill(id)} />}
           {online && has('sales.bar.wastage') && <Button variant="ghost" size="icon" title="Record wastage" onClick={() => setWastageOpen(true)}><GlassWater /></Button>}
           <Button variant="ghost" size="icon" title="Orders" onClick={() => setOrdersOpen(true)}><ListOrdered /></Button>
           <Button variant="ghost" size="icon" title="Refresh menu" onClick={() => { qc.invalidateQueries({ queryKey: ['catalogue-snapshot'] }); qc.invalidateQueries({ queryKey: ['pos-config'] }) }}><RefreshCw /></Button>

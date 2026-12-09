@@ -15,9 +15,10 @@ import { SwitchField } from '@/components/ui/switch'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { useSession } from '@/stores/session'
 import { formatMoney } from '@/lib/money'
+import { ImageField } from '@/features/online/shared'
 
 type Form = {
-  sku: string; name: string; shortName: string; kind: ProductKind; categoryId: string; description: string; station: string
+  sku: string; name: string; shortName: string; kind: ProductKind; categoryId: string; description: string; station: string; imageUrl: string | null
   trackStock: boolean; taxExempt: boolean; isActive: boolean; isSoldOut: boolean; sortOrder: number
   barcodes: string[]; outletIds: string[]; prices: Price[]; modifierGroupIds: string[]
 }
@@ -47,7 +48,7 @@ export function ProductsPage() {
   if (products.isLoading || categories.isLoading || groups.isLoading) return <Loading />
   if (products.error) return <ErrorBox error={products.error} />
 
-  const blank: Form = { sku: '', name: '', shortName: '', kind: 'Menu', categoryId: categories.data?.[0]?.id ?? '', description: '', station: '', trackStock: false, taxExempt: false, isActive: true, isSoldOut: false, sortOrder: 0, barcodes: [], outletIds: [], prices: [{ level: 'Regular', outletId: null, amount: 0 }], modifierGroupIds: [] }
+  const blank: Form = { sku: '', name: '', shortName: '', kind: 'Menu', categoryId: categories.data?.[0]?.id ?? '', description: '', station: '', imageUrl: null, trackStock: false, taxExempt: false, isActive: true, isSoldOut: false, sortOrder: 0, barcodes: [], outletIds: [], prices: [{ level: 'Regular', outletId: null, amount: 0 }], modifierGroupIds: [] }
   const setForm = (patch: Partial<Form>) => edit && setEdit({ ...edit, form: { ...edit.form, ...patch } })
   const regular = (p: Product) => p.prices.find((x) => x.level === 'Regular' && !x.outletId)?.amount ?? 0
   const levelPrice = (level: PriceLevel) => edit?.form.prices.find((p) => p.level === level && !p.outletId)
@@ -83,7 +84,7 @@ export function ProductsPage() {
               <TD className="text-right tabular-nums">{formatMoney(regular(p))}</TD>
               <TD>{p.trackStock ? 'Tracked' : '—'}</TD>
               <TD className="space-x-1">{p.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}{p.isSoldOut && <Badge variant="warning">Sold out</Badge>}</TD>
-              <TD className="text-right">{can && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: p.id, form: { sku: p.sku, name: p.name, shortName: p.shortName ?? '', kind: p.kind, categoryId: p.categoryId, description: p.description ?? '', station: p.station ?? '', trackStock: p.trackStock, taxExempt: p.taxExempt, isActive: p.isActive, isSoldOut: p.isSoldOut, sortOrder: p.sortOrder, barcodes: p.barcodes, outletIds: p.outletIds, prices: p.prices, modifierGroupIds: p.modifierGroupIds } })}><Pencil /></Button>}</TD>
+              <TD className="text-right">{can && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: p.id, form: { sku: p.sku, name: p.name, shortName: p.shortName ?? '', kind: p.kind, categoryId: p.categoryId, description: p.description ?? '', station: p.station ?? '', imageUrl: p.imageUrl ?? null, trackStock: p.trackStock, taxExempt: p.taxExempt, isActive: p.isActive, isSoldOut: p.isSoldOut, sortOrder: p.sortOrder, barcodes: p.barcodes, outletIds: p.outletIds, prices: p.prices, modifierGroupIds: p.modifierGroupIds } })}><Pencil /></Button>}</TD>
             </TR>
           ))}
           {products.data?.items.length === 0 && <EmptyRow colSpan={8}>No products found.</EmptyRow>}
@@ -157,7 +158,8 @@ export function ProductsPage() {
                 <Field label="Station override" hint="Blank = category station"><Input value={edit.form.station} onChange={(e) => setForm({ station: e.target.value })} /></Field>
                 <Field label="Sort order"><Input type="number" value={edit.form.sortOrder} onChange={(e) => setForm({ sortOrder: Number(e.target.value) })} /></Field>
               </div>
-              <Field label="Description"><Textarea value={edit.form.description} onChange={(e) => setForm({ description: e.target.value })} /></Field>
+              <Field label="Description" hint="Also shown on the QR menu."><Textarea value={edit.form.description} onChange={(e) => setForm({ description: e.target.value })} /></Field>
+              <Field label="Picture" hint="Shown on the QR menu guests open from their table."><ImageField value={edit.form.imageUrl} onChange={(v) => setForm({ imageUrl: v })} /></Field>
               <div className="grid gap-2 sm:grid-cols-2">
                 <SwitchField label="Track stock" hint="Deduct from inventory when sold (Sprint 1.3)" checked={edit.form.trackStock} onCheckedChange={(v) => setForm({ trackStock: v })} />
                 <SwitchField label="Tax exempt" checked={edit.form.taxExempt} onCheckedChange={(v) => setForm({ taxExempt: v })} />

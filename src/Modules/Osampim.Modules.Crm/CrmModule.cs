@@ -30,6 +30,7 @@ public sealed class CrmModule : IModule
         services.AddScoped<MessageSender>();
         services.AddScoped<CrmUpkeep>();
         services.AddScoped<CrmWallet>();
+        services.AddScoped<ITransactionalMessages, TransactionalMessages>();
         services.AddScoped<ICoupons>(sp => sp.GetRequiredService<CrmWallet>());
         services.AddScoped<ILoyaltyWallet>(sp => sp.GetRequiredService<CrmWallet>());
         services.AddScoped<CrmEventsHandler>();

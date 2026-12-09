@@ -151,6 +151,12 @@ public static class Permissions
     public const string LoyaltyManage = "crm.loyalty.manage";
     public const string CampaignsSend = "crm.campaigns.send";
 
+    // Online: booking site, QR ordering, channel manager
+    public const string PortalView = "portal.view";
+    public const string PortalManage = "portal.manage";
+    public const string PortalQrManage = "portal.qr.manage";
+    public const string PortalEnquiries = "portal.enquiries";
+
     // Security
     public const string SecurityIncidents = "security.incidents";
     public const string SecurityVisitors = "security.visitors";

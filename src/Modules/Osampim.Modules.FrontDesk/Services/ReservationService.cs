@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Osampim.Modules.FrontDesk.Contracts;
 using Osampim.Modules.FrontDesk.Domain;
 using Osampim.Modules.FrontDesk.Dtos;
 using Osampim.Modules.FrontDesk.Persistence;
@@ -89,7 +90,7 @@ public sealed class ReservationService
 
     // ================= availability =================
 
-    private async Task<(List<(Guid RoomId, Guid RoomTypeId)> Rooms, List<StayMath.Block> Blocks, List<StayMath.Booking> Bookings)> InventoryAsync(
+    internal async Task<(List<(Guid RoomId, Guid RoomTypeId)> Rooms, List<StayMath.Block> Blocks, List<StayMath.Booking> Bookings)> InventoryAsync(
         Guid branch, DateOnly from, DateOnly to, Guid? excludeReservationId, CancellationToken ct)
     {
         var rooms = (await _db.Rooms.AsNoTracking().Where(r => r.BranchId == branch && r.IsActive).Select(r => new { r.Id, r.RoomTypeId }).ToListAsync(ct))
@@ -204,8 +205,14 @@ public sealed class ReservationService
         });
     }
 
-    public async Task<Result<ReservationDto>> UpsertAsync(Guid id, SaveReservationRequest req, CancellationToken ct)
+    /// <summary>Options for bookings that do not come from a clerk: channel prices are kept as sold, and an OTA booking is taken even past availability.</summary>
+    internal sealed record SaveOptions(bool TrustRates = false, bool AcceptOverbooking = false, bool OnlinePlansOnly = false);
+
+    public Task<Result<ReservationDto>> UpsertAsync(Guid id, SaveReservationRequest req, CancellationToken ct) => UpsertAsync(id, req, null, ct);
+
+    internal async Task<Result<ReservationDto>> UpsertAsync(Guid id, SaveReservationRequest req, SaveOptions? options, CancellationToken ct)
     {
+        options ??= new SaveOptions();
         if (req.Rooms is null || req.Rooms.Count == 0) return Error.Validation("Add at least one room.");
         if (req.Rooms.Select(r => r.Id).Distinct().Count() != req.Rooms.Count) return Error.Validation("Room lines need distinct ids.");
         if (req.Kind == ReservationKind.Corporate && req.CorporateAccountId is null) return Error.Validation("A corporate booking needs the corporate account.");
@@ -218,6 +225,7 @@ public sealed class ReservationService
         return await LockedAsync(branch, async () =>
         {
             var res = await LoadAsync(id, tracking: true, ct);
+            DateOnly? oldArrival = res?.Arrival, oldDeparture = res?.Departure;
             if (res is not null)
             {
                 if (res.BranchId != branch) return Error.NotFound("Reservation");
@@ -245,8 +253,9 @@ public sealed class ReservationService
             var lines = req.Rooms.Select(r => new Line(r.RoomTypeId, r.RatePlanId, r.Arrival, r.Departure, r.Adults, r.Children)).ToList();
             var priced = await PriceAsync(lines, req.CorporateAccountId, policy, ct);
             if (priced.IsFailure) return priced.Error;
+            if (options.OnlinePlansOnly && priced.Value.Any(p => !p.Plan.IsOnline)) return Error.Validation("That rate is not offered online.");
             var shortages = await ShortagesAsync(branch, lines, res?.Id, ct);
-            if (shortages.Count > 0 && !policy.AllowOverbooking)
+            if (shortages.Count > 0 && !policy.AllowOverbooking && !options.AcceptOverbooking)
             {
                 var s = shortages[0];
                 return Error.Conflict($"Not enough {s.RoomTypeName} rooms on {s.Date:ddd d MMM}: {s.Available} free, {s.Requested} requested.");
@@ -285,7 +294,7 @@ public sealed class ReservationService
                     {
                         if (o < 0) return Error.Validation("A night's rate cannot be negative.");
                         var unchanged = previous.TryGetValue(date, out var before) && before == o;
-                        if (!unchanged && !_user.Has(Permissions.RatesManage)) return Error.Forbidden("You are not allowed to change room rates.");
+                        if (!unchanged && !options.TrustRates && !_user.Has(Permissions.RatesManage)) return Error.Forbidden("You are not allowed to change room rates.");
                     }
                     var night = new ReservationNight { ReservationRoom = line, ReservationRoomId = line.Id, Date = date, Rate = isOverride ? StayMath.R2(o) : rate, IsOverride = isOverride };
                     line.Nights.Add(night); _db.ReservationNights.Add(night);
@@ -297,9 +306,24 @@ public sealed class ReservationService
                 : StayMath.R2(res.Rooms.Sum(l => l.Total * (priced.Value.First(p => p.Line.RatePlanId == l.RatePlanId).Plan.DepositPercent / 100m)));
             if (req.Confirm && res.Status == ReservationStatus.Tentative) { res.Status = ReservationStatus.Confirmed; res.ConfirmedAt = now; }
             res.Version++;
+            Changed(res, inventory: true, oldArrival, oldDeparture);
             await _db.SaveChangesAsync(ct);
             return Result.Success(await DtoAsync(res.Id, ct));
         }, ct);
+    }
+
+    /// <summary>
+    /// Tells the booking site and channel managers (via the outbox) that a booking changed and, when rooms are taken or released,
+    /// which nights' availability moved. Call before SaveChanges on the tracked booking.
+    /// </summary>
+    internal static void Changed(Reservation res, bool inventory, DateOnly? oldArrival = null, DateOnly? oldDeparture = null)
+    {
+        res.Raise(new ReservationChanged(res.CompanyId, res.BranchId, res.Id, res.Number, res.Status.ToString(), res.Source.ToString(), res.ExternalReference,
+            res.Arrival, res.Departure, res.DepositRequired, res.DepositBalance));
+        if (!inventory || res.Departure <= res.Arrival) return;
+        var from = oldArrival is { } oa && oa < res.Arrival ? oa : res.Arrival;
+        var to = oldDeparture is { } od && od > res.Departure ? od : res.Departure;
+        res.Raise(new InventoryChanged(res.CompanyId, res.BranchId, from, to));
     }
 
     internal static void Recalculate(Reservation res)
@@ -319,6 +343,7 @@ public sealed class ReservationService
         if (res.Status == ReservationStatus.Confirmed) return await DtoAsync(id, ct);
         if (res.Status != ReservationStatus.Tentative) return Error.Conflict($"Only tentative bookings can be confirmed; this one is {res.Status}.");
         res.Status = ReservationStatus.Confirmed; res.ConfirmedAt = _clock.UtcNow; res.Version++;
+        Changed(res, inventory: false);
         await _db.SaveChangesAsync(ct);
         return await DtoAsync(id, ct);
     }
@@ -331,7 +356,7 @@ public sealed class ReservationService
         return new CancellationPreviewDto(fee, fee == 0m, freeUntil, res.DepositBalance, StayMath.R2(Math.Max(0m, res.DepositBalance - res.DepositApplied - fee)));
     }
 
-    private async Task<(decimal Fee, DateTimeOffset FreeUntil)> CancellationFeeAsync(Reservation res, CancellationToken ct)
+    internal async Task<(decimal Fee, DateTimeOffset FreeUntil)> CancellationFeeAsync(Reservation res, CancellationToken ct)
     {
         var policy = await PolicyAsync(res.BranchId, ct);
         var planIds = res.Rooms.Select(r => r.RatePlanId).Distinct().ToList();
@@ -362,6 +387,7 @@ public sealed class ReservationService
         var (fee, _) = await CancellationFeeAsync(res, ct);
         res.Status = ReservationStatus.Cancelled; res.CancelledAt = _clock.UtcNow; res.CancelledBy = _user.UserId; res.CancelReason = req.Reason.Trim();
         res.CancellationFee = req.WaiveFee ? 0m : fee; res.Version++;
+        Changed(res, inventory: true);
         await _db.SaveChangesAsync(ct);
         return await DtoAsync(id, ct);
     }
@@ -388,6 +414,7 @@ public sealed class ReservationService
         res.Status = ReservationStatus.NoShow; res.NoShowAt = _clock.UtcNow; res.NoShowFee = waive ? 0m : StayMath.R2(fee);
         if (!string.IsNullOrWhiteSpace(note)) res.Notes = string.IsNullOrWhiteSpace(res.Notes) ? note : $"{res.Notes}\n{note}";
         res.Version++;
+        Changed(res, inventory: true);
     }
 
     public async Task<Result<ReservationDto>> AddDepositAsync(Guid id, AddDepositRequest req, CancellationToken ct)
@@ -405,6 +432,7 @@ public sealed class ReservationService
         // Paying the required deposit confirms a tentative booking.
         if (res.Status == ReservationStatus.Tentative && res.DepositRequired > 0 && res.DepositBalance >= res.DepositRequired) { res.Status = ReservationStatus.Confirmed; res.ConfirmedAt = _clock.UtcNow; }
         res.Version++;
+        Changed(res, inventory: false);
         await _db.SaveChangesAsync(ct);
         return await DtoAsync(id, ct);
     }
@@ -424,6 +452,7 @@ public sealed class ReservationService
             Note = req.Reason.Trim(), RefundOfId = res.Deposits.Where(x => x.Amount > 0).OrderByDescending(x => x.ReceivedAt).FirstOrDefault()?.Id, ReceivedAt = _clock.UtcNow, ReceivedBy = _user.UserId };
         res.Deposits.Add(d); _db.ReservationDeposits.Add(d);
         Recalculate(res); res.Version++;
+        Changed(res, inventory: false);
         await _db.SaveChangesAsync(ct);
         return await DtoAsync(id, ct);
     }

@@ -4,9 +4,9 @@ namespace Osampim.Modules.FrontDesk.Dtos;
 
 // ---- setup ----
 public sealed record RoomTypeDto(Guid Id, string Code, string Name, string? Description, string? BedType, int BaseOccupancy, int MaxAdults, int MaxChildren, int MaxOccupancy,
-    IReadOnlyList<string> Amenities, int SortOrder, bool IsActive, int RoomCount);
+    IReadOnlyList<string> Amenities, int SortOrder, bool IsActive, int RoomCount, IReadOnlyList<string>? Photos = null);
 public sealed record SaveRoomTypeRequest(string Code, string Name, string? Description, string? BedType, int BaseOccupancy, int MaxAdults, int MaxChildren, int MaxOccupancy,
-    List<string>? Amenities, int SortOrder = 0, bool IsActive = true);
+    List<string>? Amenities, int SortOrder = 0, bool IsActive = true, List<string>? Photos = null);
 
 public sealed record RoomBlockDto(Guid Id, Guid RoomId, BlockKind Kind, DateOnly From, DateOnly To, string Reason);
 public sealed record RoomDto(Guid Id, string Number, Guid RoomTypeId, string RoomTypeName, int Floor, string? Building, string? Features, HousekeepingStatus Housekeeping,
@@ -21,10 +21,10 @@ public sealed record RatePlanPriceDto(Guid RoomTypeId, decimal Rate, decimal? We
 public sealed record RateSeasonDto(Guid? Id, string Name, DateOnly From, DateOnly To, Guid? RoomTypeId, decimal AdjustPercent, decimal? FixedRate);
 public sealed record RatePlanDto(Guid Id, string Code, string Name, RatePlanKind Kind, string? Description, bool PricesIncludeTax, bool IncludesBreakfast, Guid? CorporateAccountId,
     int MinNights, DateOnly? ValidFrom, DateOnly? ValidTo, decimal DepositPercent, int FreeCancellationHours, decimal CancellationFeePercent, int NoShowNights, bool IsActive, int SortOrder,
-    IReadOnlyList<RatePlanPriceDto> Prices, IReadOnlyList<RateSeasonDto> Seasons);
+    IReadOnlyList<RatePlanPriceDto> Prices, IReadOnlyList<RateSeasonDto> Seasons, bool IsOnline = false);
 public sealed record SaveRatePlanRequest(string Code, string Name, RatePlanKind Kind, string? Description, bool PricesIncludeTax, bool IncludesBreakfast, Guid? CorporateAccountId,
     int MinNights, DateOnly? ValidFrom, DateOnly? ValidTo, decimal DepositPercent, int FreeCancellationHours, decimal CancellationFeePercent, int NoShowNights, bool IsActive,
-    int SortOrder, List<RatePlanPriceDto> Prices, List<RateSeasonDto>? Seasons);
+    int SortOrder, List<RatePlanPriceDto> Prices, List<RateSeasonDto>? Seasons, bool IsOnline = false);
 
 public sealed record CorporateDto(Guid Id, string Code, string Name, string? ContactName, string? Phone, string? Email, string? Tin, string? Address, decimal CreditLimit,
     int PaymentTermsDays, Guid? DefaultRatePlanId, bool IsActive, string? Notes);

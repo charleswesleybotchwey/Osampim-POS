@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Osampim.Modules.FrontDesk.Contracts;
 using Osampim.Modules.FrontDesk.Domain;
 using Osampim.Modules.FrontDesk.Dtos;
 using Osampim.Modules.FrontDesk.Persistence;
@@ -41,6 +42,10 @@ public sealed class SetupService
         if (id is null) _db.RoomTypes.Add(t);
         t.Code = code; t.Name = r.Name.Trim(); t.Description = r.Description; t.BedType = r.BedType; t.BaseOccupancy = r.BaseOccupancy; t.MaxAdults = r.MaxAdults;
         t.MaxChildren = r.MaxChildren; t.MaxOccupancy = r.MaxOccupancy; t.Amenities = (r.Amenities ?? new()).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct().ToList();
+        var photos = (r.Photos ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct().ToList();
+        if (photos.Count > 8) return Error.Validation("A room type can have at most 8 photos.");
+        if (photos.Any(x => x.Length > 512 || !IsPictureAddress(x))) return Error.Validation("Photos must be uploaded pictures or web addresses starting with https://.");
+        t.Photos = photos;
         t.SortOrder = r.SortOrder; t.IsActive = r.IsActive;
         await _db.SaveChangesAsync(ct);
         return ToDto(t, await _db.Rooms.CountAsync(x => x.RoomTypeId == t.Id && x.IsActive, ct));
@@ -118,6 +123,7 @@ public sealed class SetupService
             .Select(x => x.Reservation.Number).FirstOrDefaultAsync(ct);
         if (clash is not null) return Error.Conflict($"Booking {clash} is assigned to room {room.Number} in those dates. Move it first.");
         var block = new RoomBlock { CompanyId = CompanyId, BranchId = branch, RoomId = roomId, Kind = r.Kind, From = r.From, To = r.To, Reason = r.Reason.Trim() };
+        block.Raise(new InventoryChanged(CompanyId, branch, block.From, block.To));
         _db.RoomBlocks.Add(block);
         await _db.SaveChangesAsync(ct);
         return ToDto(block);
@@ -128,6 +134,7 @@ public sealed class SetupService
         var branch = await _scope.BranchIdAsync(ct);
         var b = await _db.RoomBlocks.FirstOrDefaultAsync(x => x.Id == blockId && x.BranchId == branch, ct);
         if (b is null) return Result.Failure(Error.NotFound("Block"));
+        b.Raise(new InventoryChanged(b.CompanyId, b.BranchId, b.From, b.To));
         _db.RoomBlocks.Remove(b);
         await _db.SaveChangesAsync(ct);
         return Result.Success();
@@ -155,6 +162,7 @@ public sealed class SetupService
         if (r.DepositPercent is < 0 or > 100 || r.CancellationFeePercent is < 0 or > 100) return Error.Validation("Percentages must be between 0 and 100.");
         if (r.MinNights < 1 || r.NoShowNights < 0 || r.FreeCancellationHours < 0) return Error.Validation("Check the minimum nights, no-show nights and free cancellation hours.");
         if (r.Kind == RatePlanKind.Corporate && r.CorporateAccountId is null) return Error.Validation("A corporate rate plan needs its corporate account.");
+        if (r.IsOnline && r.Kind == RatePlanKind.Corporate) return Error.Validation("Corporate rates are not sold online.");
         foreach (var s in r.Seasons ?? new())
         {
             if (s.To < s.From) return Error.Validation($"Season {s.Name}: the end date is before the start.");
@@ -169,10 +177,11 @@ public sealed class SetupService
             : await _db.RatePlans.Include(p => p.Prices).Include(p => p.Seasons).FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == CompanyId, ct);
         if (plan is null) return Error.NotFound("Rate plan");
         if (id is null) _db.RatePlans.Add(plan);
+        var wasOnline = plan.IsOnline;
         plan.Code = code; plan.Name = r.Name.Trim(); plan.Kind = r.Kind; plan.Description = r.Description; plan.PricesIncludeTax = r.PricesIncludeTax; plan.IncludesBreakfast = r.IncludesBreakfast;
         plan.CorporateAccountId = r.Kind == RatePlanKind.Corporate ? r.CorporateAccountId : null; plan.MinNights = r.MinNights; plan.ValidFrom = r.ValidFrom; plan.ValidTo = r.ValidTo;
         plan.DepositPercent = r.DepositPercent; plan.FreeCancellationHours = r.FreeCancellationHours; plan.CancellationFeePercent = r.CancellationFeePercent; plan.NoShowNights = r.NoShowNights;
-        plan.IsActive = r.IsActive; plan.SortOrder = r.SortOrder;
+        plan.IsActive = r.IsActive; plan.SortOrder = r.SortOrder; plan.IsOnline = r.IsOnline;
 
         plan.Prices.RemoveAll(p => r.Prices.All(x => x.RoomTypeId != p.RoomTypeId));
         foreach (var p in r.Prices)
@@ -189,6 +198,8 @@ public sealed class SetupService
             if (row is null) { row = new RateSeason { RatePlan = plan }; plan.Seasons.Add(row); }
             row.Name = s.Name.Trim(); row.From = s.From; row.To = s.To; row.RoomTypeId = s.RoomTypeId; row.AdjustPercent = s.AdjustPercent; row.FixedRate = s.FixedRate;
         }
+        if (plan.IsOnline || wasOnline)
+            plan.Raise(new InventoryChanged(CompanyId, null, Today, (plan.ValidTo is { } vt && vt > Today ? vt : Today).AddDays(400)));
         await _db.SaveChangesAsync(ct);
         return ToDto(plan);
     }
@@ -243,14 +254,18 @@ public sealed class SetupService
     }
 
     // ---------- mapping ----------
-    public static RoomTypeDto ToDto(RoomType t, int rooms) => new(t.Id, t.Code, t.Name, t.Description, t.BedType, t.BaseOccupancy, t.MaxAdults, t.MaxChildren, t.MaxOccupancy, t.Amenities, t.SortOrder, t.IsActive, rooms);
+    public static RoomTypeDto ToDto(RoomType t, int rooms) => new(t.Id, t.Code, t.Name, t.Description, t.BedType, t.BaseOccupancy, t.MaxAdults, t.MaxChildren, t.MaxOccupancy, t.Amenities, t.SortOrder, t.IsActive, rooms, t.Photos);
+
+    /// <summary>A picture uploaded to the server (served from /api/public/images/…) or an https address.</summary>
+    internal static bool IsPictureAddress(string s) =>
+        s.StartsWith("/api/public/images/", StringComparison.Ordinal) || (Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps);
     public static RoomBlockDto ToDto(RoomBlock b) => new(b.Id, b.RoomId, b.Kind, b.From, b.To, b.Reason);
     public static RoomDto ToDto(Room r, RoomBlock? block) => new(r.Id, r.Number, r.RoomTypeId, r.RoomType?.Name ?? "", r.Floor, r.Building, r.Features, r.Housekeeping, r.IsOccupied, r.IsActive, r.SortOrder, r.Notes,
         block is null ? null : ToDto(block));
     public static RatePlanDto ToDto(RatePlan p) => new(p.Id, p.Code, p.Name, p.Kind, p.Description, p.PricesIncludeTax, p.IncludesBreakfast, p.CorporateAccountId, p.MinNights, p.ValidFrom, p.ValidTo,
         p.DepositPercent, p.FreeCancellationHours, p.CancellationFeePercent, p.NoShowNights, p.IsActive, p.SortOrder,
         p.Prices.Select(x => new RatePlanPriceDto(x.RoomTypeId, x.Rate, x.WeekendRate, x.ExtraAdult, x.ExtraChild)).ToList(),
-        p.Seasons.OrderBy(s => s.From).Select(s => new RateSeasonDto(s.Id, s.Name, s.From, s.To, s.RoomTypeId, s.AdjustPercent, s.FixedRate)).ToList());
+        p.Seasons.OrderBy(s => s.From).Select(s => new RateSeasonDto(s.Id, s.Name, s.From, s.To, s.RoomTypeId, s.AdjustPercent, s.FixedRate)).ToList(), p.IsOnline);
     public static CorporateDto ToDto(CorporateAccount c) => new(c.Id, c.Code, c.Name, c.ContactName, c.Phone, c.Email, c.Tin, c.Address, c.CreditLimit, c.PaymentTermsDays, c.DefaultRatePlanId, c.IsActive, c.Notes);
     public GuestDto ToDto(Guest g, int stays) => new(g.Id, g.FullName, g.Phone, g.Email, g.Nationality, g.IdType, MaskId(g.IdNumber), g.Address, g.CorporateAccountId, g.IsVip, g.Notes, stays);
 

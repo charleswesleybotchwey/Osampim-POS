@@ -242,3 +242,7 @@ d = call("GET", f"{C}/loyalty/dashboard")
 assert d["members"] >= 2 and d["pointsOutstanding"] > 0 and any(t["name"] == "Gold" and t["members"] >= 1 for t in d["tiers"]), d
 assert any(u["guestId"] == A and u["kind"] == "Birthday" and u["inDays"] == 0 for u in d["upcoming"]), d["upcoming"]
 print("crm smoke test passed")
+
+import os, runpy
+sys.argv = [sys.argv[0], TOKEN]
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-portal.py"), run_name="__main__")

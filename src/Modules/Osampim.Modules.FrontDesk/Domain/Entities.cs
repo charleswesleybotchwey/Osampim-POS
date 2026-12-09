@@ -24,6 +24,8 @@ public sealed class RoomType : AuditableEntity
     public int MaxChildren { get; set; } = 1;
     public int MaxOccupancy { get; set; } = 3;
     public List<string> Amenities { get; set; } = new();
+    /// <summary>Picture addresses shown on the booking site (the first is the cover).</summary>
+    public List<string> Photos { get; set; } = new();
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
 }
@@ -83,6 +85,8 @@ public sealed class RatePlan : AuditableEntity
     public decimal CancellationFeePercent { get; set; } = 100m;
     /// <summary>Nights charged for a no-show.</summary>
     public int NoShowNights { get; set; } = 1;
+    /// <summary>Offered on the booking site and to connected channel managers.</summary>
+    public bool IsOnline { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
     public List<RatePlanPrice> Prices { get; set; } = new();

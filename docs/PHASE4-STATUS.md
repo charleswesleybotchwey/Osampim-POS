@@ -1,5 +1,28 @@
 # Phase 4 — Digital expansion: status
 
+## Sprint 4.2 — Online booking, QR ordering, channel manager (added 9 Dec 2026)
+
+### Backend
+- New `Portal` module (schema `portal`, migration `20261210130000_Initial`): booking site per branch, uploaded pictures, QR codes, guest requests, online bookings, enquiries, channel connections, code mappings, webhook queue and inbound log.
+- Booking site: room search with nightly prices, taxes and deposit on rate plans marked **Sell online** (`frontdesk.rate_plans.is_online`, room-type `photos`; migration `20261210120000_OnlineSelling`); bookings go through the front desk's own pricing, availability lock and deposit rules as Website reservations (`IOnlineReservations` in FrontDesk.Contracts). No deposit → confirmed; otherwise held until the deposit (site hours, never past 18:00 the day before arrival); the desk takes the deposit as usual and the booking confirms; unpaid holds are released automatically or by staff. The guest gets a private link (view, cancel inside the free window) and e-mail/SMS messages (received, confirmed, cancelled, released) through CRM's queue (`ITransactionalMessages`). Enquiries for events and groups.
+- QR ordering: codes per table (from the floor plan) or pick-up counter; the public menu (`IMenuReader` in Catalogue.Contracts) with options and sold-out items; guests order, call a waiter or ask for the bill; nothing reaches the kitchen until staff accept it on the till, which puts it on the table's bill through the normal order rules and sends it (`IOrderIntake` in Sales.Contracts). Requests unanswered for 3 hours close themselves.
+- Channel manager: per-connection API key (hash stored) for products, availability/rates and bookings (new/modify/cancel, idempotent by reference, channel prices kept, overbookings flagged not refused); signed webhooks for availability changes (merged while waiting) and bookings made elsewhere, with retries. Reservations raise `ReservationChanged`/`InventoryChanged`.
+- Public endpoints rate-limited per address with trap fields; tokens are 128-bit.
+- Fix: a bill discount or price level given by a supervisor no longer blocks a waiter adding items to that bill.
+- Tests: stay and guest checks, guest matching, channel amounts, channel sources, holds, API keys, webhook signatures, cart pricing and option limits, push ranges/backoff, code resolution, ARI building, picture sniffing, booking state and messages — 117 passing.
+- CI smoke (`scripts/smoke-portal.py`, after the CRM smoke): pictures, photos and Sell online, site set-up, search, booking with guest link and e-mail, deposit at the desk confirming it, same-guest matching, guest cancellation, staff release, enquiries, QR menu, orders/calls/accept/decline/pick-up/rotation, and a channel manager against a local webhook receiver (key, products, ARI with mappings, OTA new/modify/resend/cancel, logs, signed webhooks, key rotation).
+
+### Frontend
+- Guests' pages (separate light page `guest.html`, no staff code, no offline cache): booking site `/book` (cover, dates and party, rooms with photos and rates, details and terms, enquiries), the guest's booking `/book/b/{token}` (deposit to pay with reference, status, cancel), QR menu `/m/{token}` (menu by category, options, cart, call waiter, bill, live status of what was sent). The hotel's colour is applied throughout.
+- **Online** area: overview with set-up checklist and the booking link/QR, online bookings (release, guest link, open the reservation), enquiries, QR codes (make, pick-up, rotate, print A4 table cards), channel manager (connect, key shown once, codes, activity, test, push), booking site settings.
+- POS: table QR requests with a badge and sound; accept onto the bill (choose among the table's bills), decline with a reason, done for calls.
+- Front desk: room-type photos, "Sell online" on rate plans. Catalogue: product pictures (shown on the QR menu).
+
+### Notes
+- CI: `ci-workflow.yml` adds `PortalDbContext` and runs the smoke with `Portal__Worker=false`; copy it to `.github/workflows/ci.yml`.
+- Making the site reachable from the internet and the paths to expose: DEPLOYMENT.md. Payment is by MoMo/bank transfer to the hotel and recorded at the desk until gateways arrive in 4.3.
+- Existing roles do not get the new `portal.*` permissions automatically; add them in Settings → Roles.
+
 ## Sprint 4.1 — CRM & loyalty (added 8 Dec 2026)
 
 ### Backend
