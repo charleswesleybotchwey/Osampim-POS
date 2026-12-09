@@ -245,6 +245,15 @@ jobs:
           Install "$PWD\setup-2.log"   # upgrade over itself: settings, database and accounts stay
           if (-not (Login).accessToken) { throw "the owner cannot sign in after the upgrade" }
           Get-Service OsampimPos, OsampimDb | Format-Table Name, Status, StartType
+      - name: Collect the install logs
+        if: always()
+        shell: pwsh
+        run: |
+          # The artifact step only takes files under the workspace.
+          New-Item -ItemType Directory -Force -Path install-logs | Out-Null
+          Copy-Item C:\Osampim\Setup\install.log install-logs\ -ErrorAction SilentlyContinue
+          Copy-Item C:\Osampim\Server\logs\* install-logs\ -Recurse -ErrorAction SilentlyContinue
+          exit 0
       - name: Upload the installer
         if: always()
         uses: actions/upload-artifact@v6
@@ -253,8 +262,7 @@ jobs:
           path: |
             deploy/windows-installer/output/*.exe
             setup-*.log
-            C:/Osampim/Setup/install.log
-            C:/Osampim/Server/logs/
+            install-logs/
           if-no-files-found: ignore
           retention-days: 30
       - name: Feed for the Update button

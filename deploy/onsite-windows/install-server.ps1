@@ -54,7 +54,7 @@ function Lock-Private([string]$path) {
 # Only a folder of our own is locked down as a whole (never, say, C:\Program Files if the server was put directly inside it).
 if ((Split-Path $root -Leaf) -eq "Osampim") { Lock-Tree $root } else { Lock-Tree $InstallDir }
 Lock-Private (Join-Path $root "Data")
-if (Test-Path $bundledData) { icacls $bundledData /grant "${NetSvc}:(OI)(CI)F" /C /Q | Out-Null }
+if (Test-Path $bundledData) { icacls (Join-Path $root "Data") /grant "${NetSvc}:(RX)" /C /Q | Out-Null; icacls $bundledData /grant "${NetSvc}:(OI)(CI)F" /C /Q | Out-Null }
 Lock-Private $BackupDir
 Lock-Private (Join-Path $InstallDir "logs")
 Lock-Private (Join-Path $InstallDir "updates")
@@ -106,6 +106,11 @@ if ($existing) {
     $superPassword = New-Secret 32
     Write-Host "Creating the database in $bundledData (port $pgPort)..."
     New-Item -ItemType Directory -Force -Path $bundledData | Out-Null
+    # initdb gives up its administrator rights before it writes, so "Administrators only" shuts it out of the locked Data folder:
+    # let the person installing in by name while it runs, and take that away again afterwards.
+    $me = "*" + [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    icacls (Join-Path $root "Data") /grant "${me}:(RX)" "${NetSvc}:(RX)" /C /Q | Out-Null
+    icacls $bundledData /grant "${me}:(OI)(CI)F" /C /Q | Out-Null
     $pwFile = Join-Path $env:TEMP ("osampim-" + [guid]::NewGuid() + ".txt")
     Set-Content -Path $pwFile -Value $superPassword -NoNewline -Encoding ASCII
     try { & (Join-Path $bin "initdb.exe") -D $bundledData -U $PostgresUser -E UTF8 --no-locale -A scram-sha-256 --pwfile=$pwFile | Out-Host }
@@ -114,6 +119,7 @@ if ($existing) {
     Add-Content -Path (Join-Path $bundledData "postgresql.conf") -Value "`r`n# Osampim`r`nport = $pgPort`r`nlisten_addresses = 'localhost'`r`n"
     # The database service runs as NETWORK SERVICE (S-1-5-20), which must own its folder.
     icacls $bundledData /grant "${NetSvc}:(OI)(CI)F" /T /Q | Out-Null
+    if ($me -notin $Admins, $System) { icacls $bundledData /remove:g $me /T /C /Q | Out-Null; icacls (Join-Path $root "Data") /remove:g $me /C /Q | Out-Null }
     if (-not (Get-Service $DbServiceName -ErrorAction SilentlyContinue)) {
         & (Join-Path $bin "pg_ctl.exe") register -N $DbServiceName -D $bundledData -S auto -U "NT AUTHORITY\NetworkService" | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "Registering the database service failed." }
