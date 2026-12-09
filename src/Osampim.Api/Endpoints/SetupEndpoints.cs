@@ -34,6 +34,8 @@ public static class SetupEndpoints
                 return Results.Problem(string.IsNullOrWhiteSpace(req.SetupCode)
                     ? "Enter the set-up code. It is in the file setup-code.txt in the server's folder, and in the server log."
                     : "That set-up code is not right. Check setup-code.txt in the server's folder.", statusCode: 403);
+            // A server that is already set up says so first, whatever was typed into the form.
+            if (await idb.Users.IgnoreQueryFilters().AnyAsync(ct)) return Results.Problem("This server is already set up. Sign in instead.", statusCode: 409);
             if (SetupRules.Check(req) is { } problem) return Results.Problem(problem, statusCode: 400);
 
             await Once.WaitAsync(ct);

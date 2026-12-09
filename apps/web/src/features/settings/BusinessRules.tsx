@@ -12,6 +12,57 @@ import { useSession } from '@/stores/session'
 interface SettingDto { branchId?: string | null; key: string; value: string; description?: string | null }
 const GROUP: Record<string, string> = { pos: 'Point of sale', kitchen: 'Kitchen & bar', frontdesk: 'Front desk', inventory: 'Inventory', receipt: 'Receipts', crm: 'Guests and messages', payments: 'Payment gateway', gra: 'GRA E-VAT' }
 
+/** Settings that take one of a few words: shown as a drop-down (value, label). */
+const CHOICES: Record<string, [string, string][]> = {
+  'crm.messaging.mode': [['live', 'Live: send messages'], ['simulate', 'Simulate: mark sent, send nothing'], ['off', 'Off: hold in the queue']],
+  'gra.evat.mode': [['off', 'Off'], ['simulate', 'Simulate (training stamp)'], ['staging', 'GRA test server'], ['live', 'Live']],
+  'procurement.budget_control': [['warn', 'Warn'], ['block', 'Block (refuse to go over)'], ['off', 'Off']],
+  'receipt.paper_width_mm': [['58', '58 mm'], ['80', '80 mm']],
+}
+const DAYS: [string, string][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => [d, d])
+/** Settings that are a list of some of a few words: shown as tick boxes, saved comma-separated in this order. */
+const MULTI: Record<string, [string, string][]> = {
+  'frontdesk.weekend_days': DAYS,
+  'hr.work_days': DAYS,
+  'crm.loyalty.channels': [['Stay', 'Room stays'], ['Pos', 'Outlet bills'], ['Event', 'Events']],
+}
+const TIMES = new Set(['frontdesk.checkin_time', 'frontdesk.checkout_time'])
+const isNumber = (v: string) => v.trim() !== '' && /^-?\d+(\.\d+)?$/.test(v.trim())
+
+function Editor({ s, value, disabled, onChange }: { s: SettingDto; value: string; disabled: boolean; onChange: (v: string) => void }) {
+  const choices = CHOICES[s.key]
+  if (choices) {
+    const known = choices.some(([v]) => v === value)
+    return (
+      <Select className="w-full sm:w-56" disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
+        {!known && <option value={value}>{value || '(not set)'}</option>}
+        {choices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      </Select>
+    )
+  }
+  const multi = MULTI[s.key]
+  if (multi) {
+    const picked = new Set(value.split(',').map((x) => x.trim()).filter(Boolean))
+    const toggle = (v: string) => {
+      const next = new Set(picked)
+      if (next.has(v)) next.delete(v); else next.add(v)
+      onChange(multi.map(([o]) => o).filter((o) => next.has(o)).join(','))
+    }
+    return (
+      <div className="flex flex-wrap gap-1.5 sm:justify-end">
+        {multi.map(([v, label]) => (
+          <label key={v} className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm ${picked.has(v) ? 'border-primary bg-primary/10' : ''} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
+            <input type="checkbox" className="h-3.5 w-3.5" disabled={disabled} checked={picked.has(v)} onChange={() => toggle(v)} />{label}
+          </label>
+        ))}
+      </div>
+    )
+  }
+  if (TIMES.has(s.key)) return <Input type="time" className="w-full sm:w-36" disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />
+  if (isNumber(s.value)) return <Input inputMode="decimal" className="w-full sm:w-36 text-right" disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />
+  return <Input className="w-full sm:w-56" disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />
+}
+
 /** Company-wide settings (the seeded keys and their descriptions). Branch overrides keep working from the API. */
 export function BusinessRules() {
   const qc = useQueryClient()
@@ -47,7 +98,7 @@ export function BusinessRules() {
               <div className="divide-y rounded-lg border">
                 {list.map((s) => {
                   const v = values[s.key] ?? s.value
-                  const bool = s.value === 'true' || s.value === 'false'
+                  const bool = ['true', 'false'].includes(s.value.trim().toLowerCase())
                   return (
                     <div key={s.key} className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
@@ -55,8 +106,8 @@ export function BusinessRules() {
                         {s.description && <div className="text-sm text-muted-foreground">{s.description}</div>}
                       </div>
                       {bool
-                        ? <Select className="w-full sm:w-28" disabled={!can} value={v} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })}><option value="true">Yes</option><option value="false">No</option></Select>
-                        : <Input className="w-full sm:w-56" disabled={!can} value={v} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })} />}
+                        ? <Select className="w-full sm:w-28" disabled={!can} value={v.trim().toLowerCase()} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })}><option value="true">Yes</option><option value="false">No</option></Select>
+                        : <Editor s={s} value={v} disabled={!can} onChange={(nv) => setValues({ ...values, [s.key]: nv })} />}
                     </div>
                   )
                 })}
