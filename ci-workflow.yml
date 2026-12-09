@@ -228,12 +228,12 @@ jobs:
             foreach ($i in 1..90) { try { Invoke-RestMethod http://localhost:5000/health | Out-Null; return } catch { Start-Sleep 2 } }
             Get-Content C:\Osampim\Setup\install.log -ErrorAction SilentlyContinue; throw "the server did not answer"
           }
-          function Login { Invoke-RestMethod -Method Post http://localhost:5000/api/auth/login -ContentType application/json -Body (@{ username = 'owner'; password = 'Owner12345' } | ConvertTo-Json) }
+          function Login { Invoke-RestMethod -Method Post http://localhost:5000/api/auth/login -ContentType application/json -Body (@{ username = 'owner'; password = 'Lodge-Keys-2468' } | ConvertTo-Json) }
 
           Install "$PWD\setup-1.log"
           $s = Invoke-RestMethod http://localhost:5000/api/setup
           if (-not $s.needed -or -not $s.local) { throw "expected the set-up wizard: $($s | ConvertTo-Json)" }
-          Invoke-RestMethod -Method Post http://localhost:5000/api/setup -ContentType application/json -Body (@{ businessName = 'CI Lodge'; propertyName = 'Main Property'; fullName = 'CI Owner'; username = 'owner'; password = 'Owner12345'; pin = '4321' } | ConvertTo-Json)
+          Invoke-RestMethod -Method Post http://localhost:5000/api/setup -ContentType application/json -Body (@{ businessName = 'CI Lodge'; propertyName = 'Main Property'; fullName = 'CI Owner'; username = 'owner'; password = 'Lodge-Keys-2468'; pin = '4321' } | ConvertTo-Json)
           if (-not (Login).accessToken) { throw "the owner cannot sign in" }
           if ((Invoke-RestMethod http://localhost:5000/api/setup).needed) { throw "the wizard is still open" }
 
