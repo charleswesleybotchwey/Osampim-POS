@@ -594,6 +594,10 @@ namespace Osampim.Modules.FrontDesk.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("transfer_folio_id");
 
+                    b.Property<Guid?>("GatewayChargeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gateway_charge_id");
+
                     b.HasKey("Id")
                         .HasName("pk_folio_postings");
 
@@ -2220,6 +2224,10 @@ namespace Osampim.Modules.FrontDesk.Migrations
                     b.Property<Guid>("ReservationId")
                         .HasColumnType("uuid")
                         .HasColumnName("reservation_id");
+
+                    b.Property<Guid?>("GatewayChargeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gateway_charge_id");
 
                     b.HasKey("Id")
                         .HasName("pk_reservation_deposits");

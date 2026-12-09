@@ -16,7 +16,7 @@ export interface Stay {
 }
 export interface Posting {
   id: string; businessDate: string; kind: PostingKind; description: string; quantity: number; amount: number; taxAmount: number; method?: DepositMethod | null; reference?: string | null
-  sourceType?: string | null; sourceId?: string | null; sourceDate?: string | null; reversalOfId?: string | null; isReversed: boolean; transferFolioId?: string | null; postedAt: string; postedByName?: string | null; note?: string | null
+  sourceType?: string | null; sourceId?: string | null; sourceDate?: string | null; reversalOfId?: string | null; isReversed: boolean; transferFolioId?: string | null; postedAt: string; postedByName?: string | null; note?: string | null; gatewayChargeId?: string | null
 }
 export interface Folio {
   id: string; number: string; name: string; status: FolioStatus; reservationId?: string | null; reservationNumber?: string | null; stayId?: string | null; guestId?: string | null

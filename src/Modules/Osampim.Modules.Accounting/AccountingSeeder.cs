@@ -24,6 +24,7 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("1020", "Bank – current account", AccountType.Asset, AccountSubType.Bank, "1000", false, new[] { "pay.BankTransfer" }),
         ("1030", "Mobile money wallet", AccountType.Asset, AccountSubType.MobileMoney, "1000", false, new[] { "pay.MobileMoney" }),
         ("1040", "Card settlements clearing", AccountType.Asset, AccountSubType.Bank, "1000", false, new[] { "pay.Card" }),
+        ("1050", "Payment gateway clearing", AccountType.Asset, AccountSubType.Bank, "1000", false, new[] { "pay.Gateway" }),
         ("1100", "Accounts receivable – companies", AccountType.Asset, AccountSubType.Receivable, "1000", false, new[] { "ar_city" }),
         ("1110", "Guest ledger (in-house folios)", AccountType.Asset, AccountSubType.Receivable, "1000", false, new[] { "guest_ledger", "pay.RoomCharge" }),
         ("1120", "Customer accounts", AccountType.Asset, AccountSubType.Receivable, "1000", false, new[] { "pay.CustomerCredit" }),
@@ -108,6 +109,7 @@ public sealed class AccountingSeeder : IModuleSeeder
         ("6140", "Professional fees", AccountType.Expense, AccountSubType.None, "6000", false, Array.Empty<string>()),
         ("6150", "Depreciation", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "depreciation" }),
         ("6160", "Loyalty and promotions", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "loyalty_cost" }),
+        ("6170", "Payment processing fees", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "gateway_fees" }),
         ("6190", "Rounding differences", AccountType.Expense, AccountSubType.None, "6000", false, new[] { "rounding" }),
     };
 
@@ -153,7 +155,7 @@ public sealed class AccountingSeeder : IModuleSeeder
                 foreach (var (code, name, sources) in new[]
                 {
                     ("ROOMS", "Rooms division", "FrontOffice"), ("FNB", "Food and beverage", "Sales,Refund,CashSession,Stock"), ("EVENTS", "Events and banquets", "EventInvoice,EventExpense,EventCancellation"),
-                    ("MAINT", "Maintenance and engineering", "MaintenanceCost,Fuel,Depreciation"), ("VENDORS", "Concessions and tenants", "VendorStatement"), ("ADMIN", "Administration and general", "Payroll,PettyCash,Bank,Loyalty,Voucher"),
+                    ("MAINT", "Maintenance and engineering", "MaintenanceCost,Fuel,Depreciation"), ("VENDORS", "Concessions and tenants", "VendorStatement"), ("ADMIN", "Administration and general", "Payroll,PettyCash,Bank,Loyalty,Voucher,Settlement"),
                 })
                     db.CostCentres.Add(new CostCentre { CompanyId = companyId, Code = code, Name = name, Sources = sources });
             await db.SaveChangesAsync(ct);

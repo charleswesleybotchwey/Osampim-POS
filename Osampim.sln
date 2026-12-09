@@ -1,4 +1,4 @@
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.8.34330.188
 MinimumVisualStudioVersion = 10.0.40219.1
@@ -46,6 +46,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Osampim.Modules.Hr", "src\M
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Osampim.Modules.Vendors", "src\Modules\Osampim.Modules.Vendors\Osampim.Modules.Vendors.csproj", "{A1000000-0000-0000-0000-000000000026}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Osampim.Modules.Payments", "src\Modules\Osampim.Modules.Payments\Osampim.Modules.Payments.csproj", "{A1000000-0000-0000-0000-000000000032}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Osampim.Modules.Portal", "src\Modules\Osampim.Modules.Portal\Osampim.Modules.Portal.csproj", "{A1000000-0000-0000-0000-000000000031}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Osampim.Modules.Crm", "src\Modules\Osampim.Modules.Crm\Osampim.Modules.Crm.csproj", "{A1000000-0000-0000-0000-000000000029}"
@@ -55,6 +57,8 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Osampim.Modules.Events", "src\Modules\Osampim.Modules.Events\Osampim.Modules.Events.csproj", "{A1000000-0000-0000-0000-000000000028}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Osampim.Modules.Maintenance", "src\Modules\Osampim.Modules.Maintenance\Osampim.Modules.Maintenance.csproj", "{A1000000-0000-0000-0000-000000000027}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Osampim.Modules.Payments.Contracts", "src\Modules\Osampim.Modules.Payments.Contracts\Osampim.Modules.Payments.Contracts.csproj", "{31BE2220-428A-4654-8475-761A71DC4A2B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -142,6 +146,10 @@ Global
 		{A1000000-0000-0000-0000-000000000026}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A1000000-0000-0000-0000-000000000026}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A1000000-0000-0000-0000-000000000026}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1000000-0000-0000-0000-000000000032}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1000000-0000-0000-0000-000000000032}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1000000-0000-0000-0000-000000000032}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1000000-0000-0000-0000-000000000032}.Release|Any CPU.Build.0 = Release|Any CPU
 		{A1000000-0000-0000-0000-000000000031}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{A1000000-0000-0000-0000-000000000031}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A1000000-0000-0000-0000-000000000031}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -162,6 +170,10 @@ Global
 		{A1000000-0000-0000-0000-000000000027}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A1000000-0000-0000-0000-000000000027}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A1000000-0000-0000-0000-000000000027}.Release|Any CPU.Build.0 = Release|Any CPU
+		{31BE2220-428A-4654-8475-761A71DC4A2B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{31BE2220-428A-4654-8475-761A71DC4A2B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{31BE2220-428A-4654-8475-761A71DC4A2B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{31BE2220-428A-4654-8475-761A71DC4A2B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{A1000000-0000-0000-0000-000000000010} = {B1000000-0000-0000-0000-000000000001}
@@ -180,11 +192,13 @@ Global
 		{A1000000-0000-0000-0000-000000000024} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000025} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000026} = {B1000000-0000-0000-0000-000000000001}
+		{A1000000-0000-0000-0000-000000000032} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000031} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000029} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000030} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000028} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000027} = {B1000000-0000-0000-0000-000000000001}
 		{A1000000-0000-0000-0000-000000000020} = {B1000000-0000-0000-0000-000000000002}
+		{31BE2220-428A-4654-8475-761A71DC4A2B} = {B1000000-0000-0000-0000-000000000001}
 	EndGlobalSection
 EndGlobal

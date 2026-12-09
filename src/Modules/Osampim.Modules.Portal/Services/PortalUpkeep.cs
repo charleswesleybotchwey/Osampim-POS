@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Osampim.Modules.FrontDesk.Contracts;
+using Osampim.Modules.Payments.Contracts;
 using Osampim.Modules.Portal.Domain;
 using Osampim.Modules.Portal.Dtos;
 using Osampim.Modules.Portal.Persistence;
@@ -51,7 +52,7 @@ public sealed class PortalUpkeep
 }
 
 /// <summary>Reacts to front-desk changes: guests' online bookings follow their reservation, and channels hear about availability and bookings.</summary>
-public sealed class PortalEventsHandler : IDomainEventHandler<ReservationChanged>, IDomainEventHandler<InventoryChanged>
+public sealed class PortalEventsHandler : IDomainEventHandler<ReservationChanged>, IDomainEventHandler<InventoryChanged>, IDomainEventHandler<GatewayChargeSucceeded>
 {
     private readonly BookingService _bookings;
     private readonly ChannelService _channels;
@@ -64,6 +65,7 @@ public sealed class PortalEventsHandler : IDomainEventHandler<ReservationChanged
     }
 
     public Task HandleAsync(InventoryChanged e, CancellationToken ct) => _channels.OnInventoryChangedAsync(e, ct);
+    public Task HandleAsync(GatewayChargeSucceeded e, CancellationToken ct) => _bookings.OnChargeSucceededAsync(e, ct);
 }
 
 public sealed class PortalWorker : BackgroundService

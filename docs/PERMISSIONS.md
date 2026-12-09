@@ -29,11 +29,15 @@ Legend: ● full, ○ view only, – none. Blank areas are delivered in later ph
 | accounting.* (journals, periods, bank, petty cash, budgets, statements) | ● | ● | ○ + approve | ● | – | – | – | – | – | – | – | – | – | – | – | – | – | ○ |
 | crm.* (guests, loyalty, campaigns) | ● | ● | ● | ○ | ● | ● | ○ | ○ | – | – | – | – | – | – | – | – | – | ○ |
 | portal.* (online bookings, booking site, QR codes, enquiries, channel manager) | ● | ● | ● | – | view, enquiries | view, qr | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| payments.view / manage / einvoice.manage (gateway payments, refunds, payouts, GRA E-VAT) | ● | ● | ● | ● | – | view | – | – | – | – | – | – | – | – | – | – | – | ○ |
+| payments.manual_verify (record mobile money by hand when the gateway is required) | ● | ● | ● | – | – | ● | – | – | – | – | – | – | – | – | – | – | – | – |
 | reports.view / financial / export | ● | ● | ● | ● | own | own outlet | – | own | – | – | stock | purchasing | hr | – | – | – | own | ● |
 | system.audit.view / backups / sync / modules | ● | ● | audit ○ | audit ○ | – | – | – | – | – | – | – | – | – | – | – | audit ○ | – | audit ○ |
 | security.incidents / visitors | ● | ● | ● | – | ○ | – | – | – | – | – | – | – | – | – | – | ● | – | ○ |
 
 QR requests from tables are accepted with `sales.sell`; releasing an unpaid online booking needs `frontdesk.reservations.manage`. Roles created before Sprint 4.2 keep their permissions: add the portal ones in Settings → Roles.
+
+Gateway prompts are started with the right to take that payment: `sales.sell` (bills), `frontdesk.reservations.manage` (booking deposits), `frontdesk.folio.post` (folios). With `payments.require_gateway_momo` = true, mobile money recorded by hand (reference typed from the payer's message) needs `payments.manual_verify`; the payment notes "Verified by hand" and who received it. Roles created before Sprint 4.3 do not get the `payments.*` permissions: add them in Settings → Roles.
 
 Approval limits (configurable per role in Settings → Approvals): discount %, refund amount, void after send, stock adjustment value, petty-cash expense, PO value.
 Anything above a role's limit requires a supervisor/manager PIN override, which is recorded in the audit log with both users.

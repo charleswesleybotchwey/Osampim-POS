@@ -18,6 +18,8 @@ using Osampim.Modules.Hr;
 using Osampim.Modules.Hr.Persistence;
 using Osampim.Modules.Vendors;
 using Osampim.Modules.Vendors.Persistence;
+using Osampim.Modules.Payments;
+using Osampim.Modules.Payments.Persistence;
 using Osampim.Modules.Portal;
 using Osampim.Modules.Portal.Persistence;
 using Osampim.Modules.Crm;
@@ -48,7 +50,7 @@ builder.Host.UseWindowsService(o => o.ServiceName = "Osampim POS Server");
 builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
 
 // ---- Modules (order matters only for seeding, handled by IModuleSeeder.Order) ----
-var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule() };
+var modules = new IModule[] { new IdentityModule(), new OrganisationModule(), new CatalogueModule(), new SalesModule(), new InventoryModule(), new FrontDeskModule(), new AccountingModule(), new ProcurementModule(), new HrModule(), new VendorsModule(), new MaintenanceModule(), new EventsModule(), new CrmModule(), new PortalModule(), new PaymentsModule() };
 
 builder.Services.AddOsampimInfrastructure(builder.Configuration);
 foreach (var module in modules) module.ConfigureServices(builder.Services, builder.Configuration);
@@ -142,7 +144,7 @@ if (app.Configuration.GetValue("Database:AutoMigrate", true))
     {
         sp.GetRequiredService<InfrastructureDbContext>(), sp.GetRequiredService<IdentityDbContext>(), sp.GetRequiredService<OrganisationDbContext>(),
         sp.GetRequiredService<CatalogueDbContext>(), sp.GetRequiredService<SalesDbContext>(), sp.GetRequiredService<InventoryDbContext>(),
-        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
+        sp.GetRequiredService<FrontDeskDbContext>(), sp.GetRequiredService<AccountingDbContext>(), sp.GetRequiredService<ProcurementDbContext>(), sp.GetRequiredService<HrDbContext>(), sp.GetRequiredService<VendorsDbContext>(), sp.GetRequiredService<PaymentsDbContext>(), sp.GetRequiredService<PortalDbContext>(), sp.GetRequiredService<CrmDbContext>(), sp.GetRequiredService<EventsDbContext>(), sp.GetRequiredService<MaintenanceDbContext>(),
     };
     foreach (var context in contexts)
     {

@@ -84,6 +84,16 @@ export function receiptBytes(r: ReceiptDto, cfg: PosConfig | undefined, copy = f
   if (roomCharge) { p.feed(2).line(`Guest: ${roomCharge.note ?? ''}`).feed(2).line('Signature: ____________________') }
   if (o.status !== 'Closed') p.align('center').bold(true).line(o.status === 'Void' ? 'VOID' : o.status === 'Quotation' ? 'QUOTATION - NOT A RECEIPT' : `UNPAID - balance ${formatMoney(o.balance)}`).bold(false).align('left')
   p.rule()
+  // GRA E-VAT stamp: printed only as GRA returned it.
+  const f = r.fiscal
+  if (f?.status === 'Signed') {
+    p.align('center').bold(true).line('GRA E-VAT').bold(false)
+    if (f.sdcId) p.line(`SDC ID: ${f.sdcId}`)
+    if (f.receiptNumber) p.line(`SDC receipt: ${f.receiptNumber}`)
+    if (f.signature) p.wrap(`Signature: ${f.signature}`)
+    if (f.qrText) p.qr(f.qrText)
+    p.align('left').rule()
+  } else if (f && f.status === 'Pending') p.align('center').line('E-VAT signature pending').align('left').rule()
   if (r.footer) p.align('center').wrap(r.footer)
   p.feed(3).cut()
   return p.build()

@@ -4,6 +4,7 @@ using Osampim.Modules.FrontDesk.Domain;
 using Osampim.Modules.FrontDesk.Dtos;
 using Osampim.Modules.FrontDesk.Persistence;
 using Osampim.Modules.Organisation.Contracts;
+using Osampim.Modules.Payments.Contracts;
 using Osampim.Shared.Abstractions;
 using Osampim.Shared.Results;
 using Osampim.Shared.Security;
@@ -26,10 +27,11 @@ public sealed class ReservationService
     private readonly ISettingsReader _settings;
     private readonly INumberSequences _numbers;
     private readonly SetupService _setup;
+    private readonly IGatewayCharges _gateway;
 
-    public ReservationService(FrontDeskDbContext db, FrontDeskScope scope, ICurrentUser user, IClock clock, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers, SetupService setup)
+    public ReservationService(FrontDeskDbContext db, FrontDeskScope scope, ICurrentUser user, IClock clock, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers, SetupService setup, IGatewayCharges gateway)
     {
-        _db = db; _scope = scope; _user = user; _clock = clock; _taxes = taxes; _settings = settings; _numbers = numbers; _setup = setup;
+        _db = db; _scope = scope; _user = user; _clock = clock; _taxes = taxes; _settings = settings; _numbers = numbers; _setup = setup; _gateway = gateway;
     }
 
     private Guid CompanyId => _scope.CompanyId;
@@ -420,28 +422,75 @@ public sealed class ReservationService
     public async Task<Result<ReservationDto>> AddDepositAsync(Guid id, AddDepositRequest req, CancellationToken ct)
     {
         if (req.Amount <= 0) return Error.Validation("The amount must be positive.");
-        if (req.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation($"{req.Method} deposits need the transaction reference.");
+        if (req.GatewayChargeId is not null && req.Method is not (DepositMethod.MobileMoney or DepositMethod.Card)) return Error.Validation("A gateway payment is mobile money or card.");
+        if (req.GatewayChargeId is null && req.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation($"{req.Method} deposits need the transaction reference.");
         var res = await LoadAsync(id, tracking: true, ct);
         if (res is null || res.CompanyId != CompanyId) return Error.NotFound("Reservation");
         if (res.Deposits.Any(d => d.Id == req.Id)) return await DtoAsync(id, ct); // replay
         if (res.Status is not (ReservationStatus.Tentative or ReservationStatus.Confirmed or ReservationStatus.CheckedIn)) return Error.Conflict($"Deposits cannot be taken on a booking that is {res.Status}.");
+        if (req.GatewayChargeId is null && req.Method == DepositMethod.MobileMoney && !await ManualMoMoAllowedAsync(res.BranchId, ct))
+            return Error.Forbidden("Mobile money is taken with the payment prompt here. Recording it by hand needs a supervisor (payments.manual_verify).");
         var d = new ReservationDeposit { Id = req.Id, Reservation = res, ReservationId = res.Id, Amount = StayMath.R2(req.Amount), Method = req.Method, Reference = req.Reference?.Trim(),
             Note = req.Note, ReceivedAt = _clock.UtcNow, ReceivedBy = _user.UserId };
+        if (req.GatewayChargeId is { } chargeId)
+        {
+            var claim = await _gateway.ClaimAsync(CompanyId, chargeId, ChargePurposes.Deposit, res.Id, d.Amount, d.Id, ct);
+            if (!claim.IsSuccess) return claim.Error;
+            d.GatewayChargeId = chargeId; d.Reference = claim.Value.Reference;
+            d.Note = string.IsNullOrWhiteSpace(d.Note) ? $"Verified with {claim.Value.Provider}" : d.Note;
+        }
+        else if (req.Method == DepositMethod.MobileMoney && string.IsNullOrWhiteSpace(d.Note)) d.Note = "Verified by hand";
+        await SaveDepositAsync(res, d, ct);
+        return await DtoAsync(id, ct);
+    }
+
+    private async Task SaveDepositAsync(Reservation res, ReservationDeposit d, CancellationToken ct, bool releaseOnFailure = true)
+    {
         res.Deposits.Add(d); _db.ReservationDeposits.Add(d);
         Recalculate(res);
         // Paying the required deposit confirms a tentative booking.
         if (res.Status == ReservationStatus.Tentative && res.DepositRequired > 0 && res.DepositBalance >= res.DepositRequired) { res.Status = ReservationStatus.Confirmed; res.ConfirmedAt = _clock.UtcNow; }
         res.Version++;
         Changed(res, inventory: false);
-        await _db.SaveChangesAsync(ct);
-        return await DtoAsync(id, ct);
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { if (releaseOnFailure && d.GatewayChargeId is { } c) await _gateway.ReleaseAsync(CompanyId, c, d.Id, ct); throw; }
     }
+
+    /// <summary>
+    /// A deposit the guest paid on the booking site, applied when the gateway confirms it (no staff involved). Recorded even if the booking
+    /// lapsed meanwhile — the money arrived, and the desk sees it to rebook or refund.
+    /// </summary>
+    internal async Task<Result<Reservation>> AddGatewayDepositAsync(Guid reservationId, Guid chargeId, CancellationToken ct)
+    {
+        var res = await LoadAsync(reservationId, tracking: true, ct);
+        if (res is null || res.CompanyId != CompanyId) return Error.NotFound("Reservation");
+        if (res.Deposits.Any(d => d.Id == chargeId)) return res; // already applied
+        var charge = await _gateway.GetAsync(CompanyId, chargeId, ct);
+        if (charge is null) return Error.NotFound("Gateway payment");
+        var claim = await _gateway.ClaimAsync(CompanyId, chargeId, ChargePurposes.OnlineBooking, res.Id, charge.Amount, chargeId, ct);
+        if (!claim.IsSuccess) return claim.Error;
+        var lapsed = res.Status is not (ReservationStatus.Tentative or ReservationStatus.Confirmed or ReservationStatus.CheckedIn);
+        var d = new ReservationDeposit
+        {
+            Id = chargeId, Reservation = res, ReservationId = res.Id, Amount = StayMath.R2(charge.Amount), Method = charge.Channel == "MobileMoney" ? DepositMethod.MobileMoney : DepositMethod.Card,
+            Reference = claim.Value.Reference, GatewayChargeId = chargeId, ReceivedAt = _clock.UtcNow,
+            Note = $"Paid online, verified with {claim.Value.Provider}" + (lapsed ? $" — booking was {res.Status} when it arrived: rebook or refund" : "")
+        };
+        // Not released on failure: the same charge applied at the same moment by the guest's page and the callback collides here,
+        // and the claim (keyed by the charge) is what lets the next attempt finish the job.
+        await SaveDepositAsync(res, d, ct, releaseOnFailure: false);
+        return res;
+    }
+
+    private async Task<bool> ManualMoMoAllowedAsync(Guid branchId, CancellationToken ct) =>
+        _user.Has(Permissions.PaymentsManualVerify) || !string.Equals(await _settings.GetAsync(branchId, "payments.require_gateway_momo", ct), "true", StringComparison.OrdinalIgnoreCase)
+        || !(await _gateway.InfoAsync(CompanyId, ct)).Enabled;
 
     public async Task<Result<ReservationDto>> RefundDepositAsync(Guid id, RefundDepositRequest req, CancellationToken ct)
     {
         if (req.Amount <= 0) return Error.Validation("The amount must be positive.");
         if (string.IsNullOrWhiteSpace(req.Reason)) return Error.Validation("A reason is required.");
-        if (req.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation("Non-cash refunds need the transaction reference.");
+        if (req.GatewayChargeId is null && req.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation("Non-cash refunds need the transaction reference.");
         var res = await LoadAsync(id, tracking: true, ct);
         if (res is null || res.CompanyId != CompanyId) return Error.NotFound("Reservation");
         if (res.Deposits.Any(d => d.Id == req.Id)) return await DtoAsync(id, ct); // replay
@@ -450,6 +499,16 @@ public sealed class ReservationService
         if (req.Amount > refundable + 0.004m) return Error.Validation($"At most {refundable:N2} can be refunded{(retained > 0 ? $" ({retained:N2} is kept as the fee)" : "")}.");
         var d = new ReservationDeposit { Id = req.Id, Reservation = res, ReservationId = res.Id, Amount = -StayMath.R2(req.Amount), Method = req.Method, Reference = req.Reference?.Trim(),
             Note = req.Reason.Trim(), RefundOfId = res.Deposits.Where(x => x.Amount > 0).OrderByDescending(x => x.ReceivedAt).FirstOrDefault()?.Id, ReceivedAt = _clock.UtcNow, ReceivedBy = _user.UserId };
+        if (req.GatewayChargeId is { } chargeId)
+        {
+            var paid = res.Deposits.FirstOrDefault(x => x.GatewayChargeId == chargeId && x.Amount > 0);
+            if (paid is null) return Error.Validation("That gateway payment did not pay this booking.");
+            if (req.Method is not (DepositMethod.MobileMoney or DepositMethod.Card)) return Error.Validation("A gateway refund goes back as mobile money or card.");
+            // The money goes back through the provider first; nothing is recorded if the provider refuses.
+            var sent = await _gateway.RefundAsync(CompanyId, chargeId, StayMath.R2(req.Amount), req.Reason.Trim(), req.Id, _user.UserId, _user.Username ?? "Front desk", ct);
+            if (!sent.IsSuccess) return sent.Error;
+            d.GatewayChargeId = chargeId; d.RefundOfId = paid.Id; d.Reference = sent.Value.Reference ?? $"Gateway refund {sent.Value.Status.ToLowerInvariant()}";
+        }
         res.Deposits.Add(d); _db.ReservationDeposits.Add(d);
         Recalculate(res); res.Version++;
         Changed(res, inventory: false);
@@ -568,6 +627,6 @@ public sealed class ReservationService
             r.Rooms.OrderBy(x => x.Arrival).ThenBy(x => x.Id).Select(x => new ReservationRoomDto(x.Id, x.RoomTypeId, types.GetValueOrDefault(x.RoomTypeId, ""), x.RatePlanId,
                 plans.GetValueOrDefault(x.RatePlanId, ""), x.RoomId, x.RoomId is { } rid ? rooms.GetValueOrDefault(rid) : null, x.Arrival, x.Departure, x.Adults, x.Children,
                 x.GuestName, x.IsCancelled, x.Total, x.Nights.OrderBy(n => n.Date).Select(n => new NightDto(n.Date, n.Rate, n.IsOverride)).ToList())).ToList(),
-            r.Deposits.OrderBy(d => d.ReceivedAt).Select(d => new DepositDto(d.Id, d.Amount, d.Method, d.Reference, d.Note, d.RefundOfId, d.ReceivedAt, d.ReceivedBy)).ToList());
+            r.Deposits.OrderBy(d => d.ReceivedAt).Select(d => new DepositDto(d.Id, d.Amount, d.Method, d.Reference, d.Note, d.RefundOfId, d.ReceivedAt, d.ReceivedBy, d.GatewayChargeId)).ToList());
     }
 }

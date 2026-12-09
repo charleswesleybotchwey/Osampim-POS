@@ -275,3 +275,6 @@ ov = call("GET", "/portal/overview")
 assert ov["siteReady"] and ov["bookingEnabled"] and ov["activeChannels"] >= 1, ov
 server.shutdown()
 print("portal smoke test passed")
+
+import os, runpy
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke-payments.py"), run_name="__main__")

@@ -74,6 +74,8 @@ public interface IOnlineReservations
     Task<Result<OnlineBookingView>> CancelByGuestAsync(Guid companyId, Guid reservationId, string? reason, CancellationToken ct);
     /// <summary>Cancels a still-tentative booking whose deposit did not arrive in time. False when it was paid, confirmed or already changed.</summary>
     Task<bool> ExpireUnpaidAsync(Guid companyId, Guid reservationId, string reason, CancellationToken ct);
+    /// <summary>Records a deposit the guest paid online once the gateway verified it (idempotent per charge); confirms a tentative booking when enough.</summary>
+    Task<Result<OnlineBookingView>> AddGatewayDepositAsync(Guid companyId, Guid branchId, Guid reservationId, Guid chargeId, CancellationToken ct);
 
     Task<Result<AriSnapshot>> AriAsync(Guid companyId, Guid branchId, DateOnly from, DateOnly to, CancellationToken ct);
     /// <summary>Creates the booking, or brings an existing one with the same source and reference up to date. OTA bookings are never refused for lack of rooms: they are flagged.</summary>

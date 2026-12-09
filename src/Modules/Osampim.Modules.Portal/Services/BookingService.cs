@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Osampim.Modules.Crm.Contracts;
 using Osampim.Modules.FrontDesk.Contracts;
+using Osampim.Modules.Payments.Contracts;
 using Osampim.Modules.Portal.Domain;
 using Osampim.Modules.Portal.Dtos;
 using Osampim.Modules.Portal.Persistence;
@@ -22,10 +23,11 @@ public sealed class BookingService
     private readonly IOnlineReservations _online;
     private readonly ITransactionalMessages _messages;
     private readonly IClock _clock;
+    private readonly IGatewayCharges _gateway;
 
-    public BookingService(PortalDbContext db, PortalContext ctx, SiteService sites, IOnlineReservations online, ITransactionalMessages messages, IClock clock)
+    public BookingService(PortalDbContext db, PortalContext ctx, SiteService sites, IOnlineReservations online, ITransactionalMessages messages, IClock clock, IGatewayCharges gateway)
     {
-        _db = db; _ctx = ctx; _sites = sites; _online = online; _messages = messages; _clock = clock;
+        _db = db; _ctx = ctx; _sites = sites; _online = online; _messages = messages; _clock = clock; _gateway = gateway;
     }
 
     // ================= public =================
@@ -83,7 +85,71 @@ public sealed class BookingService
         var site = await _db.Sites.AsNoTracking().FirstOrDefaultAsync(x => x.BranchId == row.BranchId, ct);
         var branch = await _ctx.Branches.FindAsync(row.BranchId, ct);
         return new PublicBookingDto(row.Token, view, row.State.ToString(), row.State == BookingState.Held ? row.HoldUntil : null, branch?.Currency ?? "GHS",
-            site?.Title ?? branch?.Name ?? "", site?.PaymentInstructions, site?.Phone, site?.Email, site?.WhatsApp);
+            site?.Title ?? branch?.Name ?? "", site?.PaymentInstructions, site?.Phone, site?.Email, site?.WhatsApp, await PayOptionsAsync(row, view, ct));
+    }
+
+    // ================= paying the deposit online =================
+
+    private static decimal Due(OnlineBookingView v) => Math.Max(0m, Math.Round(v.DepositRequired - v.DepositPaid, 2));
+
+    private async Task<PublicPayOptions?> PayOptionsAsync(OnlineBooking row, OnlineBookingView view, CancellationToken ct)
+    {
+        if (row.State is not (BookingState.Held or BookingState.Confirmed) || Due(view) <= 0) return null;
+        var g = await _gateway.InfoAsync(row.CompanyId, ct);
+        return g.Enabled && (g.MobileMoney || g.PaymentLinks) ? new PublicPayOptions(Due(view), g.MobileMoney, g.PaymentLinks, g.Networks) : null;
+    }
+
+    private static PublicChargeDto Public(ChargeView c) => new(c.Id, c.Status, c.Message, c.CheckoutUrl, c.NeedsOtp, c.Amount, c.Network, c.PhoneMasked);
+
+    /// <summary>Starts the deposit payment from the guest's own page: the amount is always what is still due, never what the page sends.</summary>
+    public async Task<Result<PublicChargeDto>> PayAsync(string token, PublicPayRequest r, CancellationToken ct)
+    {
+        var row = string.IsNullOrWhiteSpace(token) || token.Length > 32 ? null : await ByTokenAsync(token, false, ct);
+        if (row is null) return Error.NotFound("Booking");
+        var view = await _online.ViewAsync(row.CompanyId, row.ReservationId, ct);
+        if (view is null) return Error.NotFound("Booking");
+        if (await PayOptionsAsync(row, view, ct) is not { } options) return Error.Conflict("Nothing is due on this booking now.");
+        if (row.State == BookingState.Held && row.HoldUntil is { } until && until <= _clock.UtcNow) return Error.Conflict("The time to pay the deposit has passed. Please contact us.");
+        var started = await _gateway.StartAsync(new StartCharge(Guid.NewGuid(), row.CompanyId, row.BranchId, ChargePurposes.OnlineBooking, row.ReservationId, row.Number, options.AmountDue,
+            r.Channel, r.Phone, r.Network, string.IsNullOrWhiteSpace(r.Email) ? row.Email : r.Email, row.GuestName, null, "Booking site", $"/book/b/{row.Token}"), ct);
+        return started.IsSuccess ? Public(started.Value) : started.Error;
+    }
+
+    private async Task<(OnlineBooking? Row, ChargeView? Charge)> ChargeForAsync(string token, Guid chargeId, CancellationToken ct)
+    {
+        var row = string.IsNullOrWhiteSpace(token) || token.Length > 32 ? null : await ByTokenAsync(token, false, ct);
+        if (row is null) return (null, null);
+        var c = await _gateway.GetAsync(row.CompanyId, chargeId, ct);
+        return c is not null && c.Purpose == ChargePurposes.OnlineBooking && c.PurposeId == row.ReservationId ? (row, c) : (row, null);
+    }
+
+    /// <summary>The guest's page asks while it waits; once the provider confirms, the deposit is recorded on the booking straight away.</summary>
+    public async Task<Result<PublicChargeDto>> PayStatusAsync(string token, Guid chargeId, CancellationToken ct)
+    {
+        var (row, c) = await ChargeForAsync(token, chargeId, ct);
+        if (row is null || c is null) return Error.NotFound("Payment");
+        c = await _gateway.CheckAsync(row.CompanyId, chargeId, ct) ?? c;
+        if (c.Status == "Succeeded" && c.ClaimedBy is null)
+        {
+            try { await _online.AddGatewayDepositAsync(row.CompanyId, row.BranchId, row.ReservationId, chargeId, ct); }
+            catch (DbUpdateException) { }   // recorded at the same moment from the provider's callback
+        }
+        return Public(c);
+    }
+
+    public async Task<Result<PublicChargeDto>> PayOtpAsync(string token, Guid chargeId, PublicOtpRequest r, CancellationToken ct)
+    {
+        var (row, c) = await ChargeForAsync(token, chargeId, ct);
+        if (row is null || c is null) return Error.NotFound("Payment");
+        var sent = await _gateway.SubmitOtpAsync(row.CompanyId, chargeId, r.Otp, ct);
+        return sent.IsSuccess ? Public(sent.Value) : sent.Error;
+    }
+
+    /// <summary>A deposit verified by the gateway (callback or background check) after the guest left the page.</summary>
+    public async Task OnChargeSucceededAsync(GatewayChargeSucceeded e, CancellationToken ct)
+    {
+        if (e.Purpose != ChargePurposes.OnlineBooking) return;
+        await _online.AddGatewayDepositAsync(e.CompanyId, e.BranchId, e.PurposeId, e.ChargeId, ct);
     }
 
     public async Task<Result<PublicBookingDto>> CancelAsync(string token, PublicCancelRequest r, CancellationToken ct)
@@ -146,6 +212,9 @@ public sealed class BookingService
         var expired = 0;
         foreach (var row in due)
         {
+            // A payment the guest started is still waiting for approval (or was approved and is being recorded): give it time.
+            var charges = await _gateway.ForPurposeAsync(row.CompanyId, ChargePurposes.OnlineBooking, row.ReservationId, ct);
+            if (charges.Any(c => c.Status == "Pending" || (c.Status == "Succeeded" && c.ClaimedBy is null))) continue;
             if (await _online.ExpireUnpaidAsync(row.CompanyId, row.ReservationId, $"Online booking: deposit not received by {TimeZoneInfo.ConvertTime(row.HoldUntil!.Value, _clock.TimeZone):d MMM HH:mm}", ct))
             {
                 row.State = BookingState.Expired; row.ClosedAt = now; row.LastStatus = "Cancelled";

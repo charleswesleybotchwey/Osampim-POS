@@ -24,7 +24,10 @@ export interface OnlineBookingView {
   rooms: { roomType: string; ratePlan: string; includesBreakfast: boolean; adults: number; children: number; total: number }[]
   total: number; depositRequired: number; depositPaid: number; freeCancellationUntil: string; cancellationFeeNow: number; canCancel: boolean; cancelReason: string | null
 }
-export interface PublicBooking { token: string; booking: OnlineBookingView; state: BookingState; holdUntil: string | null; currency: string; siteTitle: string; paymentInstructions: string | null; phone: string | null; email: string | null; whatsApp: string | null }
+export interface PublicBooking { token: string; booking: OnlineBookingView; state: BookingState; holdUntil: string | null; currency: string; siteTitle: string; paymentInstructions: string | null; phone: string | null; email: string | null; whatsApp: string | null; pay?: PublicPayOptions | null }
+/** Paying the deposit online through the hotel's payment gateway. */
+export interface PublicPayOptions { amountDue: number; mobileMoney: boolean; card: boolean; networks: string[] }
+export interface PublicCharge { id: string; status: 'Pending' | 'Succeeded' | 'Failed' | 'Expired' | 'Refunded' | 'PartRefunded'; message?: string | null; checkoutUrl?: string | null; needsOtp: boolean; amount: number; network?: string | null; phoneMasked?: string | null }
 
 export interface MenuOption { id: string; name: string; priceDelta: number }
 export interface MenuOptionGroup { id: string; name: string; minSelect: number; maxSelect: number; options: MenuOption[] }

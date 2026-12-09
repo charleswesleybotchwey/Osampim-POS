@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/input'
 import type { PublicBooking } from '@/features/online/types'
 import { pget, ppost } from './api'
 import { GuestShell, NotFound, longDate, money, when } from './shared'
+import { PayDeposit } from './PayDeposit'
 
 export function BookingView() {
   const { token = '' } = useParams()
@@ -30,12 +31,13 @@ export function BookingView() {
         <p className="text-sm text-muted-foreground">{d.siteTitle}</p>
         <h1 className="display mt-1 text-4xl">Booking {b.number}</h1>
         <Status d={d} />
-        {d.state === 'Held' && (
+        {(d.state === 'Held' || (d.pay && d.state === 'Confirmed')) && (
           <section className="mt-6 rounded-2xl border-2 border-[var(--brand)] p-5">
-            <h2 className="font-semibold">Pay the deposit to confirm</h2>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">{money(b.depositRequired - b.depositPaid, cur)}</p>
-            <p className="mt-1 text-sm">Reference: <b className="select-all text-lg">{b.number}</b></p>
-            {d.paymentInstructions && <p className="mt-3 whitespace-pre-line">{d.paymentInstructions}</p>}
+            <h2 className="font-semibold">{d.state === 'Held' ? 'Pay the deposit to confirm' : 'Deposit still due'}</h2>
+            <p className="mt-2 text-3xl font-semibold tabular-nums">{money(d.pay?.amountDue ?? b.depositRequired - b.depositPaid, cur)}</p>
+            {d.pay && <PayDeposit token={token} pay={d.pay} currency={cur} />}
+            <p className="mt-4 text-sm">{d.pay ? 'Or pay another way, quoting ' : 'Reference: '}<b className="select-all text-lg">{b.number}</b></p>
+            {d.paymentInstructions && <p className="mt-2 whitespace-pre-line">{d.paymentInstructions}</p>}
             {d.holdUntil && <p className="mt-3 text-sm text-muted-foreground">We hold your rooms until {when(d.holdUntil)}. This page updates when the payment reaches us.</p>}
           </section>
         )}

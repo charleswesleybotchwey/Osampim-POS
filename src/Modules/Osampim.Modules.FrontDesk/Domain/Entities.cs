@@ -233,6 +233,8 @@ public sealed class ReservationDeposit
     public Guid? RefundOfId { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
     public Guid? ReceivedBy { get; set; }
+    /// <summary>The gateway charge (Payments) that paid this deposit or that the refund went back through.</summary>
+    public Guid? GatewayChargeId { get; set; }
 }
 
 // ======================= Sprint 2.2: front office =======================
@@ -312,6 +314,8 @@ public sealed class FolioPosting
     public DateTimeOffset PostedAt { get; set; }
     public Guid? PostedBy { get; set; }
     public string? Note { get; set; }
+    /// <summary>The gateway charge (Payments) behind a payment or refund on the folio.</summary>
+    public Guid? GatewayChargeId { get; set; }
 }
 
 public sealed class RoomMove

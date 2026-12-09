@@ -400,13 +400,34 @@ Cash payments are refused without an open session when `pos.require_cash_session
 
 All posting endpoints take a client `id` and are idempotent. Concurrent changes to the same stock level return 409 (retry).
 
+### Sprint 4.3 — Payment gateways and GRA E-VAT (`/api/payments`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /gateway | signed in | `{enabled, provider, mobileMoney, paymentLinks, refunds, networks, manualMoMoAllowed, evatMode}` for the till and desk |
+| POST | /charges | sales.sell (Order), frontdesk.reservations.manage (Deposit), frontdesk.folio.post (Folio) | `{id, purpose, purposeId, purposeRef, amount, channel: MobileMoney\|Link, phone, network}` → charge (Pending, or Failed when the provider refuses). One waiting prompt per phone and bill (409) |
+| GET | /charges/{id}?check=true | signed in | asks the provider (at most every 2 s) and returns the charge; `check=false` reads only |
+| POST | /charges/{id}/otp | signed in | `{otp}` when `needsOtp` (Paystack `send_otp`) |
+| GET | /charges/for/{purpose}/{purposeId} | signed in | charges started for a bill/deposit/folio (resume, or use one already paid) |
+| POST | /charges/{id}/refund | payments.manage | sends back money paid but never recorded (claimed charges are refunded from their bill/deposit/folio) |
+| GET | /fiscal/{Invoice\|Refund}/{sourceId} | signed in | the GRA stamp (204 when e-invoicing is off) |
+| GET | /overview, /charges?status=&from=&to=&q=, /refunds?status=, /settlements, /settlements/preview?upTo=, /einvoices?status= | payments.view | `status=Unapplied`: paid, not recorded |
+| POST | /refunds/{id}/complete | payments.manage | `{reference}` for refunds sent by hand (Hubtel) |
+| POST | /settlements | payments.manage | `{date, upTo, bankAccountId, netReceived?, reference?, chargeIds?}` → journal Dr bank (net), Dr 6170 fees, Cr 1050 gateway clearing (gross) |
+| GET | /callbacks | payments.manage | the callback log |
+| GET / POST | /einvoices/{id}, /einvoices/{id}/retry | payments.einvoice.manage | the JSON sent to GRA and its answer; send again |
+| POST | /run-now | payments.manage | checks waiting charges and refunds, sends waiting invoices |
+
+Recording a verified charge: add `gatewayChargeId` to the payment — `POST /api/orders/{id}/pay` (`payments[].gatewayChargeId`, amount + tip must equal the charge), `POST /api/frontdesk/reservations/{id}/deposits`, `POST /api/frontdesk/folios/{id}/payments`. The charge must be Succeeded (checked with the provider again if needed), for that bill/booking/folio, for exactly that amount, and not used by another payment (400 otherwise); no reference is typed. Refunds: `gatewayChargeId` on `POST /orders/{id}/refunds`, `/reservations/{id}/refunds`, `/folios/{id}/refunds` sends the money back through the provider first (nothing is recorded if it refuses); reversing a gateway payment on an open bill refunds it. Receipts (`GET /orders/{id}/receipt`) carry `fiscal`.
+
+Public: `POST /api/public/payments/{paystack|hubtel|simulated}` — provider callbacks (logged; they only trigger a check with the provider; Paystack's `x-paystack-signature` is verified). `GET/POST /api/public/payments/simulated/pay` — the training gateway's payment page. Booking site: `POST /api/public/bookings/{token}/pay` `{channel, phone, network, email}` (the amount is always the deposit still due), `GET /api/public/bookings/{token}/pay/{chargeId}`, `POST …/{chargeId}/otp`; `GET /api/public/bookings/{token}` includes `pay` when a deposit can be paid online.
+
 ## Planned endpoint groups (added per sprint; each ships with Swagger schemas and tests)
 
 | Sprint | Group | Key endpoints |
 |---|---|---|
 | 2.x | /catalogue (cont.) | recipes/BOM (1.3), promotions, combos |
 | 2.4 | /print-jobs | server-side printing to network kitchen printers (tablets without the desktop app) |
-| 4.3 | /payments/{id}/verify | provider-side verification via gateway |
 | 4.x | /reports/schedules | scheduled e-mailed reports (server-side PDF/XLSX rendering) |
 | 2.4 | /kitchen | tickets by station, acknowledge/bump/ready/served, priority; /bar tabs, measures, wastage |
 | 2.5 | /housekeeping | tasks, assignments, checklists, inspections, room-status, lost-found, minibar; /laundry orders |

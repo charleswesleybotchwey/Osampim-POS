@@ -9,7 +9,7 @@ public sealed record OrderLineDto(Guid Id, Guid ProductId, string Sku, string Na
     int SortOrder, bool IsVoided, string? VoidReason, IReadOnlyList<OrderLineModifierDto> Modifiers, decimal SentQty = 0, string? PromoName = null, string? CompReason = null);
 public sealed record TaxLineDto(string Code, string Name, decimal Rate, decimal Amount);
 public sealed record PaymentDto(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, decimal? Change, PaymentStatus Status, string? Reference,
-    string? Provider, string? Note, Guid? ReceivedBy, DateTimeOffset ReceivedAt, Guid? ReversalOfId, Guid? RefundId, Guid? CashSessionId, Guid? FolioId = null, decimal Tip = 0);
+    string? Provider, string? Note, Guid? ReceivedBy, DateTimeOffset ReceivedAt, Guid? ReversalOfId, Guid? RefundId, Guid? CashSessionId, Guid? FolioId = null, decimal Tip = 0, Guid? GatewayChargeId = null);
 public sealed record OrderDto(Guid Id, string Number, string? LocalNumber, Guid BranchId, Guid OutletId, Guid? TerminalId, OrderType Type, OrderStatus Status,
     PriceLevel PriceLevel, string? CustomerName, Guid? CustomerId, Guid? TableId, string? TableName, int Covers, Guid? WaiterId, Guid? CashierId, string? Notes,
     DiscountType DiscountType, decimal DiscountValue, string? DiscountReason, decimal Subtotal, decimal DiscountAmount, decimal ServiceChargeRate,
@@ -28,7 +28,9 @@ public sealed record UpsertOrderRequest(Guid? OutletId, string? LocalNumber, Ord
     List<UpsertLineRequest> Lines, DateTimeOffset? OpenedAt = null, int? Version = null, bool IsQuotation = false, DateOnly? QuoteValidUntil = null,
     Guid? WaiterId = null, string? CustomerPhone = null, string? DeliveryAddress = null, string? RoomNumber = null, decimal? TabLimit = null, string? CouponCode = null);
 
-public sealed record PaymentRequest(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, string? Reference, string? Provider, string? Note, Guid? FolioId = null, decimal Tip = 0);
+/// <summary>GatewayChargeId: a mobile-money prompt or payment link paid through the gateway (Payments) — verified with the provider, so no reference is typed.</summary>
+public sealed record PaymentRequest(Guid Id, PaymentMethod Method, decimal Amount, decimal? Tendered, string? Reference, string? Provider, string? Note, Guid? FolioId = null, decimal Tip = 0,
+    Guid? GatewayChargeId = null);
 public sealed record PayOrderRequest(List<PaymentRequest> Payments);
 public sealed record VoidOrderRequest(string Reason);
 
@@ -36,12 +38,14 @@ public sealed record OrderSummaryDto(Guid Id, string Number, string? LocalNumber
     int LineCount, decimal Total, decimal AmountPaid, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, Guid? CashierId,
     Guid? TableId = null, Guid? WaiterId = null, DeliveryStatus DeliveryStatus = DeliveryStatus.None, string? CustomerPhone = null, Guid? OutletId = null);
 
-public sealed record ReceiptDto(OrderDto Order, string Header, string Footer, int PaperWidthMm, string Currency);
+/// <summary>Fiscal: GRA E-VAT stamp (SDC id, signature, QR) when e-invoicing is on — Pending while GRA has not answered yet.</summary>
+public sealed record ReceiptDto(OrderDto Order, string Header, string Footer, int PaperWidthMm, string Currency, Osampim.Modules.Payments.Contracts.FiscalStamp? Fiscal = null);
 
 // ---- Sprint 1.2 ----
 public sealed record RefundLineRequest(Guid OrderLineId, decimal Qty);
 /// <summary>Refund by lines (amount computed from the bill) or by a plain amount (e.g. goodwill). Lines win when given.</summary>
-public sealed record RefundRequest(Guid Id, List<RefundLineRequest>? Lines, decimal? Amount, PaymentMethod Method, string Reason, string? Reference, bool RestockItems = true);
+/// <summary>GatewayChargeId: send the money back through the gateway to the wallet or card that paid (the charge must have paid this bill).</summary>
+public sealed record RefundRequest(Guid Id, List<RefundLineRequest>? Lines, decimal? Amount, PaymentMethod Method, string Reason, string? Reference, bool RestockItems = true, Guid? GatewayChargeId = null);
 public sealed record RefundDto(Guid Id, Guid OrderId, string Number, decimal Amount, PaymentMethod Method, string Reason, string? Reference, Guid? RefundedBy, DateTimeOffset RefundedAt, bool RestockItems,
     IReadOnlyList<RefundLineDto> Lines);
 public sealed record RefundLineDto(Guid OrderLineId, Guid ProductId, string Name, decimal Qty, decimal Amount);

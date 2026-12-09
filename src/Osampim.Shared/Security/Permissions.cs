@@ -157,6 +157,12 @@ public static class Permissions
     public const string PortalQrManage = "portal.qr.manage";
     public const string PortalEnquiries = "portal.enquiries";
 
+    // Payment gateways and fiscal receipts
+    public const string PaymentsView = "payments.view";
+    public const string PaymentsManage = "payments.manage";
+    public const string PaymentsManualVerify = "payments.manual_verify";
+    public const string EInvoiceManage = "payments.einvoice.manage";
+
     // Security
     public const string SecurityIncidents = "security.incidents";
     public const string SecurityVisitors = "security.visitors";

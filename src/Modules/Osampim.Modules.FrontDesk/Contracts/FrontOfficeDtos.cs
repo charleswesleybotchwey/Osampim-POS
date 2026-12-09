@@ -6,7 +6,7 @@ public sealed record CheckInRoomRequest(Guid ReservationRoomId, Guid RoomId);
 public sealed record CheckInRequest(List<CheckInRoomRequest> Rooms, string? IdType, string? IdNumber, string? Nationality, string? Phone, bool AllowCharges = true);
 
 public sealed record PostingDto(Guid Id, DateOnly BusinessDate, PostingKind Kind, string Description, decimal Quantity, decimal Amount, decimal TaxAmount, DepositMethod? Method,
-    string? Reference, string? SourceType, Guid? SourceId, DateOnly? SourceDate, Guid? ReversalOfId, bool IsReversed, Guid? TransferFolioId, DateTimeOffset PostedAt, string? PostedByName, string? Note);
+    string? Reference, string? SourceType, Guid? SourceId, DateOnly? SourceDate, Guid? ReversalOfId, bool IsReversed, Guid? TransferFolioId, DateTimeOffset PostedAt, string? PostedByName, string? Note, Guid? GatewayChargeId = null);
 public sealed record FolioDto(Guid Id, string Number, string Name, FolioStatus Status, Guid? ReservationId, string? ReservationNumber, Guid? StayId, Guid? GuestId,
     Guid? CorporateAccountId, string? CorporateName, decimal Charges, decimal Credits, decimal Balance, DateTimeOffset? ClosedAt, IReadOnlyList<PostingDto> Postings);
 public sealed record StayDto(Guid Id, Guid ReservationId, string ReservationNumber, Guid ReservationRoomId, Guid RoomId, string RoomNumber, string RoomTypeName, Guid GuestId, string GuestName,
@@ -14,7 +14,8 @@ public sealed record StayDto(Guid Id, Guid ReservationId, string ReservationNumb
     Guid FolioId, string FolioNumber, decimal Balance, Guid? CorporateAccountId, string? CorporateName, bool IsVip);
 
 public sealed record PostChargeRequest(Guid Id, PostingKind Kind, string Description, decimal Quantity, decimal UnitPrice, bool TaxInclusive = true, string? Reference = null);
-public sealed record FolioPaymentRequest(Guid Id, decimal Amount, DepositMethod Method, string? Reference, string? Note);
+/// <summary>GatewayChargeId: a payment through the gateway (verified with the provider), or for a refund the gateway payment to send money back through.</summary>
+public sealed record FolioPaymentRequest(Guid Id, decimal Amount, DepositMethod Method, string? Reference, string? Note, Guid? GatewayChargeId = null);
 public sealed record ReversePostingRequest(Guid Id, string Reason);
 public sealed record AdjustmentRequest(Guid Id, decimal Amount, string Reason);
 public sealed record TransferRequest(Guid Id, Guid TargetFolioId, decimal Amount, string Reason);

@@ -30,7 +30,7 @@ public sealed class SalesLedger : ISalesLedger
         if (o is null || o.Status != OrderStatus.Closed || o.ClosedAt is null) return null;
         var reversed = o.Payments.Where(p => p.ReversalOfId != null).Select(p => p.ReversalOfId!.Value).ToHashSet();
         var payments = o.Payments.Where(p => p.Status == PaymentStatus.Confirmed && p.ReversalOfId == null && p.RefundId == null && !reversed.Contains(p.Id))
-            .Select(p => new LedgerPayment(p.Method.ToString(), p.Amount, p.Tip, p.Provider)).ToList();
+            .Select(p => new LedgerPayment(p.GatewayChargeId is null ? p.Method.ToString() : "Gateway", p.Amount, p.Tip, p.Provider)).ToList();
         return new SaleLedgerData(o.Id, o.Number, o.CompanyId, o.BranchId, o.OutletId, "", o.ClosedAt.Value, o.Total, o.TaxTotal, o.ServiceChargeAmount,
             Taxes(o.TaxLinesJson), Revenue(o.Lines), payments);
     }
@@ -40,7 +40,7 @@ public sealed class SalesLedger : ISalesLedger
         var r = await _db.Refunds.AsNoTracking().FirstOrDefaultAsync(x => x.Id == refundId, ct);
         if (r is null) return null;
         var o = await _db.Orders.AsNoTracking().Include(x => x.Lines).FirstAsync(x => x.Id == r.OrderId, ct);
-        return new RefundLedgerData(r.Id, r.Number, o.Number, o.CompanyId, o.BranchId, o.OutletId, r.RefundedAt, r.Amount, r.Method.ToString(),
+        return new RefundLedgerData(r.Id, r.Number, o.Number, o.CompanyId, o.BranchId, o.OutletId, r.RefundedAt, r.Amount, r.GatewayChargeId is null ? r.Method.ToString() : "Gateway",
             o.Total, o.TaxTotal, o.ServiceChargeAmount, Taxes(o.TaxLinesJson), Revenue(o.Lines));
     }
 
@@ -64,5 +64,39 @@ public sealed class SalesLedger : ISalesLedger
             return new OutletSalesDay(k.OutletId, k.Item2, bs.Count, bs.Sum(b => b.Total), bs.Sum(b => b.TaxTotal), bs.Sum(b => b.ServiceChargeAmount),
                 rs.Sum(r => r.Amount), rs.Sum(r => r.Total == 0 ? 0 : Math.Round(r.Amount * r.TaxTotal / r.Total, 2)));
         }).OrderBy(x => x.Date).ToList();
+    }
+}
+
+/// <summary>Bills and refunds with lines and taxes, for GRA E-VAT signing.</summary>
+public sealed class SalesDocuments : ISalesDocuments
+{
+    private readonly SalesDbContext _db;
+    public SalesDocuments(SalesDbContext db) { _db = db; }
+
+    public async Task<FiscalDocument?> InvoiceAsync(Guid orderId, CancellationToken ct)
+    {
+        var o = await _db.Orders.AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == orderId, ct);
+        if (o is null || o.Status != OrderStatus.Closed || o.ClosedAt is null) return null;
+        var lines = o.Lines.Where(l => !l.IsVoided && l.Qty > 0).OrderBy(l => l.SortOrder)
+            .Select(l => new FiscalLine(l.Sku, l.Name, l.Qty, l.UnitPrice + l.ModifiersTotal, l.DiscountAmount, l.LineTotal, l.TaxExempt)).ToList();
+        return new FiscalDocument("Invoice", o.Id, o.CompanyId, o.BranchId, o.Number, null, o.ClosedAt.Value, o.CustomerName, null, o.PricesIncludeTax,
+            o.Total, o.DiscountAmount, lines, SalesLedger.Taxes(o.TaxLinesJson));
+    }
+
+    public async Task<FiscalDocument?> RefundAsync(Guid refundId, CancellationToken ct)
+    {
+        var r = await _db.Refunds.AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == refundId, ct);
+        if (r is null) return null;
+        var o = await _db.Orders.AsNoTracking().Include(x => x.Lines).FirstAsync(x => x.Id == r.OrderId, ct);
+        var share = o.Total == 0 ? 0m : r.Amount / o.Total;
+        var byLine = o.Lines.ToDictionary(l => l.Id);
+        var lines = r.Lines.Count > 0
+            ? r.Lines.Select(l => byLine.TryGetValue(l.OrderLineId, out var ol)
+                ? new FiscalLine(ol.Sku, l.Name, l.Qty, l.Qty == 0 ? 0 : Math.Round(l.Amount / l.Qty, 4), 0, l.Amount, ol.TaxExempt)
+                : new FiscalLine("REFUND", l.Name, l.Qty, l.Qty == 0 ? 0 : Math.Round(l.Amount / l.Qty, 4), 0, l.Amount, false)).ToList()
+            : new List<FiscalLine> { new("REFUND", $"Refund on {o.Number}", 1, r.Amount, 0, r.Amount, false) };
+        var taxes = SalesLedger.Taxes(o.TaxLinesJson).Select(t => new LedgerTax(t.Code, t.Name, Math.Round(t.Amount * share, 2))).ToList();
+        return new FiscalDocument("Refund", r.Id, o.CompanyId, o.BranchId, r.Number, o.Number, r.RefundedAt, o.CustomerName, null, o.PricesIncludeTax,
+            r.Amount, 0, lines, taxes);
     }
 }

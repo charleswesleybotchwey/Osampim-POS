@@ -103,7 +103,7 @@ public static class AccountingMath
     {
         var b = new Builder();
         foreach (var p in s.Payments.GroupBy(p => p.Method))
-            b.Add($"pay.{p.Key}", p.Sum(x => x.Amount + x.Tip), p.Key == "MobileMoney" ? string.Join(", ", p.Select(x => x.Provider).Where(x => x != null).Distinct()) : null, s.OutletId);
+            b.Add($"pay.{p.Key}", p.Sum(x => x.Amount + x.Tip), p.Key is "MobileMoney" or "Gateway" ? string.Join(", ", p.Select(x => x.Provider).Where(x => x != null).Distinct()) : null, s.OutletId);
         var tips = s.Payments.Sum(p => p.Tip);
         b.Add("tips", -tips, "Tips", s.OutletId);
         b.Add("service_charge", -s.ServiceCharge, "Service charge", s.OutletId);

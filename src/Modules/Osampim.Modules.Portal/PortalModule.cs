@@ -30,6 +30,7 @@ public sealed class PortalModule : IModule
         services.AddScoped<PortalEventsHandler>();
         services.AddScoped<IDomainEventHandler<ReservationChanged>>(sp => sp.GetRequiredService<PortalEventsHandler>());
         services.AddScoped<IDomainEventHandler<InventoryChanged>>(sp => sp.GetRequiredService<PortalEventsHandler>());
+        services.AddScoped<IDomainEventHandler<Osampim.Modules.Payments.Contracts.GatewayChargeSucceeded>>(sp => sp.GetRequiredService<PortalEventsHandler>());
         if (configuration.GetValue("Portal:Worker", true)) services.AddHostedService<PortalWorker>();
     }
 

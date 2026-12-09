@@ -96,6 +96,29 @@ latency, which is fine for this app.
 
 ---
 
+## Payment gateways and GRA E-VAT — Sprint 4.3
+
+Mobile money (MTN MoMo, Telecel Cash, AT Money) and cards are taken through **one** gateway set in the server configuration (never in the database or the browser):
+
+```json
+"Payments": {
+  "Provider": "Paystack",                      // Paystack, Hubtel, Simulated (training: no money moves), or "" (off)
+  "Paystack": { "SecretKey": "sk_live_..." },
+  "Hubtel":   { "ApiId": "...", "ApiKey": "...", "MerchantAccount": "POS sales ID" },
+  "Gra":      { "StagingUrl": "https://...", "LiveUrl": "https://...", "SecurityKey": "..." }
+}
+```
+
+On Windows use environment variables (`Payments__Provider`, `Payments__Paystack__SecretKey`, …) or `appsettings.Production.json` readable only by the service account.
+
+- **How a payment is verified.** The till or desk sends a prompt to the payer's phone (or shows a QR for the provider's card page). The payment is marked paid only when the provider's own API says so — Paystack `GET /transaction/verify/{reference}`, Hubtel's transaction-status API — checked every few seconds while the cashier waits and in the background (every 15 s for two minutes, then every minute; prompts lapse after `payments.charge_minutes`, default 10, but late approvals within 30 minutes still count). The payer's SMS or screenshot is never accepted as proof. Each verified charge can be recorded once, on its own bill/deposit/folio, for its exact amount.
+- **Callbacks.** Point the provider's webhook at `https://<public address>/api/public/payments/paystack` (or `/hubtel`) and expose that path like the booking site. A callback only makes the server ask the provider; Paystack callbacks with a wrong `x-paystack-signature` are ignored. Payments → Callback log shows what arrived.
+- **Refunds.** Paystack refunds go back to the payer's wallet or card from the bill, deposit or folio. Hubtel has no refund API: the refund is listed under Payments → Refunds to send from the Hubtel dashboard, then marked done with its reference.
+- **Ledger.** Gateway payments post to **1050 Payment gateway clearing** (`pay.Gateway`). When the provider pays out, record it under Payments → Payouts: Dr bank (what arrived), Dr **6170 Payment processing fees** (`gateway_fees`), Cr 1050. Money paid but never recorded on a bill is listed (Payments → Gateway payments → Paid, not recorded) to record or send back.
+- **Requiring the gateway.** `payments.require_gateway_momo` = true makes the prompt the only way to take mobile money; supervisors with `payments.manual_verify` can still record a payment by hand (noted "Verified by hand").
+- **GRA E-VAT.** `gra.evat.mode`: `off` (default), `simulate` (training stamp, nothing sent), `staging`, `live`. Set `gra.evat.tin`, and check `gra.evat.levy_map` (which GRA levy slot A–E each tax code fills; default `NHIL=A,GETF=B,COVID=C,CST=D,TL=E,TOURISM=E`) and `gra.evat.vat_codes` against GRA's current integration guide. Every closed bill and refund is sent as JSON with the `security_key` header to the configured URL; the SDC id, receipt number, signature and QR code GRA returns are printed on the receipt. A tax code with no levy slot stops signing with a message rather than under-reporting. If GRA cannot be reached the receipt prints "E-VAT signature pending" and the invoice is retried (1, 5, 15 minutes, then hourly; Payments → GRA E-VAT shows each request and answer, with "send again"). **Run against GRA's staging server and have GRA confirm the invoices before switching to live**: field names in GRA's API differ between versions and the parser only accepts answers that carry a signature or QR.
+- **Out of scope.** Event invoices and company (city-ledger) invoices are still paid by transfer and recorded by hand.
+
 ## Booking site, QR menus and channel managers — Sprint 4.2
 
 Guests reach these from the internet, so the server needs a public https address (Option 2's tunnel, Option 4, or a reverse proxy) and that address in Settings → System → `crm.messaging.public_url` (e.g. `https://book.yourhotel.com`). Booking messages, the guest's link and the QR codes all use it.
@@ -104,7 +127,7 @@ Only these paths need to be public; keep everything else (staff app, `/api/*` fo
 
 ```
 /book  /book/*  /m/*  /guest.html  /assets/*  /favicon.svg
-/api/public/*
+/api/public/*                (includes the payment gateway callbacks, Sprint 4.3)
 /api/channel/v1/*            (only if a channel manager connects)
 ```
 

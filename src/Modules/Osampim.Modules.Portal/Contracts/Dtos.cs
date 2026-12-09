@@ -18,7 +18,13 @@ public sealed record PublicBookingRequest(string? Branch, DateOnly Arrival, Date
     TimeOnly? Eta, bool AcceptTerms, string? Website = null);
 public sealed record PublicBookingCreatedDto(string Token, string Number, string Status);
 public sealed record PublicBookingDto(string Token, OnlineBookingView Booking, string State, DateTimeOffset? HoldUntil, string Currency, string SiteTitle, string? PaymentInstructions,
-    string? Phone, string? Email, string? WhatsApp);
+    string? Phone, string? Email, string? WhatsApp, PublicPayOptions? Pay = null);
+/// <summary>Paying the deposit online: offered when a gateway is set up and a deposit is still due.</summary>
+public sealed record PublicPayOptions(decimal AmountDue, bool MobileMoney, bool Card, IReadOnlyList<string> Networks);
+/// <summary>Channel: MobileMoney (prompt to the phone) or Link (card or mobile money on the provider's page).</summary>
+public sealed record PublicPayRequest(string Channel, string? Phone, string? Network, string? Email);
+public sealed record PublicOtpRequest(string Otp);
+public sealed record PublicChargeDto(Guid Id, string Status, string? Message, string? CheckoutUrl, bool NeedsOtp, decimal Amount, string? Network, string? PhoneMasked);
 public sealed record PublicCancelRequest(string? Reason);
 
 public sealed record PublicEnquiryRequest(string? Branch, EnquiryKind Kind, string Name, string? Phone, string? Email, DateOnly? EventDate, int? Guests, string Message, string? Website = null);

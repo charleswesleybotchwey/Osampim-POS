@@ -30,6 +30,12 @@ public static class PortalEndpoints
         p.MapGet("/bookings/{token}", async (string token, BookingService s, CancellationToken ct) => (await s.ViewAsync(token, ct)).ToHttp()).RequireRateLimiting("public");
         p.MapPost("/bookings/{token}/cancel", async (string token, PublicCancelRequest r, BookingService s, CancellationToken ct) => (await s.CancelAsync(token, r, ct)).ToHttp())
             .RequireRateLimiting("public-write");
+        p.MapPost("/bookings/{token}/pay", async (string token, PublicPayRequest r, BookingService s, CancellationToken ct) => (await s.PayAsync(token, r, ct)).ToHttp())
+            .RequireRateLimiting("public-write");
+        p.MapGet("/bookings/{token}/pay/{chargeId:guid}", async (string token, Guid chargeId, BookingService s, CancellationToken ct) => (await s.PayStatusAsync(token, chargeId, ct)).ToHttp())
+            .RequireRateLimiting("public");
+        p.MapPost("/bookings/{token}/pay/{chargeId:guid}/otp", async (string token, Guid chargeId, PublicOtpRequest r, BookingService s, CancellationToken ct) =>
+            (await s.PayOtpAsync(token, chargeId, r, ct)).ToHttp()).RequireRateLimiting("public-write");
         p.MapPost("/enquiries", async (PublicEnquiryRequest r, EnquiryService s, CancellationToken ct) =>
             (await s.CreateAsync(r, ct)).ToHttp(() => Results.Accepted())).RequireRateLimiting("public-write");
         p.MapGet("/images/{id:guid}", async (Guid id, HttpContext http, SiteService s, CancellationToken ct) =>

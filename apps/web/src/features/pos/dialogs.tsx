@@ -21,6 +21,8 @@ import { toast } from 'sonner'
 import { post } from '@/lib/api'
 import { SwitchField } from '@/components/ui/switch'
 import type { PosConfig } from './usePos'
+import { GatewayPrompt, MoMoModeSwitch, NETWORK_LABEL, useGateway } from '@/features/payments/gateway'
+import type { Charge } from '@/features/payments/types'
 
 // ---------- Modifiers ----------
 export function ModifierDialog({ product, groups, onConfirm, onClose }: { product: Product | null; groups: ModifierGroup[]; onConfirm: (mods: CartLine['modifiers']) => void; onClose: () => void }) {
@@ -194,12 +196,17 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   // Loyalty: the member on the bill and the voucher typed in (both checked again by the server when paying).
   const member = useQuery({ queryKey: ['pos-guest', order?.customerId], enabled: !!order?.customerId && online, staleTime: 15_000, queryFn: () => get<GuestCard>(`/api/crm/guests/card?guestId=${order!.customerId}`) })
   const [voucher, setVoucher] = useState<Voucher | null>(null)
+  // Mobile money and card through the gateway (verified with the provider) unless the cashier chooses to record by hand.
+  const gw = useGateway()
+  const [manual, setManual] = useState(false)
+  const [promptKey, setPromptKey] = useState(0)
   const lookup = useMutation({ mutationFn: (code: string) => get<Voucher>(`/api/crm/vouchers/lookup?code=${encodeURIComponent(code)}`), onSuccess: setVoucher, onError: (e) => { setVoucher(null); toast.error(e.message) } })
   const due = order ? round2(order.total - order.amountPaid) : 0
   const queuedTotal = round2(queued.reduce((s, p) => s + p.amount, 0))
   const remaining = round2(due - queuedTotal)
-  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setTip(''); setMethod('Cash'); setRoom(null); setRoomSearch(''); setVoucher(null) }, [order?.id])
+  useEffect(() => { setQueued([]); setAmount(''); setReference(''); setNote(''); setTip(''); setMethod('Cash'); setRoom(null); setRoomSearch(''); setVoucher(null); setManual(false) }, [order?.id])
   if (!order) return null
+  const viaGateway = online && !!gw.data?.enabled && !manual && ((method === 'MobileMoney' && gw.data.mobileMoney) || (method === 'Card' && gw.data.paymentLinks))
 
   const entered = Number(amount) || 0
   const key = (k: string) => setAmount((a) => (k === '⌫' ? a.slice(0, -1) : k === '.' && a.includes('.') ? a : a + k))
@@ -229,6 +236,15 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
   const canAdd = method === 'RoomCharge' ? !!room && online : method === 'Complimentary' ? note.trim().length > 0
     : wallet ? online && walletMax > 0 && entered <= walletMax + 0.004
     : (method === 'Cash' ? true : reference.trim().length > 0) && (entered > 0 || remaining > 0)
+  /** A charge the provider confirmed: queued with its id so the server claims it (the bill part plus any tip must equal what was paid). */
+  const addVerified = (c: Charge) => {
+    if (queued.some((p) => p.gatewayChargeId === c.id)) return
+    const bill = Math.min(round2(c.amount - tipAmount), remaining)
+    setQueued((q) => [...q, { id: uuid(), method: c.channel === 'MobileMoney' ? 'MobileMoney' : method === 'Card' ? 'Card' : 'MobileMoney', amount: round2(bill), tip: round2(c.amount - bill),
+      reference: c.providerReference ?? null, provider: c.network ? NETWORK_LABEL[c.network] ?? c.network : c.provider, gatewayChargeId: c.id, note: `Verified with ${c.provider}` }])
+    setAmount(''); setTip(''); setPromptKey((k) => k + 1)
+    toast.success(`${formatMoney(c.amount)} received`)
+  }
   const settle = () => {
     // The cash payment carries the tendered amount; the server computes change.
     onPay(queued.map((p) => (p.method === 'Cash' && p.tendered ? { ...p, amount: round2(p.tendered - (p.tip ?? 0)) } : p)))
@@ -255,13 +271,26 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
                 {!wallet && <div className="grid grid-cols-4 gap-2">{quick.map((v) => <Button key={v} type="button" variant="secondary" onClick={() => setAmount(String(v))}>{formatMoney(v)}</Button>)}</div>}
               </>
             )}
-            {method === 'MobileMoney' && (
+            {(method === 'MobileMoney' || method === 'Card') && online && gw.data?.enabled && (
+              method === 'MobileMoney' ? <MoMoModeSwitch manual={manual} onChange={setManual} />
+                : gw.data.paymentLinks && (
+                  <div className="flex gap-1 rounded-md bg-muted p-1 text-sm" role="group" aria-label="How to take the card">
+                    <button type="button" className={cn('flex-1 rounded px-2 py-1', !manual && 'bg-background font-medium shadow-sm')} onClick={() => setManual(false)}>Pay by QR</button>
+                    <button type="button" className={cn('flex-1 rounded px-2 py-1', manual && 'bg-background font-medium shadow-sm')} onClick={() => setManual(true)}>Card machine</button>
+                  </div>
+                )
+            )}
+            {viaGateway && remaining > 0 && (
+              <GatewayPrompt key={promptKey} purpose="Order" purposeId={order.id} purposeRef={order.number} channel={method === 'MobileMoney' ? 'MobileMoney' : 'Link'}
+                amount={round2(Math.min(entered > 0 ? entered : remaining, remaining) + tipAmount)} defaultPhone={order.customerPhone} onPaid={addVerified} />
+            )}
+            {method === 'MobileMoney' && !viaGateway && (
               <div className="grid grid-cols-[150px_1fr] gap-2">
                 <Select value={provider} onChange={(e) => setProvider(e.target.value)}>{MOMO_PROVIDERS.map((p) => <option key={p}>{p}</option>)}</Select>
                 <Input placeholder="Transaction ID (verified on phone)" value={reference} onChange={(e) => setReference(e.target.value)} />
               </div>
             )}
-            {(method === 'Card' || method === 'BankTransfer') && <Input placeholder={method === 'Card' ? 'Approval / RRN' : 'Transfer reference'} value={reference} onChange={(e) => setReference(e.target.value)} />}
+            {((method === 'Card' && !viaGateway) || method === 'BankTransfer') && <Input placeholder={method === 'Card' ? 'Approval / RRN' : 'Transfer reference'} value={reference} onChange={(e) => setReference(e.target.value)} />}
             {method === 'RoomCharge' && (
               <div className="space-y-2">
                 <Input placeholder="Room number or guest name" value={roomSearch} onChange={(e) => setRoomSearch(e.target.value)} />
@@ -299,12 +328,12 @@ export function TenderDialog({ order, onPay, paying, error, onClose }: { order: 
                 <span className="text-xs text-muted-foreground">{method === 'Cash' ? 'kept from the cash handed over' : 'added on top of the bill'}</span></div>
             )}
             {method === 'Cash' && entered - tipAmount > remaining && <div className="text-sm">Change: <b>{formatMoney(round2(entered - tipAmount - remaining))}</b></div>}
-            <Button type="button" className="w-full" size="lg" variant="secondary" onClick={add} disabled={!canAdd || remaining <= 0}>Add payment{entered > 0 ? ` · ${formatMoney(method === 'Cash' ? Math.min(entered, remaining) : entered)}` : wallet ? (walletMax > 0 ? ` · ${formatMoney(walletMax)}` : '') : remaining > 0 ? ` · ${formatMoney(remaining)}` : ''}</Button>
+            {!viaGateway && <Button type="button" className="w-full" size="lg" variant="secondary" onClick={add} disabled={!canAdd || remaining <= 0}>Add payment{entered > 0 ? ` · ${formatMoney(method === 'Cash' ? Math.min(entered, remaining) : entered)}` : wallet ? (walletMax > 0 ? ` · ${formatMoney(walletMax)}` : '') : remaining > 0 ? ` · ${formatMoney(remaining)}` : ''}</Button>}
             {queued.length > 0 && (
               <div className="divide-y rounded-lg border text-sm">
                 {queued.map((p) => (
                   <div key={p.id} className="flex items-center justify-between px-3 py-2">
-                    <span>{methodLabel(p.method)}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}{p.tip ? ` · tip ${formatMoney(p.tip)}` : ''}</span>
+                    <span>{methodLabel(p.method)}{p.gatewayChargeId ? ' ✓' : ''}{p.provider ? ` · ${p.provider}` : ''}{p.reference ? ` · ${p.reference}` : ''}{p.tendered && p.tendered > p.amount ? ` (tendered ${formatMoney(p.tendered)})` : ''}{p.tip ? ` · tip ${formatMoney(p.tip)}` : ''}</span>
                     <span className="flex items-center gap-2 tabular-nums">{formatMoney(p.amount)}<button type="button" onClick={() => setQueued(queued.filter((x) => x.id !== p.id))} className="text-muted-foreground"><Trash2 className="h-4 w-4" /></button></span>
                   </div>
                 ))}
@@ -360,16 +389,21 @@ export async function printReceipt(r: ReceiptDto, cfg: PosConfig | undefined, co
 /** Shows the server receipt for orderId, or a locally built receipt for a sale still in the offline outbox. */
 export function ReceiptDialog({ orderId, receipt, cfg, onDone, onRefund, autoPrint = false }: { orderId: string | null; receipt?: ReceiptDto | null; cfg: PosConfig | undefined; onDone: () => void; onRefund?: (o: OrderDto) => void; autoPrint?: boolean }) {
   const has = useSession((s) => s.has)
-  const q = useQuery({ queryKey: ['receipt', orderId], enabled: !!orderId && !receipt, queryFn: () => get<ReceiptDto>(`/api/orders/${orderId}/receipt`) })
+  // While GRA has not signed the bill yet, ask again for a few seconds so the printed receipt carries the stamp.
+  const [tries, setTries] = useState(0)
+  useEffect(() => setTries(0), [orderId])
+  const q = useQuery({ queryKey: ['receipt', orderId], enabled: !!orderId && !receipt, queryFn: () => { setTries((t) => t + 1); return get<ReceiptDto>(`/api/orders/${orderId}/receipt`) },
+    refetchInterval: (qq) => (qq.state.data?.fiscal?.status === 'Pending' && tries < 4 ? 1_500 : false) })
   const data = receipt ?? q.data
   const html = useMemo(() => (data ? receiptHtml(data, cfg) : ''), [data, cfg])
   const [printed, setPrinted] = useState<string | null>(null)
   useEffect(() => {
-    if (autoPrint && data && printed !== data.order.id && isDesktopApp() && parseTarget(cfg?.receiptPrinter).kind !== 'browser') {
+    const waitingForGra = data?.fiscal?.status === 'Pending' && tries < 4
+    if (autoPrint && data && !waitingForGra && printed !== data.order.id && isDesktopApp() && parseTarget(cfg?.receiptPrinter).kind !== 'browser') {
       setPrinted(data.order.id)
       void printReceipt(data, cfg, false, data.order.payments.some((p) => p.method === 'Cash' && p.status === 'Confirmed'))
     }
-  }, [autoPrint, data, cfg, printed])
+  }, [autoPrint, data, cfg, printed, tries])
   if (!orderId && !receipt) return null
   const o = data?.order
   return (
@@ -432,7 +466,14 @@ export function RefundDialog({ order, onDone, onClose }: { order: OrderDto | nul
   const [reason, setReason] = useState('')
   const [reference, setReference] = useState('')
   const [restock, setRestock] = useState(true)
-  useEffect(() => { setQty({}); setAmountMode(false); setAmount(''); setReason(''); setReference(''); setMethod((order?.payments.find((p) => p.status === 'Confirmed')?.method as PaymentMethod) ?? 'Cash') }, [order?.id])
+  // Payments verified through the gateway can be sent back to the same wallet or card by the provider (Paystack); others are refunded by hand.
+  const gw = useGateway()
+  const gatewayPays = (order?.payments ?? []).filter((p) => p.gatewayChargeId && p.status === 'Confirmed' && !p.reversalOfId)
+  const [viaCharge, setViaCharge] = useState<string>('')
+  useEffect(() => {
+    setQty({}); setAmountMode(false); setAmount(''); setReason(''); setReference(''); setMethod((order?.payments.find((p) => p.status === 'Confirmed')?.method as PaymentMethod) ?? 'Cash')
+    setViaCharge(order?.payments.find((p) => p.gatewayChargeId && p.status === 'Confirmed')?.gatewayChargeId ?? '')
+  }, [order?.id])
   const m = useMutation({
     mutationFn: (body: RefundRequest) => post<OrderDto>(`/api/orders/${order!.id}/refunds`, body),
     onSuccess: (o) => { toast.success(`Refunded ${formatMoney(o.amountRefunded)}`); onDone(o) },
@@ -443,8 +484,10 @@ export function RefundDialog({ order, onDone, onClose }: { order: OrderDto | nul
   const ratio = order.subtotal ? (order.subtotal - order.discountAmount) / order.subtotal : 1
   const lineAmount = (l: OrderDto['lines'][number]) => round2((l.lineTotal / l.qty) * (qty[l.id] ?? 0) * ratio)
   const total = amountMode ? Number(amount) || 0 : round2(order.lines.reduce((s, l) => s + lineAmount(l), 0))
-  const valid = total > 0 && total <= refundable + 0.004 && reason.trim().length > 0 && (method === 'Cash' || reference.trim().length > 0)
-  const submit = () => m.mutate({ id: uuid(), lines: amountMode ? null : order.lines.filter((l) => (qty[l.id] ?? 0) > 0).map((l) => ({ orderLineId: l.id, qty: qty[l.id] })), amount: amountMode ? total : null, method, reason: reason.trim(), reference: reference || null, restockItems: restock })
+  const throughGateway = !!viaCharge && !!gw.data?.refunds && (method === 'MobileMoney' || method === 'Card')
+  const valid = total > 0 && total <= refundable + 0.004 && reason.trim().length > 0 && (method === 'Cash' || throughGateway || reference.trim().length > 0)
+  const submit = () => m.mutate({ id: uuid(), lines: amountMode ? null : order.lines.filter((l) => (qty[l.id] ?? 0) > 0).map((l) => ({ orderLineId: l.id, qty: qty[l.id] })), amount: amountMode ? total : null, method, reason: reason.trim(),
+    reference: throughGateway ? null : reference || null, restockItems: restock, gatewayChargeId: throughGateway ? viaCharge : null })
   return (
     <Dialog open onOpenChange={(o) => !o && !m.isPending && onClose()}>
       <DialogContent title={`Refund ${order.number}`} description={`Refundable: ${formatMoney(refundable)}`} className="max-w-xl">
@@ -469,7 +512,13 @@ export function RefundDialog({ order, onDone, onClose }: { order: OrderDto | nul
             <Field label="Amount (GH₵)"><Input type="number" step="0.01" min={0.01} max={refundable} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-right text-xl tabular-nums" /></Field>
           )}
           <div className="grid grid-cols-4 gap-2">{REFUND_METHODS.map((x) => <Button key={x} type="button" size="sm" variant={method === x ? 'accent' : 'outline'} onClick={() => setMethod(x)}>{x === 'MobileMoney' ? 'MoMo' : x === 'BankTransfer' ? 'Transfer' : x}</Button>)}</div>
-          {method !== 'Cash' && <Input placeholder="Reference of the refund transaction" value={reference} onChange={(e) => setReference(e.target.value)} />}
+          {(method === 'MobileMoney' || method === 'Card') && gatewayPays.length > 0 && gw.data?.refunds && (
+            <Select value={viaCharge} onChange={(e) => setViaCharge(e.target.value)} aria-label="Where the money goes back">
+              {gatewayPays.map((p) => <option key={p.id} value={p.gatewayChargeId!}>Back through {gw.data!.provider} to {p.provider ?? p.method} {p.reference} ({formatMoney(p.amount + (p.tip ?? 0))})</option>)}
+              <option value="">Refund by hand (enter the reference)</option>
+            </Select>
+          )}
+          {method !== 'Cash' && !throughGateway && <Input placeholder="Reference of the refund transaction" value={reference} onChange={(e) => setReference(e.target.value)} />}
           <Field label="Reason (required)"><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Wrong item served, customer complaint" /></Field>
           {!amountMode && <SwitchField label="Return items to stock" checked={restock} onCheckedChange={setRestock} />}
           {m.error ? <ErrorBox error={m.error} /> : null}

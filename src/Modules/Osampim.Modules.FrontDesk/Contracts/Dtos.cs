@@ -66,7 +66,7 @@ public sealed record SaveReservationRequest(ReservationKind Kind, BookingSource 
 
 public sealed record ReservationRoomDto(Guid Id, Guid RoomTypeId, string RoomTypeName, Guid RatePlanId, string RatePlanName, Guid? RoomId, string? RoomNumber,
     DateOnly Arrival, DateOnly Departure, int Adults, int Children, string? GuestName, bool IsCancelled, decimal Total, IReadOnlyList<NightDto> Nights);
-public sealed record DepositDto(Guid Id, decimal Amount, DepositMethod Method, string? Reference, string? Note, Guid? RefundOfId, DateTimeOffset ReceivedAt, Guid? ReceivedBy);
+public sealed record DepositDto(Guid Id, decimal Amount, DepositMethod Method, string? Reference, string? Note, Guid? RefundOfId, DateTimeOffset ReceivedAt, Guid? ReceivedBy, Guid? GatewayChargeId = null);
 public sealed record ReservationDto(Guid Id, string Number, ReservationKind Kind, ReservationStatus Status, BookingSource Source, string? ExternalReference,
     GuestDto Guest, Guid? CorporateAccountId, string? CorporateName, string? GroupName, DateOnly Arrival, DateOnly Departure, int Nights, TimeOnly? Eta, string? Notes, string? SpecialRequests,
     decimal TotalAmount, decimal DepositRequired, decimal DepositBalance, DateTimeOffset? ConfirmedAt, DateTimeOffset? CancelledAt, string? CancelReason, decimal CancellationFee,
@@ -77,6 +77,8 @@ public sealed record ReservationSummaryDto(Guid Id, string Number, ReservationKi
 public sealed record CancelReservationRequest(string Reason, bool WaiveFee = false);
 public sealed record NoShowRequest(bool WaiveFee = false, string? Note = null);
 public sealed record CancellationPreviewDto(decimal Fee, bool WithinFreeWindow, DateTimeOffset FreeUntil, decimal DepositBalance, decimal Refundable);
-public sealed record AddDepositRequest(Guid Id, decimal Amount, DepositMethod Method, string? Reference, string? Note);
-public sealed record RefundDepositRequest(Guid Id, decimal Amount, DepositMethod Method, string Reason, string? Reference);
+/// <summary>GatewayChargeId: paid with a mobile-money prompt or payment link (Payments), verified with the provider — no reference is typed.</summary>
+public sealed record AddDepositRequest(Guid Id, decimal Amount, DepositMethod Method, string? Reference, string? Note, Guid? GatewayChargeId = null);
+/// <summary>GatewayChargeId: send the money back through the gateway to the wallet or card that paid the deposit.</summary>
+public sealed record RefundDepositRequest(Guid Id, decimal Amount, DepositMethod Method, string Reason, string? Reference, Guid? GatewayChargeId = null);
 public sealed record AssignRoomRequest(Guid? RoomId);

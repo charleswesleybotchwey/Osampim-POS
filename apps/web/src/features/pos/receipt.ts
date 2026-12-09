@@ -1,6 +1,7 @@
 import { formatMoney } from '@/lib/money'
 import type { PosConfig } from './usePos'
 import type { ReceiptDto } from './types'
+import { qrSvg } from '@/features/hr/shared'
 
 const METHOD_LABEL: Record<string, string> = { Cash: 'Cash', MobileMoney: 'Mobile Money', Card: 'Card', BankTransfer: 'Bank transfer', RoomCharge: 'Room charge', Voucher: 'Voucher', CustomerCredit: 'On account', Complimentary: 'Complimentary' }
 
@@ -44,8 +45,19 @@ export function receiptHtml(r: ReceiptDto, cfg: PosConfig | undefined, copy = fa
   <hr>${pays}${o.tipTotal ? row('Tip (thank you)', formatMoney(o.tipTotal)) : ''}${roomCharge ? `<br><div>Guest: ${esc(roomCharge.note ?? "")}</div><br><div>Signature: ____________________</div>` : ""}
   ${o.status !== 'Closed' ? `<div class="c b">${o.status === 'Void' ? 'VOID' : 'UNPAID — balance ' + formatMoney(o.balance)}</div>` : ''}
   <hr>
+  ${fiscal(r, esc)}
   ${r.footer ? `<div class="c">${esc(r.footer)}</div>` : ''}
   </body></html>`
+}
+
+/** GRA E-VAT stamp exactly as GRA returned it (SDC id, receipt number, signature, QR). */
+function fiscal(r: ReceiptDto, esc: (s: string | null | undefined) => string): string {
+  const f = r.fiscal
+  if (!f) return ''
+  if (f.status === 'Pending') return '<div class="c">E-VAT signature pending</div><hr>'
+  if (f.status !== 'Signed') return ''
+  return `<div class="c b">GRA E-VAT</div>${f.sdcId ? `<div class="c">SDC ID: ${esc(f.sdcId)}</div>` : ''}${f.receiptNumber ? `<div class="c">SDC receipt: ${esc(f.receiptNumber)}</div>` : ''}`
+    + `${f.signature ? `<div class="c" style="word-break:break-all">Signature: ${esc(f.signature)}</div>` : ''}${f.qrText ? `<div class="c" style="width:30mm;margin:4px auto">${qrSvg(f.qrText, 3)}</div>` : ''}<hr>`
 }
 
 export function printHtml(html: string) {

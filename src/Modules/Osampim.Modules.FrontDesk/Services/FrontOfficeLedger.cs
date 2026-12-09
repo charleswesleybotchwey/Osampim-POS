@@ -28,7 +28,7 @@ public sealed class FrontOfficeLedger : IFrontOfficeLedger
     public async Task<IReadOnlyList<FrontOfficeLedgerRow>> DayAsync(AuditedDay day, CancellationToken ct)
     {
         var postings = await _db.FolioPostings.AsNoTracking().Where(p => p.BusinessDate == day.BusinessDate && p.Folio.BranchId == day.BranchId)
-            .Select(p => new { p.Kind, p.SourceType, p.SourceId, p.Method, p.Amount, p.TaxAmount }).ToListAsync(ct);
+            .Select(p => new { p.Kind, p.SourceType, p.SourceId, p.Method, Gateway = p.GatewayChargeId != null, p.Amount, p.TaxAmount }).ToListAsync(ct);
         var invoiceIds = postings.Where(p => p.Kind == PostingKind.CityLedger && p.SourceId != null).Select(p => p.SourceId!.Value).Distinct().ToList();
         var invoices = await _db.CorporateInvoices.AsNoTracking().Where(i => invoiceIds.Contains(i.Id)).Select(i => new { i.Id, i.CorporateAccountId }).ToDictionaryAsync(i => i.Id, i => i.CorporateAccountId, ct);
         var corpNames = await _db.CorporateAccounts.AsNoTracking().Where(c => c.CompanyId == day.CompanyId).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
@@ -37,7 +37,7 @@ public sealed class FrontOfficeLedger : IFrontOfficeLedger
             .Select(p =>
             {
                 Guid? corp = p.Kind == PostingKind.CityLedger && p.SourceId is { } inv && invoices.TryGetValue(inv, out var c) ? c : null;
-                return new FrontOfficeLedgerRow(p.Kind.ToString(), p.Kind is PostingKind.Extra or PostingKind.Fee ? p.SourceType : null, p.Method?.ToString(), corp,
+                return new FrontOfficeLedgerRow(p.Kind.ToString(), p.Kind is PostingKind.Extra or PostingKind.Fee ? p.SourceType : null, p.Gateway ? "Gateway" : p.Method?.ToString(), corp,
                     corp is { } id ? corpNames.GetValueOrDefault(id) : null, p.Amount, p.TaxAmount);
             })
             .GroupBy(r => (r.Kind, r.SourceType, r.Method, r.CorporateAccountId, r.CorporateName))
@@ -47,8 +47,8 @@ public sealed class FrontOfficeLedger : IFrontOfficeLedger
         var from = day.PreviousRunAt ?? DateTimeOffset.MinValue;
         var deposits = await _db.ReservationDeposits.AsNoTracking()
             .Where(d => d.Reservation.BranchId == day.BranchId && d.ReceivedAt >= from && d.ReceivedAt < day.RunAt)
-            .GroupBy(d => d.Method).Select(g => new { Method = g.Key, Amount = g.Sum(d => d.Amount) }).ToListAsync(ct);
-        rows.AddRange(deposits.Where(d => d.Amount != 0).Select(d => new FrontOfficeLedgerRow("DepositReceived", null, d.Method.ToString(), null, null, d.Amount, 0)));
+            .GroupBy(d => new { d.Method, Gateway = d.GatewayChargeId != null }).Select(g => new { g.Key.Method, g.Key.Gateway, Amount = g.Sum(d => d.Amount) }).ToListAsync(ct);
+        rows.AddRange(deposits.Where(d => d.Amount != 0).Select(d => new FrontOfficeLedgerRow("DepositReceived", null, d.Gateway ? "Gateway" : d.Method.ToString(), null, null, d.Amount, 0)));
 
         var paid = await _db.InvoicePayments.AsNoTracking()
             .Where(p => p.Invoice.BranchId == day.BranchId && p.ReceivedAt >= from && p.ReceivedAt < day.RunAt)

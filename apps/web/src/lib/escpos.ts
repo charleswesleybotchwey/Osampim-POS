@@ -46,5 +46,15 @@ export class EscPos {
     if (cur) this.line(' '.repeat(indent) + cur)
     return this
   }
+  /** A QR code printed by the printer itself (GS ( k, model 2, error level M). */
+  qr(data: string, size = 5) {
+    const bytes = Array.from(new TextEncoder().encode(data)).slice(0, 700)
+    const len = bytes.length + 3
+    this.push(GS, 0x28, 0x6b, 4, 0, 49, 65, 50, 0)            // model 2
+    this.push(GS, 0x28, 0x6b, 3, 0, 49, 67, Math.min(8, Math.max(3, size))) // module size
+    this.push(GS, 0x28, 0x6b, 3, 0, 49, 69, 49)               // error correction M
+    this.push(GS, 0x28, 0x6b, len & 0xff, len >> 8, 49, 80, 48, ...bytes)
+    return this.push(GS, 0x28, 0x6b, 3, 0, 49, 81, 48)        // print
+  }
   build(): Uint8Array { return Uint8Array.from(this.bytes) }
 }

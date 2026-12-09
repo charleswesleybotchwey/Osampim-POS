@@ -73,6 +73,7 @@ public sealed class ChartService
         ("pay.Cash", "Cash", "Money received"), ("pay.MobileMoney", "Mobile money", "Money received"), ("pay.Card", "Card", "Money received"),
         ("pay.BankTransfer", "Bank transfer", "Money received"), ("pay.RoomCharge", "Charged to a room", "Money received"), ("pay.Voucher", "Gift voucher", "Money received"),
         ("pay.CustomerCredit", "Customer account", "Money received"), ("pay.Complimentary", "Complimentary (on the house)", "Money received"), ("pay.Points", "Loyalty points", "Money received"),
+        ("pay.Gateway", "Payment gateway (Paystack, Hubtel) until paid out", "Money received"), ("gateway_fees", "Payment gateway fees", "Money received"),
         ("revenue.sales", "Outlet sales (default)", "Revenue"), ("revenue.rooms", "Room nights", "Revenue"), ("revenue.minibar", "Minibar", "Revenue"), ("revenue.laundry", "Guest laundry", "Revenue"),
         ("revenue.folio_other", "Other folio charges", "Revenue"), ("revenue.fees", "Cancellation and no-show fees", "Revenue"), ("revenue.allowances", "Allowances and corrections", "Revenue"),
         ("tax.default", "Taxes without their own account", "Taxes"), ("tax.input", "Input tax on supplier bills", "Taxes"),

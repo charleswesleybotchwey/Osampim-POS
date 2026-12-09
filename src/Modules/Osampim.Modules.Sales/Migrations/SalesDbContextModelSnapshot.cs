@@ -1325,6 +1325,10 @@ namespace Osampim.Modules.Sales.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("tip");
 
+                    b.Property<Guid?>("GatewayChargeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gateway_charge_id");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1342,6 +1346,9 @@ namespace Osampim.Modules.Sales.Migrations
 
                     b.HasIndex("ReceivedAt")
                         .HasDatabaseName("ix_payments_received_at");
+
+                    b.HasIndex("GatewayChargeId")
+                        .HasDatabaseName("ix_payments_gateway_charge_id");
 
                     b.ToTable("payments", "sales");
                 });
@@ -1414,6 +1421,10 @@ namespace Osampim.Modules.Sales.Migrations
                     b.Property<Guid?>("TerminalId")
                         .HasColumnType("uuid")
                         .HasColumnName("terminal_id");
+
+                    b.Property<Guid?>("GatewayChargeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gateway_charge_id");
 
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()

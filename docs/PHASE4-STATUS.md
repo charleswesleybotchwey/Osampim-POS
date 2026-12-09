@@ -1,5 +1,31 @@
 # Phase 4 — Digital expansion: status
 
+## Sprint 4.3 — Payment gateways and GRA E-VAT (added 9 Dec 2026)
+
+### Backend
+- New `Payments` module (schema `payments`, migration `20261211120000_Initial`) and `Payments.Contracts` (`IGatewayCharges`, `IFiscalReceipts`, `GatewayChargeSucceeded`): gateway charges, refunds, callback log, payouts and the E-VAT queue.
+- Gateways behind one interface, chosen in configuration: **Paystack** (mobile money `POST /charge` for mtn/vod/atl with one-time codes when asked, card and mobile money page via `/transaction/initialize`, verification `GET /transaction/verify`, refunds `POST /refund` with status follow-up, HMAC-SHA512 signed callbacks), **Hubtel** (Receive Money for mtn-gh/vodafone-gh/tigo-gh, Online Checkout page, transaction-status API; unsigned callbacks only trigger a check; refunds by hand) and a **simulator** for training and CI.
+- A charge is Succeeded only from the provider's answer, and success raises `GatewayChargeSucceeded` once. A charge pays one thing: the bill, deposit or folio it was started for, for its exact amount, claimed once by the payment that records it (released if that payment cannot be saved). One waiting prompt per phone and bill; amounts the provider reports differently from ours are refused.
+- Sales: `payments.gateway_charge_id`, `refunds.gateway_charge_id` (migration `20261211130000_GatewayPayments`); verified payments need no typed reference and note "Verified with …"; refunds and reversals go back through the gateway first. `payments.require_gateway_momo` with the new `payments.manual_verify` permission controls hand-recorded mobile money ("Verified by hand"). Gateway payments post to `pay.Gateway`. Receipts carry the GRA stamp (`IFiscalReceipts`; `ISalesDocuments` in Sales.Contracts gives bills and refunds with lines and taxes).
+- Front desk: `reservation_deposits.gateway_charge_id`, `folio_postings.gateway_charge_id` (migration `20261211131000_GatewayPayments`); deposits and folio payments through the gateway, refunds back through it, gateway folio payments cannot be reversed (transfer or refund instead); the night-audit ledger reports them as `Gateway`.
+- Booking site: guests pay the deposit on their own page (mobile money prompt with code, or the card page); the deposit is applied when the gateway confirms it — from the page, the callback or the background check — and the booking confirms. Holds are not released while a payment is in flight; a deposit arriving after a booking lapsed is still recorded for the desk to rebook or refund.
+- Accounting: 1050 Payment gateway clearing (`pay.Gateway`) and 6170 Payment processing fees (`gateway_fees`), added to existing charts on start-up. Payouts post Dr bank / Dr fees / Cr 1050; a different amount received is taken as fees.
+- GRA E-VAT: every closed bill and refund is queued and signed (mode off / simulate / staging / live), with levy slots and VAT codes from settings; refunds go with flag REFUND and the original number; unmapped tax codes stop signing with a message; retries with back-off; requests and answers kept. Receipts print the SDC id, receipt number, signature and QR (browser and ESC/POS, the QR drawn by the printer).
+- Background: the payments worker checks waiting charges and refunds and sends invoices every 10 s (`Payments:Worker=false` to switch off).
+- Tests: phones and networks, provider names, amounts in pesewas, Paystack signatures, status mapping, the charge state rules, claiming, refundable amounts, the simulator, redirects, start permissions, levy map, GRA invoice and refund bodies, reading GRA's answer, the training stamp, retry back-off — 135 passing.
+- CI smoke (`scripts/smoke-payments.py`, after the portal smoke, simulated gateway and stamp): declined and approved prompts, wrong amount/used/failed charges refused, hand-recorded MoMo refused for a cashier and a receptionist, GRA stamp on the receipt and the JSON sent, refund back to the wallet and its REFUND invoice, guest deposit with one-time code and through the card page, desk deposit and part refund, unrecorded money sent back, callbacks only checking, payout journal (1020/6170/1050), sales journal on 1050, trial balance.
+
+### Frontend
+- POS tender: Mobile Money sends a prompt (number, network guessed from the prefix), waits for the gateway with live status, takes a one-time code when asked, and adds the verified payment; Card can show the gateway's payment QR. Money already paid for the bill is offered to use. "Record by hand" stays for users allowed to. Refunds offer "back through the gateway" for gateway payments.
+- Front desk: the same prompt for booking deposits and folio payments; refunds back through the gateway.
+- Guest booking page: pay the deposit now by mobile money or card; the page waits for the gateway and shows the confirmation.
+- **Payments** area: overview, gateway payments (filters, check, send back money not recorded), refunds (mark hand refunds done), payouts (preview, post to the bank), GRA E-VAT (status, request/answer, send again), callback log. Receipts show the GRA stamp; the till waits a moment for it before printing.
+
+### Notes
+- CI: `ci-workflow.yml` adds `PaymentsDbContext` and runs the smoke with `Payments__Provider=Simulated`, `Payments__Worker=false`; copy it to `.github/workflows/ci.yml`.
+- Gateway keys, callbacks, GRA set-up and the staging-first rule: DEPLOYMENT.md. Existing roles do not get `payments.*`; add them in Settings → Roles.
+- Event and company invoices are still paid by transfer and recorded by hand.
+
 ## Sprint 4.2 — Online booking, QR ordering, channel manager (added 9 Dec 2026)
 
 ### Backend

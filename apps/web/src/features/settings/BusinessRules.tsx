@@ -10,7 +10,7 @@ import { ErrorBox, Loading } from '@/components/ui/page'
 import { useSession } from '@/stores/session'
 
 interface SettingDto { branchId?: string | null; key: string; value: string; description?: string | null }
-const GROUP: Record<string, string> = { pos: 'Point of sale', kitchen: 'Kitchen & bar', frontdesk: 'Front desk', inventory: 'Inventory', receipt: 'Receipts' }
+const GROUP: Record<string, string> = { pos: 'Point of sale', kitchen: 'Kitchen & bar', frontdesk: 'Front desk', inventory: 'Inventory', receipt: 'Receipts', crm: 'Guests and messages', payments: 'Payment gateway', gra: 'GRA E-VAT' }
 
 /** Company-wide settings (the seeded keys and their descriptions). Branch overrides keep working from the API. */
 export function BusinessRules() {

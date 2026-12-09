@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Settings, ShoppingCart, BookOpen, Boxes, BarChart3, BedDouble, ChefHat, SprayCan, Landmark, Truck, Users, Clock, UserCircle, Store, Wrench, PartyPopper, HeartHandshake, Globe, WalletCards, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -27,6 +27,7 @@ export const NAV: NavItem[] = [
   { to: '/accounting', label: 'Accounts', icon: Landmark, permission: 'accounting.view' },
   { to: '/crm', label: 'Guests', icon: HeartHandshake, permission: 'crm.view' },
   { to: '/online', label: 'Online', icon: Globe, permission: 'portal.view' },
+  { to: '/payments', label: 'Payments', icon: WalletCards, permission: 'payments.view' },
   { to: '/events', label: 'Events', icon: PartyPopper, permission: 'events.view' },
   { to: '/maintenance', label: 'Maintenance', icon: Wrench, permission: 'maintenance.ticket.create' },
   { to: '/vendors', label: 'Vendors', icon: Store, permission: 'vendors.view' },

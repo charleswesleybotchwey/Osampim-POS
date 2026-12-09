@@ -54,6 +54,7 @@ import { CampaignsPage } from '@/features/crm/CampaignsPage'
 import { OnlineLayout } from '@/features/online/shared'
 import { BookingsPage as OnlineBookingsPage, EnquiriesPage, OverviewPage as OnlineOverviewPage, QrPage, SitePage } from '@/features/online/OnlinePages'
 import { ChannelsPage } from '@/features/online/ChannelsPage'
+import { CallbacksPage, ChargesPage, EvatPage, PaymentsLayout, PaymentsOverviewPage, RefundsPage, SettlementsPage } from '@/features/payments/PaymentsPages'
 import { BookingsPage, EventsOverviewPage } from '@/features/events/BookingPages'
 import { EventCalendarPage, EventSetupPage } from '@/features/events/CalendarSetupPages'
 import { MaintenanceHome } from '@/features/maintenance/Home'
@@ -284,6 +285,24 @@ export const router = createBrowserRouter([
                   { element: <RequirePermission permission="portal.enquiries" />, children: [{ path: 'enquiries', element: <EnquiriesPage /> }] },
                   { element: <RequirePermission permission="portal.qr.manage" />, children: [{ path: 'qr', element: <QrPage /> }] },
                   { element: <RequirePermission permission="portal.manage" />, children: [{ path: 'channels', element: <ChannelsPage /> }] },
+                ],
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="payments.view" />,
+            children: [
+              {
+                path: '/payments',
+                element: <PaymentsLayout />,
+                children: [
+                  { index: true, element: <Navigate to="overview" replace /> },
+                  { path: 'overview', element: <PaymentsOverviewPage /> },
+                  { path: 'charges', element: <ChargesPage /> },
+                  { path: 'refunds', element: <RefundsPage /> },
+                  { path: 'settlements', element: <SettlementsPage /> },
+                  { path: 'evat', element: <EvatPage /> },
+                  { element: <RequirePermission permission="payments.manage" />, children: [{ path: 'callbacks', element: <CallbacksPage /> }] },
                 ],
               },
             ],

@@ -27,6 +27,7 @@ html.guest-page {
 .guest .hero-shade { background: linear-gradient(180deg, rgb(0 0 0 / 0.05) 30%, rgb(0 0 0 / 0.62) 100%); }
 .guest .tint { background: color-mix(in oklab, var(--brand) 9%, white); }
 .guest .brand-text { color: var(--brand); }
+.guest .brand-bg { background: var(--brand); color: white; }
 .guest .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .guest .rise { animation: guest-rise 0.5s ease-out both; }

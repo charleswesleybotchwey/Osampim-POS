@@ -4,6 +4,7 @@ using Osampim.Modules.FrontDesk.Domain;
 using Osampim.Modules.FrontDesk.Dtos;
 using Osampim.Modules.FrontDesk.Persistence;
 using Osampim.Modules.Organisation.Contracts;
+using Osampim.Modules.Payments.Contracts;
 using Osampim.Shared.Abstractions;
 using Osampim.Shared.Results;
 using Osampim.Shared.Security;
@@ -26,11 +27,12 @@ public sealed class FrontOfficeService
     private readonly ISettingsReader _settings;
     private readonly INumberSequences _numbers;
     private readonly IUserDirectory _users;
+    private readonly IGatewayCharges _gateway;
 
     public FrontOfficeService(FrontDeskDbContext db, FrontDeskScope scope, ReservationService res, ICurrentUser user, IClock clock, ITaxDirectory taxes,
-        ISettingsReader settings, INumberSequences numbers, IUserDirectory users)
+        ISettingsReader settings, INumberSequences numbers, IUserDirectory users, IGatewayCharges gateway)
     {
-        _db = db; _scope = scope; _res = res; _user = user; _clock = clock; _taxes = taxes; _settings = settings; _numbers = numbers; _users = users;
+        _db = db; _scope = scope; _res = res; _user = user; _clock = clock; _taxes = taxes; _settings = settings; _numbers = numbers; _users = users; _gateway = gateway;
     }
 
     private Guid CompanyId => _scope.CompanyId;
@@ -228,7 +230,7 @@ public sealed class FrontOfficeService
             StayMath.R2(f.Postings.Where(p => p.Amount > 0).Sum(p => p.Amount)), StayMath.R2(-f.Postings.Where(p => p.Amount < 0).Sum(p => p.Amount)), f.Balance, f.ClosedAt,
             f.Postings.OrderBy(p => p.PostedAt).ThenBy(p => p.SourceDate).Select(p => new PostingDto(p.Id, p.BusinessDate, p.Kind, p.Description, p.Quantity, p.Amount, p.TaxAmount, p.Method,
                 p.Reference, p.SourceType, p.SourceId, p.SourceDate, p.ReversalOfId, reversed.Contains(p.Id), p.TransferFolioId, p.PostedAt,
-                p.PostedBy is { } u ? names.GetValueOrDefault(u) : null, p.Note)).ToList());
+                p.PostedBy is { } u ? names.GetValueOrDefault(u) : null, p.Note, p.GatewayChargeId)).ToList());
     }
 
     public async Task<IReadOnlyList<FolioDto>> OpenFoliosAsync(CancellationToken ct)
@@ -269,25 +271,59 @@ public sealed class FrontOfficeService
         return null;
     }, ct);
 
-    public Task<Result<FolioDto>> PaymentAsync(Guid folioId, FolioPaymentRequest r, CancellationToken ct) => OnFolioAsync(folioId, true, (f, biz) =>
+    public async Task<Result<FolioDto>> PaymentAsync(Guid folioId, FolioPaymentRequest r, CancellationToken ct)
     {
-        if (f.Postings.Any(p => p.Id == r.Id)) return Task.FromResult<Error?>(null);
-        if (r.Amount <= 0) return Task.FromResult<Error?>(Error.Validation("The amount must be positive."));
-        if (r.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(r.Reference)) return Task.FromResult<Error?>(Error.Validation($"{r.Method} payments need the transaction reference."));
-        Post(f, biz, PostingKind.Payment, $"Payment · {Label(r.Method)}", -r.Amount, method: r.Method, reference: r.Reference?.Trim(), id: r.Id, note: r.Note);
-        return Task.FromResult<Error?>(null);
+        Guid? claimed = null;
+        var result = await OnFolioAsync(folioId, true, async (f, biz) =>
+        {
+            if (f.Postings.Any(p => p.Id == r.Id)) return null;
+            if (r.Amount <= 0) return Error.Validation("The amount must be positive.");
+            if (r.GatewayChargeId is not null && r.Method is not (DepositMethod.MobileMoney or DepositMethod.Card)) return Error.Validation("A gateway payment is mobile money or card.");
+            if (r.GatewayChargeId is null && r.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(r.Reference)) return Error.Validation($"{r.Method} payments need the transaction reference.");
+            if (r.GatewayChargeId is null && r.Method == DepositMethod.MobileMoney && !await ManualMoMoAllowedAsync(f.BranchId, ct))
+                return Error.Forbidden("Mobile money is taken with the payment prompt here. Recording it by hand needs a supervisor (payments.manual_verify).");
+            string? reference = r.Reference?.Trim(), note = r.Note;
+            if (r.GatewayChargeId is { } chargeId)
+            {
+                var claim = await _gateway.ClaimAsync(CompanyId, chargeId, ChargePurposes.Folio, f.Id, StayMath.R2(r.Amount), r.Id, ct);
+                if (!claim.IsSuccess) return claim.Error;
+                claimed = chargeId; reference = claim.Value.Reference;
+                note = string.IsNullOrWhiteSpace(note) ? $"Verified with {claim.Value.Provider}" : note;
+            }
+            else if (r.Method == DepositMethod.MobileMoney && string.IsNullOrWhiteSpace(note)) note = "Verified by hand";
+            var posting = Post(f, biz, PostingKind.Payment, $"Payment · {Label(r.Method)}", -r.Amount, method: r.Method, reference: reference, id: r.Id, note: note);
+            posting.GatewayChargeId = r.GatewayChargeId;
+            return null;
+        }, ct);
+        if (!result.IsSuccess && claimed.HasValue) await _gateway.ReleaseAsync(CompanyId, claimed.Value, r.Id, ct);
+        return result;
+    }
+
+    public Task<Result<FolioDto>> RefundAsync(Guid folioId, FolioPaymentRequest r, CancellationToken ct) => OnFolioAsync(folioId, false, async (f, biz) =>
+    {
+        if (f.Postings.Any(p => p.Id == r.Id)) return null;
+        if (r.Amount <= 0) return Error.Validation("The amount must be positive.");
+        if (r.Amount > -f.Balance + 0.004m) return Error.Validation($"Only a credit balance can be refunded ({Math.Max(0, -f.Balance):N2} available).");
+        if (r.GatewayChargeId is null && r.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(r.Reference)) return Error.Validation("Non-cash refunds need the transaction reference.");
+        if (string.IsNullOrWhiteSpace(r.Note)) return Error.Validation("A reason is required.");
+        var reference = r.Reference?.Trim();
+        if (r.GatewayChargeId is { } chargeId)
+        {
+            if (!f.Postings.Any(p => p.GatewayChargeId == chargeId && p.Kind == PostingKind.Payment)) return Error.Validation("That gateway payment was not made on this folio.");
+            if (r.Method is not (DepositMethod.MobileMoney or DepositMethod.Card)) return Error.Validation("A gateway refund goes back as mobile money or card.");
+            // Through the provider first; nothing is posted if the provider refuses.
+            var sent = await _gateway.RefundAsync(CompanyId, chargeId, StayMath.R2(r.Amount), r.Note.Trim(), r.Id, _user.UserId, _user.Username ?? "Front desk", ct);
+            if (!sent.IsSuccess) return sent.Error;
+            reference = sent.Value.Reference ?? $"Gateway refund {sent.Value.Status.ToLowerInvariant()}";
+        }
+        var posting = Post(f, biz, PostingKind.Refund, $"Refund · {Label(r.Method)}", r.Amount, method: r.Method, reference: reference, id: r.Id, note: r.Note);
+        posting.GatewayChargeId = r.GatewayChargeId;
+        return null;
     }, ct);
 
-    public Task<Result<FolioDto>> RefundAsync(Guid folioId, FolioPaymentRequest r, CancellationToken ct) => OnFolioAsync(folioId, false, (f, biz) =>
-    {
-        if (f.Postings.Any(p => p.Id == r.Id)) return Task.FromResult<Error?>(null);
-        if (r.Amount <= 0) return Task.FromResult<Error?>(Error.Validation("The amount must be positive."));
-        if (r.Amount > -f.Balance + 0.004m) return Task.FromResult<Error?>(Error.Validation($"Only a credit balance can be refunded ({Math.Max(0, -f.Balance):N2} available)."));
-        if (r.Method != DepositMethod.Cash && string.IsNullOrWhiteSpace(r.Reference)) return Task.FromResult<Error?>(Error.Validation("Non-cash refunds need the transaction reference."));
-        if (string.IsNullOrWhiteSpace(r.Note)) return Task.FromResult<Error?>(Error.Validation("A reason is required."));
-        Post(f, biz, PostingKind.Refund, $"Refund · {Label(r.Method)}", r.Amount, method: r.Method, reference: r.Reference?.Trim(), id: r.Id, note: r.Note);
-        return Task.FromResult<Error?>(null);
-    }, ct);
+    private async Task<bool> ManualMoMoAllowedAsync(Guid branchId, CancellationToken ct) =>
+        _user.Has(Permissions.PaymentsManualVerify) || !string.Equals(await _settings.GetAsync(branchId, "payments.require_gateway_momo", ct), "true", StringComparison.OrdinalIgnoreCase)
+        || !(await _gateway.InfoAsync(CompanyId, ct)).Enabled;
 
     public Task<Result<FolioDto>> ReverseAsync(Guid folioId, Guid postingId, ReversePostingRequest r, CancellationToken ct) => OnFolioAsync(folioId, true, (f, biz) =>
     {
@@ -297,6 +333,8 @@ public sealed class FrontOfficeService
         if (original is null) return Task.FromResult<Error?>(Error.NotFound("Posting"));
         if (original.ReversalOfId is not null) return Task.FromResult<Error?>(Error.Conflict("A reversal cannot be reversed; post the charge again instead."));
         if (f.Postings.Any(p => p.ReversalOfId == postingId)) return Task.FromResult<Error?>(Error.Conflict("This line was already reversed."));
+        if (original.GatewayChargeId is not null)
+            return Task.FromResult<Error?>(Error.Conflict("This payment was verified with the gateway: move it with a transfer, or refund it to the payer."));
         if (original.Kind is PostingKind.Transfer or PostingKind.CityLedger or PostingKind.Deposit)
             return Task.FromResult<Error?>(Error.Conflict("Transfers, deposits and company billing are corrected with a new transfer or on the invoice."));
         var p = Post(f, biz, PostingKind.Adjustment, $"Reversal: {original.Description}", -original.Amount, -original.TaxAmount, method: original.Method, reference: original.Reference, id: r.Id, note: r.Reason.Trim());

@@ -176,6 +176,14 @@ public sealed class OnlineReservations : IOnlineReservations
         return await ViewAsync(res, ct);
     }
 
+    public async Task<Result<OnlineBookingView>> AddGatewayDepositAsync(Guid companyId, Guid branchId, Guid reservationId, Guid chargeId, CancellationToken ct)
+    {
+        _scope.ActFor(companyId, branchId);
+        var added = await _res.AddGatewayDepositAsync(reservationId, chargeId, ct);
+        if (!added.IsSuccess) return added.Error;
+        return await ViewAsync(added.Value, ct);
+    }
+
     public async Task<bool> ExpireUnpaidAsync(Guid companyId, Guid reservationId, string reason, CancellationToken ct)
     {
         var res = await _res.LoadAsync(reservationId, tracking: true, ct);

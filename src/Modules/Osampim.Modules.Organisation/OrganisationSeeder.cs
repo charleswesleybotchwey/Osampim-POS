@@ -135,6 +135,13 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "crm.messaging.mode", Value = "live", Description = "live sends messages; simulate marks them sent without sending (training); off holds them in the queue" },
             new Setting { Key = "crm.messaging.sender_name", Value = "", Description = "Hotel name used in messages ({hotel})" },
             new Setting { Key = "crm.messaging.public_url", Value = "", Description = "Public address of the server, for the unsubscribe link in e-mails (e.g. https://pos.example.com)" },
+            new Setting { Key = "payments.require_gateway_momo", Value = "false", Description = "true: mobile money must be collected through the payment gateway; recording it by hand needs payments.manual_verify" },
+            new Setting { Key = "payments.charge_minutes", Value = "10", Description = "How long a mobile money prompt waits for the payer before it lapses" },
+            new Setting { Key = "payments.default_email", Value = "", Description = "E-mail sent to the gateway when the payer gives none (Paystack needs one)" },
+            new Setting { Key = "gra.evat.mode", Value = "off", Description = "GRA E-VAT signing of receipts: off, simulate (training stamp), staging or live (GRA's server in Payments:Gra config)" },
+            new Setting { Key = "gra.evat.tin", Value = "", Description = "The business's TIN as registered with GRA E-VAT" },
+            new Setting { Key = "gra.evat.levy_map", Value = "NHIL=A,GETF=B,COVID=C,CST=D,TL=E,TOURISM=E", Description = "Which GRA levy slot (A–E) each tax code goes into; confirm against GRA's current integration guide" },
+            new Setting { Key = "gra.evat.vat_codes", Value = "VAT", Description = "Tax codes reported as VAT (comma-separated)" },
         };
         foreach (var setting in later)
             if (!await db.Settings.AnyAsync(x => x.Key == setting.Key && x.BranchId == null, ct)) db.Settings.Add(setting);

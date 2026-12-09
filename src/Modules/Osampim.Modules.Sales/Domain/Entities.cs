@@ -170,6 +170,8 @@ public sealed class Payment : Entity, IBranchScoped
     public Guid? FolioId { get; set; }
     public Guid? RefundId { get; set; }
     public string? ReversalReason { get; set; }
+    /// <summary>The gateway charge (Payments) that paid this, verified with the provider.</summary>
+    public Guid? GatewayChargeId { get; set; }
 }
 
 /// <summary>Money returned to the customer after a bill was closed. Creates negative payment rows; the original rows are untouched.</summary>
@@ -193,6 +195,8 @@ public sealed class Refund : Entity, IBranchScoped
     public Guid? CashSessionId { get; set; }
     public Guid? TerminalId { get; set; }
     public bool RestockItems { get; set; }
+    /// <summary>The gateway charge the money went back through (Payments), when refunded to the payer's wallet or card.</summary>
+    public Guid? GatewayChargeId { get; set; }
     public List<RefundLine> Lines { get; set; } = new();
 }
 

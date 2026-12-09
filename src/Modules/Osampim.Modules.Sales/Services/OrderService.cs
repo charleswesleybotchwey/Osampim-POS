@@ -4,6 +4,7 @@ using Osampim.Modules.Catalogue.Contracts;
 using Osampim.Modules.FrontDesk.Contracts;
 using Osampim.Modules.Inventory.Contracts;
 using Osampim.Modules.Organisation.Contracts;
+using Osampim.Modules.Payments.Contracts;
 using Osampim.Modules.Sales.Domain;
 using Osampim.Modules.Sales.Dtos;
 using Osampim.Modules.Sales.Events;
@@ -33,13 +34,15 @@ public sealed class OrderService
     private readonly IOutletScope _scope;
     private readonly Osampim.Modules.Crm.Contracts.ICoupons _coupons;
     private readonly Osampim.Modules.Crm.Contracts.ILoyaltyWallet _wallet;
+    private readonly IGatewayCharges _gateway;
+    private readonly IFiscalReceipts _fiscal;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
         ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op,
         IRoomChargeDirectory rooms, IBranchDirectory branches, IStockAvailability stock, KitchenService kitchen, IOutletScope scope,
-        Osampim.Modules.Crm.Contracts.ICoupons coupons, Osampim.Modules.Crm.Contracts.ILoyaltyWallet wallet)
+        Osampim.Modules.Crm.Contracts.ICoupons coupons, Osampim.Modules.Crm.Contracts.ILoyaltyWallet wallet, IGatewayCharges gateway, IFiscalReceipts fiscal)
     {
-        _scope = scope; _coupons = coupons; _wallet = wallet;
+        _scope = scope; _coupons = coupons; _wallet = wallet; _gateway = gateway; _fiscal = fiscal;
         _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op; _rooms = rooms; _branches = branches; _stock = stock; _kitchen = kitchen;
     }
 
@@ -300,9 +303,15 @@ public sealed class OrderService
         // Points and vouchers are spent at once (CRM), so they may not go beyond what is still due.
         var stillDue = OrderCalculator.R2(order.Total - PaidAmount(order));
         var wallet = new List<Payment>();
+        var viaGateway = new List<(Payment Payment, Guid ChargeId)>();
         foreach (var p in req.Payments)
         {
             if (order.Payments.Any(x => x.Id == p.Id)) continue; // replay
+            if (p.GatewayChargeId is not null && p.Method is not (PaymentMethod.MobileMoney or PaymentMethod.Card))
+                return Error.Validation("A gateway payment is mobile money or card.");
+            // Sales captured offline are taken as recorded at the time: the gateway could not be reached then.
+            if (p.GatewayChargeId is null && p.Method == PaymentMethod.MobileMoney && _op.CapturedOfflineAt is null && !await ManualMoMoAllowedAsync(order.BranchId, ct))
+                return Error.Forbidden("Mobile money is taken with the payment prompt here. Recording it by hand needs a supervisor (payments.manual_verify).");
             if (p.Amount <= 0) return Error.Validation("Payment amount must be positive.");
             string? walletRef = null, walletNote = null;
             if (p.Method is PaymentMethod.Points or PaymentMethod.Voucher)
@@ -318,7 +327,7 @@ public sealed class OrderService
                     return Error.Forbidden("You are not allowed to mark bills complimentary.");
                 case PaymentMethod.Complimentary when string.IsNullOrWhiteSpace(p.Note):
                     return Error.Validation("A reason is required for a complimentary bill.");
-                case PaymentMethod.MobileMoney or PaymentMethod.Card or PaymentMethod.BankTransfer when string.IsNullOrWhiteSpace(p.Reference):
+                case PaymentMethod.MobileMoney or PaymentMethod.Card or PaymentMethod.BankTransfer when p.GatewayChargeId is null && string.IsNullOrWhiteSpace(p.Reference):
                     return Error.Validation($"{p.Method} payments need the transaction reference.");
                 case PaymentMethod.RoomCharge:
                     if (p.FolioId is null) return Error.Validation("Choose the guest's room to charge.");
@@ -351,6 +360,8 @@ public sealed class OrderService
                 payment.Reference ??= $"Room {room.RoomNumber}";
                 payment.Note ??= room.GuestName;
             }
+            if (p.GatewayChargeId is { } chargeId) { payment.VerifiedBy = null; payment.Reference = null; viaGateway.Add((payment, chargeId)); }
+            else if (p.Method == PaymentMethod.MobileMoney) payment.Note ??= "Verified by hand";
             order.Payments.Add(payment);
             if (p.Method is PaymentMethod.Points or PaymentMethod.Voucher) wallet.Add(payment);
         }
@@ -366,6 +377,19 @@ public sealed class OrderService
             cash.Amount = OrderCalculator.R2(cash.Amount - excess);
             cash.Change = OrderCalculator.R2(Math.Max(0m, (cash.Tendered ?? cash.Amount) - cash.Amount - cash.Tip));
             paid = order.Total;
+        }
+        // Gateway payments: the charge must be verified with the provider, for this bill and this amount (tip included), and not used before.
+        var claimed = new List<(Guid ChargeId, Guid PaymentId)>();
+        async Task ReleaseClaimsAsync() { foreach (var (c, pid) in claimed) await _gateway.ReleaseAsync(CompanyId, c, pid, ct); }
+        foreach (var (payment, chargeId) in viaGateway)
+        {
+            var claim = await _gateway.ClaimAsync(CompanyId, chargeId, ChargePurposes.Order, order.Id, OrderCalculator.R2(payment.Amount + payment.Tip), payment.Id, ct);
+            if (!claim.IsSuccess) { await ReleaseClaimsAsync(); return claim.Error; }
+            claimed.Add((chargeId, payment.Id));
+            payment.GatewayChargeId = chargeId;
+            payment.Reference = claim.Value.Reference;
+            payment.Provider = claim.Value.Network ?? claim.Value.Provider;
+            payment.Note ??= $"Verified with {claim.Value.Provider}";
         }
         // Spend the points and vouchers last, once every payment has passed its checks; if one is refused, the others are given back.
         var spent = new List<Payment>();
@@ -389,6 +413,7 @@ public sealed class OrderService
                 foreach (var done in spent)
                     if (done.Method == PaymentMethod.Points) await _wallet.ReversePointsAsync(CompanyId, done.Id, "Payment not completed", ct);
                     else await _wallet.ReverseVoucherAsync(CompanyId, done.Id, "Payment not completed", ct);
+                await ReleaseClaimsAsync();
                 return outcome.Error;
             }
             spent.Add(w);
@@ -409,10 +434,16 @@ public sealed class OrderService
             RaiseCustomerEvents(order, now);
         }
         order.Version++;
-        await _db.SaveChangesAsync(ct);
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { await ReleaseClaimsAsync(); throw; }
         await _kitchen.PublishAsync(sent, ct);
         return ToDto(order);
     }
+
+    /// <summary>Mobile money recorded by hand (reference typed from the payer's message) is allowed unless the property requires the gateway, then only with payments.manual_verify.</summary>
+    private async Task<bool> ManualMoMoAllowedAsync(Guid branchId, CancellationToken ct) =>
+        _user.Has(Permissions.PaymentsManualVerify) || !await SettingOnAsync(branchId, "payments.require_gateway_momo", false, ct)
+        || !(await _gateway.InfoAsync(CompanyId, ct)).Enabled;
 
     /// <summary>Sends what is new on the bill to the kitchen and bar (one ticket per station); cancellations for anything voided after it was sent.</summary>
     public async Task<Result<OrderDto>> SendAsync(Guid id, bool rush, CancellationToken ct)
@@ -480,7 +511,8 @@ public sealed class OrderService
         settings.TryGetValue("receipt.header", out var header);
         settings.TryGetValue("receipt.footer", out var footer);
         var width = settings.TryGetValue("receipt.paper_width_mm", out var w) && int.TryParse(w, out var mm) ? mm : 80;
-        return new ReceiptDto(ToDto(order), header ?? string.Empty, footer ?? string.Empty, width, "GHS");
+        var fiscal = order.Status == OrderStatus.Closed ? await _fiscal.StampAsync(order.CompanyId, "Invoice", order.Id, ct) : null;
+        return new ReceiptDto(ToDto(order), header ?? string.Empty, footer ?? string.Empty, width, "GHS", fiscal);
     }
 
     public async Task<OrderDto?> GetAsync(Guid id, CancellationToken ct)
@@ -542,7 +574,7 @@ public sealed class OrderService
         o.Lines.OrderBy(l => l.SortOrder).Select(l => new OrderLineDto(l.Id, l.ProductId, l.Sku, l.Name, l.Station, l.Qty, l.UnitPrice, l.PriceLevel, l.ModifiersTotal,
             l.DiscountType, l.DiscountValue, l.DiscountAmount, l.LineTotal, l.TaxExempt, l.Notes, l.SortOrder, l.IsVoided, l.VoidReason,
             l.Modifiers.Select(m => new OrderLineModifierDto(m.ModifierId, m.Name, m.PriceDelta)).ToList(), l.SentQty, l.PromoName, l.CompReason)).ToList(),
-        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId, p.FolioId, p.Tip)).ToList(),
+        o.Payments.OrderBy(p => p.ReceivedAt).Select(p => new PaymentDto(p.Id, p.Method, p.Amount, p.Tendered, p.Change, p.Status, p.Reference, p.Provider, p.Note, p.ReceivedBy, p.ReceivedAt, p.ReversalOfId, p.RefundId, p.CashSessionId, p.FolioId, p.Tip, p.GatewayChargeId)).ToList(),
         o.AmountRefunded, o.QuoteValidUntil,
         o.Refunds.OrderBy(r => r.RefundedAt).Select(r => new RefundDto(r.Id, r.OrderId, r.Number, r.Amount, r.Method, r.Reason, r.Reference, r.RefundedBy, r.RefundedAt, r.RestockItems,
             r.Lines.Select(l => new RefundLineDto(l.OrderLineId, l.ProductId, l.Name, l.Qty, l.Amount)).ToList())).ToList(),
@@ -608,7 +640,13 @@ public sealed class OrderService
         if (req.Method is PaymentMethod.RoomCharge or PaymentMethod.Voucher or PaymentMethod.CustomerCredit or PaymentMethod.Complimentary or PaymentMethod.Points) return Error.Validation("Refund by cash, mobile money, card or transfer.");
         if (order.Payments.Any(p => p.Method == PaymentMethod.RoomCharge && p.ReversalOfId == null && !order.Payments.Any(r => r.ReversalOfId == p.Id)))
             return Error.Conflict("This bill was charged to a room. Correct it on the guest folio at the front desk.");
-        if (req.Method != PaymentMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation("A reference is required for non-cash refunds.");
+        if (req.GatewayChargeId is { } gc)
+        {
+            if (req.Method is not (PaymentMethod.MobileMoney or PaymentMethod.Card)) return Error.Validation("A gateway refund goes back as mobile money or card.");
+            if (!order.Payments.Any(p => p.GatewayChargeId == gc && p.Status == PaymentStatus.Confirmed && p.ReversalOfId == null))
+                return Error.Validation("That gateway payment did not pay this bill.");
+        }
+        else if (req.Method != PaymentMethod.Cash && string.IsNullOrWhiteSpace(req.Reference)) return Error.Validation("A reference is required for non-cash refunds.");
 
         var now = _clock.UtcNow;
         var refund = new Refund(req.Id)
@@ -640,17 +678,26 @@ public sealed class OrderService
         }
         if (amount > order.AmountPaid - order.AmountRefunded + 0.005m) return Error.Validation($"Refund exceeds the refundable balance of {order.AmountPaid - order.AmountRefunded:N2}.");
         refund.Amount = amount;
-        refund.Number = await _numbers.NextAsync(order.BranchId, "RFD", "RFD", ct);
 
         var session = await _sessions.FindOpenAsync(tracking: false, ct);
         if (session is null && req.Method == PaymentMethod.Cash && await _sessions.IsRequiredAsync(order.BranchId, ct)) return Error.Conflict("Open a cash drawer session before refunding cash.");
         refund.CashSessionId = session?.Id;
+        if (req.GatewayChargeId is { } chargeId)
+        {
+            // The money goes back through the provider first; nothing is recorded here if the provider refuses.
+            var sent = await _gateway.RefundAsync(CompanyId, chargeId, amount, refund.Reason, refund.Id, _user.UserId, _user.Username ?? "Cashier", ct);
+            if (!sent.IsSuccess) return sent.Error;
+            refund.GatewayChargeId = chargeId;
+            refund.Reference = sent.Value.Reference ?? $"Gateway refund {sent.Value.Status.ToLowerInvariant()}";
+        }
+        refund.Number = await _numbers.NextAsync(order.BranchId, "RFD", "RFD", ct);
 
         order.Refunds.Add(refund);
         order.Payments.Add(new Payment
         {
             CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = req.Method, Amount = -amount, Status = PaymentStatus.Refunded,
-            Reference = refund.Reference, Note = refund.Reason, ReceivedBy = _user.UserId, ReceivedAt = now, TerminalId = _user.TerminalId, CashSessionId = session?.Id, RefundId = refund.Id
+            Reference = refund.Reference, Note = refund.Reason, ReceivedBy = _user.UserId, ReceivedAt = now, TerminalId = _user.TerminalId, CashSessionId = session?.Id, RefundId = refund.Id,
+            GatewayChargeId = refund.GatewayChargeId
         });
         order.AmountRefunded = OrderCalculator.R2(order.AmountRefunded + amount);
         order.Version++;
@@ -675,10 +722,20 @@ public sealed class OrderService
         if (order.Payments.Any(p => p.ReversalOfId == paymentId)) return ToDto(order); // replay
         var now = _clock.UtcNow;
         var session = await _sessions.FindOpenAsync(tracking: false, ct);
-        order.Payments.Add(new Payment
+        // Same id on a retry, so a refund the provider already made is not asked for twice.
+        var reversalId = new Guid(System.Security.Cryptography.MD5.HashData(payment.Id.ToByteArray().Concat("reversal"u8.ToArray()).ToArray()));
+        string? reference = payment.Reference;
+        if (payment.GatewayChargeId is { } chargeId)
+        {
+            // The payer's money was really taken: it goes back through the provider before the payment is undone here.
+            var sent = await _gateway.RefundAsync(CompanyId, chargeId, OrderCalculator.R2(payment.Amount + payment.Tip), reason.Trim(), reversalId, _user.UserId, _user.Username ?? "Cashier", ct);
+            if (!sent.IsSuccess) return sent.Error;
+            reference = sent.Value.Reference ?? payment.Reference;
+        }
+        order.Payments.Add(new Payment(reversalId)
         {
             CompanyId = order.CompanyId, BranchId = order.BranchId, Order = order, OrderId = order.Id, Method = payment.Method, Amount = -payment.Amount, Tip = -payment.Tip, Status = PaymentStatus.Reversed,
-            Reference = payment.Reference, Provider = payment.Provider, ReversalOfId = payment.Id, ReversalReason = reason.Trim(), ReceivedBy = _user.UserId, ReceivedAt = now,
+            Reference = reference, Provider = payment.Provider, ReversalOfId = payment.Id, GatewayChargeId = payment.GatewayChargeId, ReversalReason = reason.Trim(), ReceivedBy = _user.UserId, ReceivedAt = now,
             TerminalId = _user.TerminalId, CashSessionId = session?.Id ?? payment.CashSessionId
         });
         var tracked = order.Payments.First(p => p.Id == paymentId);

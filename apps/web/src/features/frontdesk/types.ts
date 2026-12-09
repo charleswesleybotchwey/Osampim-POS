@@ -22,7 +22,7 @@ export interface CalendarBooking { reservationRoomId: string; reservationId: str
 export interface Calendar { from: string; days: number; roomTypes: { id: string; code: string; name: string; rooms: { id: string; number: string; floor: number; housekeeping: HousekeepingStatus; isOccupied: boolean }[]; available: number[] }[]; bookings: CalendarBooking[]; blocks: RoomBlock[] }
 
 export interface ReservationRoom { id: string; roomTypeId: string; roomTypeName: string; ratePlanId: string; ratePlanName: string; roomId?: string | null; roomNumber?: string | null; arrival: string; departure: string; adults: number; children: number; guestName?: string | null; isCancelled: boolean; total: number; nights: Night[] }
-export interface Deposit { id: string; amount: number; method: DepositMethod; reference?: string | null; note?: string | null; refundOfId?: string | null; receivedAt: string; receivedBy?: string | null }
+export interface Deposit { id: string; amount: number; method: DepositMethod; reference?: string | null; note?: string | null; refundOfId?: string | null; receivedAt: string; receivedBy?: string | null; gatewayChargeId?: string | null }
 export interface Reservation {
   id: string; number: string; kind: ReservationKind; status: ReservationStatus; source: BookingSource; externalReference?: string | null; guest: Guest; corporateAccountId?: string | null; corporateName?: string | null; groupName?: string | null
   arrival: string; departure: string; nights: number; eta?: string | null; notes?: string | null; specialRequests?: string | null; totalAmount: number; depositRequired: number; depositBalance: number

@@ -18,6 +18,8 @@ import { useRooms } from './hooks'
 import { DEPOSIT_LABEL, KIND_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_VARIANT, fmtDay, todayIso, type DepositMethod, type Reservation } from './types'
 import { printConfirmation } from './print'
 import { CheckInDialog } from './CheckInDialog'
+import { GatewayPrompt, MoMoModeSwitch, useGateway } from '@/features/payments/gateway'
+import type { Charge } from '@/features/payments/types'
 import { GuestInsight } from '@/features/crm/GuestInsight'
 import { FolioDialog } from './FolioDialog'
 import type { Stay } from './office'
@@ -33,19 +35,24 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
   const [money, setMoney] = useState({ amount: '', method: 'Cash' as DepositMethod, reference: '', note: '' })
   const [reason, setReason] = useState('')
   const [waive, setWaive] = useState(false)
+  const gw = useGateway()
+  const [manual, setManual] = useState(false)
+  const [refundVia, setRefundVia] = useState<string | null>(null)
   const [checkIn, setCheckIn] = useState(false)
   const [folio, setFolio] = useState<Stay | null>(null)
   const stays = useQuery({ queryKey: ['fd-stays', 'reservation', id], enabled: !!id, queryFn: () => get<Stay[]>('/api/frontdesk/stays', { reservationId: id! }) })
   const preview = useQuery({ queryKey: ['fd-cancel-preview', id], enabled: !!id && action === 'cancel', queryFn: () => get<{ fee: number; withinFreeWindow: boolean; freeUntil: string; depositBalance: number; refundable: number }>(`/api/frontdesk/reservations/${id}/cancellation`) })
   const done = (r: Reservation, msg: string) => {
     qc.setQueryData(['fd-reservation', r.id], r); qc.invalidateQueries({ queryKey: ['fd-calendar'] }); qc.invalidateQueries({ queryKey: ['fd-reservations'] })
-    setAction(null); setReason(''); setWaive(false); setMoney({ amount: '', method: 'Cash', reference: '', note: '' }); toast.success(msg)
+    setAction(null); setReason(''); setWaive(false); setManual(false); setRefundVia(null); setMoney({ amount: '', method: 'Cash', reference: '', note: '' }); toast.success(msg)
   }
   const confirm = useMutation({ mutationFn: () => post<Reservation>(`/api/frontdesk/reservations/${id}/confirm`), onSuccess: (r) => done(r, 'Booking confirmed'), onError: (e) => toast.error(e.message) })
   const act = useMutation({
-    mutationFn: (): Promise<Reservation> => {
+    mutationFn: (charge?: Charge): Promise<Reservation> => {
+      // A verified gateway charge is recorded for exactly what the payer paid.
+      if (action === 'deposit' && charge) return post(`/api/frontdesk/reservations/${id}/deposits`, { id: uuid(), amount: charge.amount, method: charge.channel === 'MobileMoney' ? 'MobileMoney' : 'Card', reference: null, note: money.note || null, gatewayChargeId: charge.id })
       if (action === 'deposit') return post(`/api/frontdesk/reservations/${id}/deposits`, { id: uuid(), amount: Number(money.amount), method: money.method, reference: money.reference || null, note: money.note || null })
-      if (action === 'refund') return post(`/api/frontdesk/reservations/${id}/refunds`, { id: uuid(), amount: Number(money.amount), method: money.method, reason: money.note, reference: money.reference || null })
+      if (action === 'refund') return post(`/api/frontdesk/reservations/${id}/refunds`, { id: uuid(), amount: Number(money.amount), method: money.method, reason: money.note, reference: refundThrough ? null : money.reference || null, gatewayChargeId: refundThrough })
       if (action === 'cancel') return post(`/api/frontdesk/reservations/${id}/cancel`, { reason, waiveFee: waive })
       return post(`/api/frontdesk/reservations/${id}/no-show`, { waiveFee: waive, note: reason || null })
     },
@@ -57,6 +64,9 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
   })
   if (!id) return null
   const r = q.data
+  const viaGateway = action === 'deposit' && !!gw.data?.enabled && !manual && ((money.method === 'MobileMoney' && gw.data.mobileMoney) || (money.method === 'Card' && gw.data.paymentLinks))
+  const gatewayDeposits = (r?.deposits ?? []).filter((d) => d.amount > 0 && d.gatewayChargeId)
+  const refundThrough = action === 'refund' && gw.data?.refunds && (money.method === 'MobileMoney' || money.method === 'Card') ? (refundVia ?? gatewayDeposits[0]?.gatewayChargeId ?? null) || null : null
   const editable = r && (r.status === 'Tentative' || r.status === 'Confirmed')
   const canManage = has('frontdesk.reservations.manage')
   const retained = r ? (r.status === 'Cancelled' ? r.cancellationFee : r.status === 'NoShow' ? r.noShowFee : 0) : 0
@@ -121,14 +131,27 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
             )}
 
             {action && (
-              <form className="space-y-3 rounded-xl border p-3" onSubmit={(e) => { e.preventDefault(); act.mutate() }}>
+              <form className="space-y-3 rounded-xl border p-3" onSubmit={(e) => { e.preventDefault(); if (!viaGateway) act.mutate(undefined) }}>
                 {(action === 'deposit' || action === 'refund') && (
                   <div className="grid gap-2 sm:grid-cols-4">
                     <Field label={action === 'deposit' ? 'Amount received' : `Amount to refund (max ${formatMoney(Math.max(0, r.depositBalance - retained))})`}><Input type="number" min={0.01} step="0.01" required autoFocus value={money.amount} onChange={(e) => setMoney({ ...money, amount: e.target.value })} /></Field>
                     <Field label="Method"><Select value={money.method} onChange={(e) => setMoney({ ...money, method: e.target.value as DepositMethod })}>{(Object.keys(DEPOSIT_LABEL) as DepositMethod[]).map((m) => <option key={m} value={m}>{DEPOSIT_LABEL[m]}</option>)}</Select></Field>
-                    <Field label="Reference"><Input value={money.reference} required={money.method !== 'Cash'} placeholder={money.method === 'MobileMoney' ? 'MoMo transaction ID' : ''} onChange={(e) => setMoney({ ...money, reference: e.target.value })} /></Field>
+                    {!viaGateway && !refundThrough && <Field label="Reference"><Input value={money.reference} required={money.method !== 'Cash'} placeholder={money.method === 'MobileMoney' ? 'MoMo transaction ID' : ''} onChange={(e) => setMoney({ ...money, reference: e.target.value })} /></Field>}
                     <Field label={action === 'refund' ? 'Reason' : 'Note'}><Input value={money.note} required={action === 'refund'} onChange={(e) => setMoney({ ...money, note: e.target.value })} /></Field>
                   </div>
+                )}
+                {action === 'deposit' && money.method === 'MobileMoney' && <MoMoModeSwitch manual={manual} onChange={setManual} />}
+                {viaGateway && r && (
+                  <GatewayPrompt purpose="Deposit" purposeId={r.id} purposeRef={r.number} channel={money.method === 'MobileMoney' ? 'MobileMoney' : 'Link'} amount={Number(money.amount) || 0}
+                    defaultPhone={r.guest.phone} busy={act.isPending} onPaid={(c) => act.mutate(c)} />
+                )}
+                {action === 'refund' && gw.data?.refunds && (money.method === 'MobileMoney' || money.method === 'Card') && gatewayDeposits.length > 0 && (
+                  <Field label="Send back">
+                    <Select value={refundThrough ?? ''} onChange={(e) => setRefundVia(e.target.value)}>
+                      {gatewayDeposits.map((d) => <option key={d.id} value={d.gatewayChargeId!}>Through {gw.data!.provider} to {d.reference} ({formatMoney(d.amount)})</option>)}
+                      <option value="">By hand (enter the reference)</option>
+                    </Select>
+                  </Field>
                 )}
                 {action === 'cancel' && (
                   <>
@@ -139,7 +162,7 @@ export function ReservationDetail({ id, onClose, onEdit }: { id: string | null; 
                 {action === 'noshow' && <Field label="Note"><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. called twice, no answer" /></Field>}
                 {(action === 'cancel' || action === 'noshow') && has('frontdesk.folio.adjust') && <SwitchField label="Waive the fee" checked={waive} onCheckedChange={setWaive} />}
                 {act.error && <ErrorBox error={act.error} />}
-                <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAction(null)}>Back</Button><Button type="submit" variant={action === 'deposit' ? 'default' : 'destructive'} loading={act.isPending}>{action === 'deposit' ? 'Record deposit' : action === 'refund' ? 'Record refund' : action === 'cancel' ? 'Cancel booking' : 'Mark no-show'}</Button></div>
+                <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAction(null)}>Back</Button><Button type="submit" className={viaGateway ? 'hidden' : undefined} variant={action === 'deposit' ? 'default' : 'destructive'} loading={act.isPending}>{action === 'deposit' ? 'Record deposit' : action === 'refund' ? 'Record refund' : action === 'cancel' ? 'Cancel booking' : 'Mark no-show'}</Button></div>
               </form>
             )}
 
