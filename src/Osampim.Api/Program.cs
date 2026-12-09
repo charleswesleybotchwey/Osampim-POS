@@ -139,7 +139,7 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Auth", 20), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // Sprint 4.2: the booking site and QR menus are open to the internet; limits are per address.
     o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter("p:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "anon"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimits:Public", 120), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));

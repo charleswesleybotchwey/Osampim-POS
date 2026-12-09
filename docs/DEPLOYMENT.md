@@ -268,7 +268,7 @@ Only these paths need to be public; keep everything else (staff app, `/api/*` fo
 
 With nginx in front: `location ~ ^/(book|m/|stay/|guest\.html|assets/|favicon\.svg|api/public/|api/channel/v1/) { proxy_pass http://127.0.0.1:5000; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }` and `location / { return 404; }` on the public name, with `Proxy:Enabled=true` so rate limits see the guest's address. The guests' pages are a separate small page (`guest.html`), so a phone scanning a table loads about 0.5 MB and none of the staff app.
 
-Limits per address (appsettings `RateLimits`): `Public` 120, `PublicWrite` 15 (bookings, enquiries, table orders), `PublicAssets` 600 (pictures), `Channel` 300 requests a minute. Background work (releasing unpaid holds, closing unanswered table requests after 3 hours, sending channel webhooks) runs every 30 seconds; `Portal:Worker=false` switches it off (Online → Channel manager → Activity → Send waiting now runs it by hand).
+Limits per address (appsettings `RateLimits`): `Auth` 20 sign-ins, `Public` 120, `PublicWrite` 15 (bookings, enquiries, table orders), `PublicAssets` 600 (pictures), `Channel` 300 requests a minute. Background work (releasing unpaid holds, closing unanswered table requests after 3 hours, sending channel webhooks) runs every 30 seconds; `Portal:Worker=false` switches it off (Online → Channel manager → Activity → Send waiting now runs it by hand).
 
 Set-up order: Front desk → Room types (photos, descriptions) and Rate plans (Sell online) → Online → Booking site (texts, cover, payment instructions, switch booking on) → QR codes (make, print, put on tables) → Channel manager (connect, give the key to the provider, map their codes).
 

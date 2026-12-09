@@ -71,6 +71,8 @@ jobs:
           Accounting__StockLagSeconds: "0"
           Portal__Worker: "false"
           RateLimits__PublicWrite: "300"
+          # The smoke scripts sign in many test users from one address; production keeps 20 sign-ins a minute.
+          RateLimits__Auth: "500"
           Payments__Provider: "Simulated"
           Payments__Worker: "false"
           Deployment__Mode: "Cloud"
