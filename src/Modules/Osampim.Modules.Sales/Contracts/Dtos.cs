@@ -39,7 +39,8 @@ public sealed record OrderSummaryDto(Guid Id, string Number, string? LocalNumber
     Guid? TableId = null, Guid? WaiterId = null, DeliveryStatus DeliveryStatus = DeliveryStatus.None, string? CustomerPhone = null, Guid? OutletId = null);
 
 /// <summary>Fiscal: GRA E-VAT stamp (SDC id, signature, QR) when e-invoicing is on — Pending while GRA has not answered yet.</summary>
-public sealed record ReceiptDto(OrderDto Order, string Header, string Footer, int PaperWidthMm, string Currency, Osampim.Modules.Payments.Contracts.FiscalStamp? Fiscal = null);
+public sealed record ReceiptDto(OrderDto Order, string Header, string Footer, int PaperWidthMm, string Currency, Osampim.Modules.Payments.Contracts.FiscalStamp? Fiscal = null,
+    string? CashierName = null);
 
 // ---- Sprint 1.2 ----
 public sealed record RefundLineRequest(Guid OrderLineId, decimal Qty);

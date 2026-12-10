@@ -95,4 +95,26 @@ public class ShortStayTests
         var claim = AccountingMath.TaxLine(input, "1300", "Input VAT", true, lines);
         claim.Opening.Should().Be(50m); claim.Charged.Should().Be(220m); claim.Cleared.Should().Be(20m); claim.Closing.Should().Be(250m);
     }
+
+    [Fact]
+    public void The_gra_receipt_gets_its_extra_fields_from_what_gra_answered_and_what_was_sent()
+    {
+        var answer = """{"response":{"status":"SUCCESS","message":{"ysdcid":"E000034001","ysdcrecnum":"34001-62C2-NS36","ysdcintdata":"LXWO-ZAF2-EIZS","ysdcregsig":"X3KO-4FFS","ysdcmrc":"00:0C:29:0D:90:D0","ysdctime":"2026/05/25 14:46:32"},"qr_code":"https://gra/x"}}""";
+        var sent = """{"invoiceNumber":"ORD-1","items":[{"itemCode":"A"},{"itemCode":"B"},{"itemCode":"C"}]}""";
+        var x = Osampim.Modules.Payments.Services.PaymentsMath.Extras(answer, sent);
+        x.InternalData.Should().Be("LXWO-ZAF2-EIZS");
+        x.Mrc.Should().Be("00:0C:29:0D:90:D0");
+        x.Time.Should().Be("2026/05/25 14:46:32");
+        x.Items.Should().Be(3);
+        var none = Osampim.Modules.Payments.Services.PaymentsMath.Extras("not json", null);
+        (none.InternalData is null && none.Mrc is null && none.Items is null).Should().BeTrue();
+
+        // The training stamp is kept in the same shape, so a simulated receipt prints every line of the block.
+        var stamp = Osampim.Modules.Payments.Services.PaymentsMath.SimulatedStamp("ORD-1", 100m, sent);
+        var sim = Osampim.Modules.Payments.Services.PaymentsMath.Extras(Osampim.Modules.Payments.Services.PaymentsMath.SimulatedResponse(stamp, sent, Noon), sent);
+        sim.Mrc.Should().Be("SIMULATED");
+        sim.Time.Should().Be("2026/12/22 12:00:00");
+        sim.InternalData!.Length.Should().Be(29);
+        sim.Items.Should().Be(3);
+    }
 }

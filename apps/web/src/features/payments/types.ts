@@ -31,7 +31,9 @@ export interface EInvoice {
 }
 export interface EInvoiceDetail { id: string; number: string; status: string; requestJson?: string | null; responseJson?: string | null; error?: string | null }
 
-export interface FiscalStamp { status: string; sdcId?: string | null; receiptNumber?: string | null; signature?: string | null; qrText?: string | null; signedAt?: string | null; error?: string | null }
+export interface FiscalStamp { status: string; sdcId?: string | null; receiptNumber?: string | null; signature?: string | null; qrText?: string | null; signedAt?: string | null; error?: string | null
+  /** GRA's own values as returned, and how many lines were signed (Sprint 5.6: the GRA receipt layout). */
+  internalData?: string | null; mrc?: string | null; fiscalTime?: string | null; lineItemCount?: number | null }
 
 export const CHARGE_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'outline' | 'secondary'> = {
   Succeeded: 'success', Pending: 'warning', Failed: 'destructive', Expired: 'outline', Refunded: 'secondary', PartRefunded: 'secondary',

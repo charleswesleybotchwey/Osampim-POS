@@ -216,6 +216,57 @@ public static class PaymentsMath
         }
     }
 
+    public sealed record GraExtras(string? InternalData, string? Mrc, string? Time, int? Items);
+
+    /// <summary>
+    /// The rest of what a GRA receipt must show, read from what GRA answered and what was sent: the internal data, the machine code (MRC),
+    /// GRA's own date and time, and how many lines were signed.
+    /// </summary>
+    public static GraExtras Extras(string? responseJson, string? requestJson)
+    {
+        string? intData = null, mrc = null, time = null; int? items = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(responseJson))
+            {
+                var root = JsonNode.Parse(responseJson);
+                intData = Search(root, new[] { "ysdcintdata", "internalData", "internal_data" });
+                mrc = Search(root, new[] { "ysdcmrc", "mrc" });
+                time = Search(root, new[] { "ysdctime", "ysdcmrctim", "fiscalTime" });
+            }
+        }
+        catch (JsonException) { }
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(requestJson) && FindArray(JsonNode.Parse(requestJson), "items") is { } a) items = a.Count;
+        }
+        catch (JsonException) { }
+        return new(intData, mrc, time, items);
+    }
+
+    private static JsonArray? FindArray(JsonNode? node, string name)
+    {
+        if (node is JsonObject o)
+        {
+            foreach (var (k, v) in o) if (string.Equals(k, name, StringComparison.OrdinalIgnoreCase) && v is JsonArray a) return a;
+            foreach (var (_, v) in o) if (FindArray(v, name) is { } found) return found;
+        }
+        else if (node is JsonArray arr) foreach (var v in arr) if (FindArray(v, name) is { } found) return found;
+        return null;
+    }
+
+    /// <summary>What is kept as GRA's "answer" for a training stamp, shaped like the real one so the receipt prints in full.</summary>
+    public static string SimulatedResponse(GraStamp stamp, string body, DateTimeOffset now)
+    {
+        var hex = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("int:" + body)))[..24];
+        var intData = string.Join("-", Enumerable.Range(0, 6).Select(i => hex.Substring(i * 4, 4)));
+        return new JsonObject
+        {
+            ["simulated"] = true, ["ysdcid"] = stamp.SdcId, ["ysdcrecnum"] = stamp.ReceiptNumber, ["ysdcregsig"] = stamp.Signature, ["qr_code"] = stamp.QrText,
+            ["ysdcintdata"] = intData, ["ysdcmrc"] = "SIMULATED", ["ysdctime"] = now.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture),
+        }.ToJsonString();
+    }
+
     /// <summary>Training stamp: looks like the real one, says it is simulated, and changes with the invoice's content.</summary>
     public static GraStamp SimulatedStamp(string number, decimal total, string body)
     {

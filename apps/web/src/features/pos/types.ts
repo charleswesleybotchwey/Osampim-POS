@@ -28,7 +28,7 @@ export interface OrderDto {
   tabLimit?: number | null
 }
 export interface OrderSummary { id: string; number: string; localNumber?: string | null; type: OrderType; status: OrderStatus; customerName?: string | null; tableName?: string | null; lineCount: number; total: number; amountPaid: number; openedAt: string; closedAt?: string | null; tableId?: string | null; waiterId?: string | null; deliveryStatus?: DeliveryStatus; customerPhone?: string | null; outletId?: string | null }
-export interface ReceiptDto { order: OrderDto; header: string; footer: string; paperWidthMm: number; currency: string; fiscal?: import('@/features/payments/types').FiscalStamp | null }
+export interface ReceiptDto { order: OrderDto; header: string; footer: string; paperWidthMm: number; currency: string; fiscal?: import('@/features/payments/types').FiscalStamp | null; cashierName?: string | null }
 
 export interface UpsertLine { id: string; productId: string; qty: number; modifierIds: string[]; notes?: string | null; discountType: DiscountType; discountValue: number; sortOrder: number; isVoided?: boolean; voidReason?: string | null }
 export interface UpsertOrder { outletId?: string | null; localNumber?: string | null; type: OrderType; priceLevel: PriceLevel; customerName?: string | null; tableName?: string | null; covers: number; notes?: string | null; discountType: DiscountType; discountValue: number; discountReason?: string | null; lines: UpsertLine[]; openedAt?: string; version?: number | null; isQuotation?: boolean; quoteValidUntil?: string | null; tableId?: string | null; waiterId?: string | null; customerPhone?: string | null; deliveryAddress?: string | null; roomNumber?: string | null; tabLimit?: number | null; customerId?: string | null; couponCode?: string | null }

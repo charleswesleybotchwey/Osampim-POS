@@ -16,6 +16,11 @@
 - **Tax return** (Accounts → Tax return): for a month, each tax account's opening balance, what was charged, what was paid over or reversed
   and the closing balance; input taxes to claim; the month's income; Excel, CSV and print. Payroll's SSNIT and PAYE schedules were already
   exported from People → Payroll.
+- **GRA receipt layout** (0.24.1): whenever E-VAT is on (`gra.evat.mode` not `off`) bills print in the layout GRA expects: items in columns
+  (item, quantity, rate, amount), each tax with its rate and the total tax, the total, then "EVAT RECEIPT INFORMATION" (SDC ID, receipt no,
+  internal data, signature, MRC, GRA's date and time, line item count) with the QR code, then paid by / tendered / change. The same on thermal
+  printers. The extra fields are read from GRA's stored answer; the cashier's name is on the receipt. With E-VAT off the receipt is unchanged and says nothing about GRA.
+  A receipt GRA has not signed yet also says nothing, unless `gra.evat.show_pending` (Settings → System → Business rules) is Yes.
 - Database: `inventory.returnable_containers`, `inventory.container_movements`, `frontdesk.day_use_packages`, `frontdesk.day_use_stays`,
   `frontdesk.day_use_charges`. Tests: `ShortStayTests` (6); smoke: `scripts/smoke-shortstay.py` (runs after onboarding).
 

@@ -129,7 +129,7 @@ public sealed class EInvoiceService : IFiscalReceipts
         {
             e.Status = InvoiceStatus.Signed; e.SdcId = Cut(stamp.SdcId, 64); e.ReceiptNumber = Cut(stamp.ReceiptNumber, 64); e.Signature = Cut(stamp.Signature, 256);
             e.QrText = Cut(stamp.QrText, 1024); e.SignedAt = now; e.Error = null;
-            if (mode == "simulate") e.ResponseJson = JsonSerializer.Serialize(new { simulated = true, stamp.SdcId, stamp.ReceiptNumber, stamp.Signature, stamp.QrText });
+            if (mode == "simulate") e.ResponseJson = PaymentsMath.SimulatedResponse(stamp, body, now);
         }
         else
         {
@@ -146,7 +146,16 @@ public sealed class EInvoiceService : IFiscalReceipts
     public async Task<FiscalStamp?> StampAsync(Guid companyId, string sourceType, Guid sourceId, CancellationToken ct)
     {
         var e = await _db.EInvoices.AsNoTracking().FirstOrDefaultAsync(x => x.CompanyId == companyId && x.SourceType == sourceType && x.SourceId == sourceId, ct);
-        return e is null ? null : new FiscalStamp(e.Status.ToString(), e.SdcId, e.ReceiptNumber, e.Signature, e.QrText, e.SignedAt, e.Error);
+        if (e is null) return null;
+        // Until GRA has signed, the receipt says nothing about GRA unless the business asked for the "waiting" note (and never when E-VAT is off).
+        // A stamp GRA already gave always prints.
+        if (e.Status != InvoiceStatus.Signed)
+        {
+            if (await ModeAsync(e.BranchId, ct) == "off") return null;
+            if (!string.Equals((await _settings.GetAsync(e.BranchId, "gra.evat.show_pending", ct))?.Trim(), "true", StringComparison.OrdinalIgnoreCase)) return null;
+        }
+        var x = e.Status == InvoiceStatus.Signed ? PaymentsMath.Extras(e.ResponseJson, e.RequestJson) : new PaymentsMath.GraExtras(null, null, null, null);
+        return new FiscalStamp(e.Status.ToString(), e.SdcId, e.ReceiptNumber, e.Signature, e.QrText, e.SignedAt, e.Error, x.InternalData, x.Mrc, x.Time, x.Items);
     }
 }
 

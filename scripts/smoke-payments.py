@@ -99,6 +99,8 @@ assert o2["status"] == "Closed" and o2["payments"][0]["note"] == "Verified by ha
 # ---------- GRA E-VAT: the bill and its refund are signed, and the stamp is on the receipt ----------
 rcpt = wait(lambda: (x := call("GET", f"/orders/{o['id']}/receipt")) and x["fiscal"] and x["fiscal"]["status"] == "Signed" and x, "the GRA stamp")
 assert rcpt["fiscal"]["sdcId"] == "SIMULATED-SDC" and rcpt["fiscal"]["qrText"].startswith("GRA E-VAT SIMULATED|" + o["number"]), rcpt["fiscal"]
+f = rcpt["fiscal"]   # the GRA receipt layout: internal data, MRC, GRA's time, the line count, and who served
+assert f["mrc"] == "SIMULATED" and len(f["internalData"]) == 29 and f["fiscalTime"] and f["lineItemCount"] == len([l for l in rcpt["order"]["lines"] if not l["isVoided"]]) and rcpt["cashierName"], rcpt
 inv = next(e for e in call("GET", f"{P}/einvoices") if e["number"] == o["number"])
 detail = call("GET", f"{P}/einvoices/{inv['id']}")
 body = json.loads(detail["requestJson"])

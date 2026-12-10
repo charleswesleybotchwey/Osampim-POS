@@ -141,6 +141,7 @@ public sealed class OrganisationSeeder : IModuleSeeder
             new Setting { Key = "payments.charge_minutes", Value = "10", Description = "How long a mobile money prompt waits for the payer before it lapses" },
             new Setting { Key = "payments.default_email", Value = "", Description = "E-mail sent to the gateway when the payer gives none (Paystack needs one)" },
             new Setting { Key = "gra.evat.mode", Value = "off", Description = "GRA E-VAT signing of receipts: off, simulate (training stamp), staging or live (GRA's server in Payments:Gra config)" },
+            new Setting { Key = "gra.evat.show_pending", Value = "false", Description = "Print a \"waiting for GRA\" note on receipts GRA has not signed yet (off: such receipts say nothing about GRA)" },
             new Setting { Key = "gra.evat.tin", Value = "", Description = "The business's TIN as registered with GRA E-VAT" },
             new Setting { Key = "gra.evat.levy_map", Value = "NHIL=A,GETF=B,COVID=C,CST=D,TL=E,TOURISM=E", Description = "Which GRA levy slot (A–E) each tax code goes into; confirm against GRA's current integration guide" },
             new Setting { Key = "gra.evat.vat_codes", Value = "VAT", Description = "Tax codes reported as VAT (comma-separated)" },

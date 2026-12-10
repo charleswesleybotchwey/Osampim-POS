@@ -36,13 +36,14 @@ public sealed class OrderService
     private readonly Osampim.Modules.Crm.Contracts.ILoyaltyWallet _wallet;
     private readonly IGatewayCharges _gateway;
     private readonly IFiscalReceipts _fiscal;
+    private readonly IUserDirectory _users;
 
     public OrderService(SalesDbContext db, ICatalogueReader catalogue, ITaxDirectory taxes, ISettingsReader settings, INumberSequences numbers,
         ITerminalDirectory terminals, ICurrentUser user, IClock clock, CashSessionService sessions, IOperationClock op,
         IRoomChargeDirectory rooms, IBranchDirectory branches, IStockAvailability stock, KitchenService kitchen, IOutletScope scope,
-        Osampim.Modules.Crm.Contracts.ICoupons coupons, Osampim.Modules.Crm.Contracts.ILoyaltyWallet wallet, IGatewayCharges gateway, IFiscalReceipts fiscal)
+        Osampim.Modules.Crm.Contracts.ICoupons coupons, Osampim.Modules.Crm.Contracts.ILoyaltyWallet wallet, IGatewayCharges gateway, IFiscalReceipts fiscal, IUserDirectory users)
     {
-        _scope = scope; _coupons = coupons; _wallet = wallet; _gateway = gateway; _fiscal = fiscal;
+        _scope = scope; _coupons = coupons; _wallet = wallet; _gateway = gateway; _fiscal = fiscal; _users = users;
         _db = db; _catalogue = catalogue; _taxes = taxes; _settings = settings; _numbers = numbers; _terminals = terminals; _user = user; _clock = clock; _sessions = sessions; _op = op; _rooms = rooms; _branches = branches; _stock = stock; _kitchen = kitchen;
     }
 
@@ -512,7 +513,9 @@ public sealed class OrderService
         settings.TryGetValue("receipt.footer", out var footer);
         var width = settings.TryGetValue("receipt.paper_width_mm", out var w) && int.TryParse(w, out var mm) ? mm : 80;
         var fiscal = order.Status == OrderStatus.Closed ? await _fiscal.StampAsync(order.CompanyId, "Invoice", order.Id, ct) : null;
-        return new ReceiptDto(ToDto(order), header ?? string.Empty, footer ?? string.Empty, width, "GHS", fiscal);
+        var by = order.CashierId ?? order.WaiterId;
+        var cashier = by is { } who ? (await _users.GetNamesAsync(new[] { who }, ct)).GetValueOrDefault(who) : null;
+        return new ReceiptDto(ToDto(order), header ?? string.Empty, footer ?? string.Empty, width, "GHS", fiscal, cashier);
     }
 
     public async Task<OrderDto?> GetAsync(Guid id, CancellationToken ct)

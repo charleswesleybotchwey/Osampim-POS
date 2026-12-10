@@ -2,6 +2,7 @@ import { EscPos } from './escpos'
 import { formatMoney } from './money'
 import type { ReceiptDto } from '@/features/pos/types'
 import type { PosConfig } from '@/features/pos/usePos'
+import { evatFields } from '@/features/pos/receipt'
 
 /**
  * Printer target strings (Settings → Terminals → Receipt printer):
@@ -48,6 +49,7 @@ const METHOD_LABEL: Record<string, string> = { Cash: 'Cash', MobileMoney: 'Mobil
 
 /** ESC/POS version of receipt.ts (same content, printer-native). */
 export function receiptBytes(r: ReceiptDto, cfg: PosConfig | undefined, copy = false, kickDrawer = false): Uint8Array {
+  if (r.fiscal) return evatReceiptBytes(r, cfg, copy, kickDrawer)
   const o = r.order
   const p = new EscPos(r.paperWidthMm)
   if (kickDrawer) p.drawer()
@@ -84,17 +86,81 @@ export function receiptBytes(r: ReceiptDto, cfg: PosConfig | undefined, copy = f
   if (roomCharge) { p.feed(2).line(`Guest: ${roomCharge.note ?? ''}`).feed(2).line('Signature: ____________________') }
   if (o.status !== 'Closed') p.align('center').bold(true).line(o.status === 'Void' ? 'VOID' : o.status === 'Quotation' ? 'QUOTATION - NOT A RECEIPT' : `UNPAID - balance ${formatMoney(o.balance)}`).bold(false).align('left')
   p.rule()
-  // GRA E-VAT stamp: printed only as GRA returned it.
-  const f = r.fiscal
-  if (f?.status === 'Signed') {
-    p.align('center').bold(true).line('GRA E-VAT').bold(false)
-    if (f.sdcId) p.line(`SDC ID: ${f.sdcId}`)
-    if (f.receiptNumber) p.line(`SDC receipt: ${f.receiptNumber}`)
-    if (f.signature) p.wrap(`Signature: ${f.signature}`)
-    if (f.qrText) p.qr(f.qrText)
-    p.align('left').rule()
-  } else if (f && f.status === 'Pending') p.align('center').line('E-VAT signature pending').align('left').rule()
   if (r.footer) p.align('center').wrap(r.footer)
   p.feed(3).cut()
   return p.build()
 }
+
+/** The GRA E-VAT layout on a thermal printer: the same order and wording as the printed page (see evatReceiptHtml). */
+function evatReceiptBytes(r: ReceiptDto, cfg: PosConfig | undefined, copy: boolean, kickDrawer: boolean): Uint8Array {
+  const o = r.order; const f = r.fiscal!
+  const p = new EscPos(r.paperWidthMm)
+  const num = (v: number) => v.toLocaleString('en-GH', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })
+  const pct = (rate: number) => `${+(rate * 100).toFixed(2)}%`
+  // Item | Qty | Rate | Amt: the numbers keep fixed widths and the name takes the rest, wrapping onto more lines.
+  const wq = 4, wr = p.cols <= 32 ? 8 : 10, wa = p.cols <= 32 ? 9 : 11, wn = p.cols - wq - wr - wa
+  const cols = (name: string, q: string, rate: string, amt: string) => {
+    const parts: string[] = []
+    for (const word of name.split(/\s+/).flatMap((w) => w.match(new RegExp(`.{1,${wn - 1}}`, 'g')) ?? [])) {
+      const last = parts[parts.length - 1]
+      if (last !== undefined && last.length + 1 + word.length <= wn - 1) parts[parts.length - 1] = `${last} ${word}`
+      else parts.push(word)
+    }
+    if (parts.length === 0) parts.push('')
+    parts.forEach((part, i) => p.line(part.padEnd(wn) + (i === 0 ? q.padStart(wq) + rate.padStart(wr) + amt.padStart(wa) : '')))
+  }
+  const wv = p.cols <= 32 ? 11 : 13
+  const right = (label: string, value: string) => p.line(`${label}  ${value.padStart(wv)}`.padStart(p.cols).slice(-p.cols))
+  if (kickDrawer) p.drawer()
+  p.align('center').bold(true).size(1, 2).line(cfg?.companyName ?? '').size(1, 1).bold(false)
+  p.line([cfg?.branchName, cfg?.outletName].filter(Boolean).join(' - '))
+  if (r.header) p.wrap(r.header)
+  if (copy) p.bold(true).line('*** COPY ***').bold(false)
+  p.align('left').rule()
+  p.bold(true).line(`Ref: ${o.number}`).bold(false)
+  p.line(`Date: ${new Date(o.closedAt ?? o.openedAt).toLocaleString('sv-SE')}`)
+  if (r.cashierName) p.line(`Cashier: ${r.cashierName}`)
+  if (o.tableName) p.line(`Table: ${o.tableName}`)
+  if (o.customerName) p.line(`Customer: ${o.customerName}`)
+  p.rule()
+  p.bold(true); cols('Item', 'Qty', 'Rate', 'Amt'); p.bold(false).rule()
+  for (const l of o.lines.filter((x) => !x.isVoided)) {
+    const gross = l.lineTotal + l.discountAmount
+    cols(l.name, num(l.qty), num(l.qty ? gross / l.qty : gross), num(gross))
+    for (const m of l.modifiers) p.line(`  + ${m.name}`)
+    if (l.discountAmount) p.line(`  discount -${num(l.discountAmount)}`)
+    if (l.notes) p.wrap(l.notes, 2)
+  }
+  p.rule()
+  right('Subtotal', formatMoney(o.subtotal))
+  if (o.discountAmount) right('Discount', '-' + num(o.discountAmount))
+  if (o.serviceChargeAmount) right(`Service charge (${pct(o.serviceChargeRate)})`, num(o.serviceChargeAmount))
+  if (o.taxLines.length) {
+    p.align('center').bold(true).line(o.pricesIncludeTax ? '- Tax (included in prices) -' : '- Tax -').bold(false).align('left')
+    for (const t of o.taxLines) right(`${t.name} (${pct(t.rate)})`, num(t.amount))
+    p.bold(true); right('Total Tax', num(o.taxTotal)); p.bold(false)
+  }
+  p.rule('=').align('center').bold(true).size(1, 2).line(`TOTAL:  ${formatMoney(o.total)}`).size(1, 1).bold(false).align('left').rule('=')
+  if (o.status !== 'Closed') p.align('center').bold(true).line(o.status === 'Void' ? 'VOID' : o.status === 'Quotation' ? 'QUOTATION - NOT A RECEIPT' : `UNPAID - balance ${formatMoney(o.balance)}`).bold(false).align('left')
+  p.rule().align('center').bold(true).line('EVAT RECEIPT INFORMATION').bold(false).align('left').rule()
+  if (f.status === 'Signed') {
+    for (const [k, v] of evatFields(r)) p.wrap(`${k}: ${v}`)
+    if (f.qrText) p.align('center').qr(f.qrText, p.cols <= 32 ? 5 : 6).align('left')
+  } else p.align('center').wrap(f.status === 'Pending' ? 'Waiting for GRA to sign this receipt. Print it again in a moment for the signed copy.' : 'GRA has not signed this receipt yet. It is sent again automatically.').align('left')
+  p.rule()
+  const paid = o.payments.filter((x) => x.status === 'Confirmed')
+  for (const pay of paid) {
+    p.line(`Paid by: ${METHOD_LABEL[pay.method] ?? pay.method}${pay.provider ? ' ' + pay.provider : ''}${pay.reference ? ' ' + pay.reference : ''}${paid.length > 1 ? ' ' + formatMoney(pay.amount) : ''}`)
+    if (pay.tendered && pay.tendered > pay.amount) p.line(`Tendered: ${formatMoney(pay.tendered)}`)
+    if (pay.change) p.bold(true).line(`Change: ${formatMoney(pay.change)}`).bold(false)
+  }
+  if (o.tipTotal) p.line(`Tip (thank you): ${formatMoney(o.tipTotal)}`)
+  const roomCharge = paid.find((x) => x.method === 'RoomCharge')
+  if (roomCharge) { p.feed(2).line(`Guest: ${roomCharge.note ?? ''}`).feed(2).line('Signature: ____________________') }
+  p.rule().align('center')
+  if (r.footer) p.wrap(r.footer)
+  p.line((o.localNumber || o.number).split('').join(' '))
+  p.feed(3).cut()
+  return p.build()
+}
+

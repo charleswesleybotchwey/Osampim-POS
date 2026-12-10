@@ -65,7 +65,11 @@ public sealed record GatewayChargeSucceeded(Guid CompanyId, Guid BranchId, Guid 
 // ---------- GRA e-invoicing ----------
 
 /// <summary>The fiscal stamp GRA's E-VAT system returned for a bill or refund (printed on the receipt as text and QR code).</summary>
-public sealed record FiscalStamp(string Status, string? SdcId, string? ReceiptNumber, string? Signature, string? QrText, DateTimeOffset? SignedAt, string? Error);
+/// <summary>
+/// InternalData, Mrc and FiscalTime are GRA's own values as returned (the receipt shows them unchanged); LineItemCount is how many lines were signed.
+/// </summary>
+public sealed record FiscalStamp(string Status, string? SdcId, string? ReceiptNumber, string? Signature, string? QrText, DateTimeOffset? SignedAt, string? Error,
+    string? InternalData = null, string? Mrc = null, string? FiscalTime = null, int? LineItemCount = null);
 
 public interface IFiscalReceipts
 {
