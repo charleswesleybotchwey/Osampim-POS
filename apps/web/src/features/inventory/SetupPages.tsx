@@ -82,7 +82,7 @@ export function ItemsPage() {
           <DialogContent title={edit.id ? 'Edit item' : 'New stock item'} className="max-w-2xl">
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="SKU"><Input value={edit.form.sku} disabled={!!edit.id} onChange={(e) => setForm({ sku: e.target.value.toUpperCase() })} required /></Field>
+                <Field label="SKU"><Input placeholder="Automatic" value={edit.form.sku} disabled={!!edit.id} onChange={(e) => setForm({ sku: e.target.value.toUpperCase() })} /></Field>
                 <Field label="Name" className="sm:col-span-2"><Input value={edit.form.name} onChange={(e) => setForm({ name: e.target.value })} required /></Field>
                 <Field label="Group"><Input list="inv-groups" value={edit.form.group} onChange={(e) => setForm({ group: e.target.value })} placeholder="Beverages" /><datalist id="inv-groups">{groups.data?.map((g) => <option key={g} value={g} />)}</datalist></Field>
                 <Field label="Base unit" hint="Smallest unit you count in"><Input list="base-units" value={edit.form.baseUnit} onChange={(e) => setForm({ baseUnit: e.target.value })} required /><datalist id="base-units">{BASE_UNITS.map((u) => <option key={u} value={u} />)}</datalist></Field>
@@ -267,7 +267,7 @@ export function LocationsPage() {
           <DialogContent title={edit.id ? 'Edit location' : 'New location'}>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="Code"><Input value={edit.form.code} disabled={!!edit.id} onChange={(e) => setForm({ code: e.target.value.toUpperCase() })} required /></Field>
+                <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} disabled={!!edit.id} onChange={(e) => setForm({ code: e.target.value.toUpperCase() })} /></Field>
                 <Field label="Name" className="col-span-2"><Input value={edit.form.name} onChange={(e) => setForm({ name: e.target.value })} required /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">

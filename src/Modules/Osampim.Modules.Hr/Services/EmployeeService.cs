@@ -184,8 +184,8 @@ public sealed class EmployeeService
 
     public async Task<Result<ComponentDto>> SaveComponentAsync(Guid? id, SaveComponentRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Enter a code and a name.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the pay item.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, async c => c is "BASIC" or "OT" or "SSNIT" or "PAYE" or "LOAN" or "MEALS" or "SSNIT-ER" || await _db.Components.AnyAsync(x => x.CompanyId == _ctx.CompanyId && x.Code == c && x.Id != (id ?? Guid.Empty), ct));
         if (code is "BASIC" or "OT" or "SSNIT" or "PAYE" or "LOAN" or "MEALS" or "SSNIT-ER") return Error.Validation($"{code} is used by payroll itself.");
         if (await _db.Components.AnyAsync(c => c.CompanyId == _ctx.CompanyId && c.Code == code && c.Id != (id ?? Guid.Empty), ct)) return Error.Conflict($"Code {code} is taken.");
         PayComponent? c = id is { } cid ? await _db.Components.FirstOrDefaultAsync(x => x.Id == cid && x.CompanyId == _ctx.CompanyId, ct) : null;
@@ -233,8 +233,8 @@ public sealed class EmployeeService
 
     public async Task<Result<ShiftDto>> SaveShiftAsync(Guid? id, SaveShiftRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Enter a code and a name.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the shift.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.Shifts.AnyAsync(x => x.CompanyId == _ctx.CompanyId && x.Code == c && x.Id != (id ?? Guid.Empty), ct));
         if (r.Start == r.End) return Error.Validation("The shift must end at a different time from its start.");
         if (r.BreakMinutes < 0 || r.BreakMinutes > 240) return Error.Validation("Break is 0–240 minutes.");
         if (await _db.Shifts.AnyAsync(s => s.CompanyId == _ctx.CompanyId && s.Code == code && s.Id != (id ?? Guid.Empty), ct)) return Error.Conflict($"Code {code} is taken.");
@@ -275,8 +275,8 @@ public sealed class EmployeeService
 
     public async Task<Result<LeaveTypeDto>> SaveLeaveTypeAsync(Guid? id, SaveLeaveTypeRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(r.Name) || r.DaysPerYear < 0) return Error.Validation("Enter a code, a name and the days per year.");
+        if (string.IsNullOrWhiteSpace(r.Name) || r.DaysPerYear < 0) return Error.Validation("Enter a name and the days per year.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.LeaveTypes.AnyAsync(x => x.CompanyId == _ctx.CompanyId && x.Code == c && x.Id != (id ?? Guid.Empty), ct));
         if (await _db.LeaveTypes.AnyAsync(t => t.CompanyId == _ctx.CompanyId && t.Code == code && t.Id != (id ?? Guid.Empty), ct)) return Error.Conflict($"Code {code} is taken.");
         LeaveType? t = id is { } tid ? await _db.LeaveTypes.FirstOrDefaultAsync(x => x.Id == tid && x.CompanyId == _ctx.CompanyId, ct) : null;
         if (id is not null && t is null) return Error.NotFound("Leave type");

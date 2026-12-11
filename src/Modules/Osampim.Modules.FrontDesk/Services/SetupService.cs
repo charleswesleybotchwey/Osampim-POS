@@ -33,8 +33,8 @@ public sealed class SetupService
 
     public async Task<Result<RoomTypeDto>> SaveRoomTypeAsync(Guid? id, SaveRoomTypeRequest r, CancellationToken ct)
     {
-        var code = r.Code.Trim().ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Code and name are required.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the room type.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.RoomTypes.AnyAsync(t => t.CompanyId == CompanyId && t.Code == c && t.Id != id, ct));
         if (r.MaxAdults < 1 || r.BaseOccupancy < 1 || r.MaxOccupancy < r.BaseOccupancy || r.MaxChildren < 0) return Error.Validation("Check the occupancy numbers: at least 1 adult, and maximum ≥ included guests.");
         if (await _db.RoomTypes.AnyAsync(t => t.CompanyId == CompanyId && t.Code == code && t.Id != id, ct)) return Error.Conflict($"Room type {code} already exists.");
         var t = id is null ? new RoomType { CompanyId = CompanyId } : await _db.RoomTypes.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == CompanyId, ct);
@@ -64,8 +64,9 @@ public sealed class SetupService
     public async Task<Result<RoomDto>> SaveRoomAsync(Guid? id, SaveRoomRequest r, CancellationToken ct)
     {
         var branch = await _scope.BranchIdAsync(ct);
-        var number = r.Number.Trim().ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(number)) return Error.Validation("A room number is required.");
+        var number = (r.Number ?? "").Trim().ToUpperInvariant();
+        // No number typed: the next free one on that floor (101, 102… on floor 1; G01… on the ground floor).
+        if (number.Length == 0) number = Osampim.Shared.Codes.NextRoom(await _db.Rooms.IgnoreQueryFilters().Where(x => x.BranchId == branch).Select(x => x.Number).ToListAsync(ct), r.Floor);
         if (!await _db.RoomTypes.AnyAsync(t => t.Id == r.RoomTypeId && t.CompanyId == CompanyId, ct)) return Error.Validation("Choose a room type.");
         if (await _db.Rooms.AnyAsync(x => x.BranchId == branch && x.Number == number && x.Id != id, ct)) return Error.Conflict($"Room {number} already exists.");
         var room = id is null ? new Room { CompanyId = CompanyId, BranchId = branch } : await _db.Rooms.FirstOrDefaultAsync(x => x.Id == id && x.BranchId == branch, ct);
@@ -154,8 +155,8 @@ public sealed class SetupService
 
     public async Task<Result<RatePlanDto>> SaveRatePlanAsync(Guid? id, SaveRatePlanRequest r, CancellationToken ct)
     {
-        var code = r.Code.Trim().ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Code and name are required.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the rate plan.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.RatePlans.AnyAsync(p => p.CompanyId == CompanyId && p.Code == c && p.Id != id, ct));
         if (r.Prices is null || r.Prices.Count == 0) return Error.Validation("Give a rate for at least one room type.");
         if (r.Prices.Any(p => p.Rate < 0 || p.WeekendRate < 0 || p.ExtraAdult < 0 || p.ExtraChild < 0)) return Error.Validation("Rates cannot be negative.");
         if (r.Prices.GroupBy(p => p.RoomTypeId).Any(g => g.Count() > 1)) return Error.Validation("Each room type can appear once.");
@@ -210,8 +211,8 @@ public sealed class SetupService
 
     public async Task<Result<CorporateDto>> SaveCorporateAsync(Guid? id, SaveCorporateRequest r, CancellationToken ct)
     {
-        var code = r.Code.Trim().ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Code and name are required.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the company.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.CorporateAccounts.AnyAsync(x => x.CompanyId == CompanyId && x.Code == c && x.Id != id, ct));
         if (r.CreditLimit < 0 || r.PaymentTermsDays < 0) return Error.Validation("Credit limit and payment terms cannot be negative.");
         if (await _db.CorporateAccounts.AnyAsync(c => c.CompanyId == CompanyId && c.Code == code && c.Id != id, ct)) return Error.Conflict($"Account {code} already exists.");
         var c = id is null ? new CorporateAccount { CompanyId = CompanyId } : await _db.CorporateAccounts.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == CompanyId, ct);

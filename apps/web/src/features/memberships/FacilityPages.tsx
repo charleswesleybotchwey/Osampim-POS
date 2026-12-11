@@ -86,7 +86,7 @@ export function FacilitiesPage() {
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
               <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
                 <Field label="Name"><Input required autoFocus maxLength={64} placeholder="e.g. Gym" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-                <Field label="Code"><Input required maxLength={16} className="font-mono uppercase" placeholder="GYM" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
+                <Field label="Code"><Input placeholder="Automatic" maxLength={16} className="font-mono uppercase" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
               </div>
               <Field label="Description"><Textarea rows={2} maxLength={256} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
               <SwitchField label="Sell day passes to non-members" checked={f.dayPassEnabled} onCheckedChange={(v) => setF({ ...f, dayPassEnabled: v })} />

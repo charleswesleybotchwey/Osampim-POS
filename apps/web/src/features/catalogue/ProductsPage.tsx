@@ -102,7 +102,7 @@ export function ProductsPage() {
           <DialogContent title={edit.id ? 'Edit product' : 'New product'} className="max-w-2xl">
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="SKU"><Input value={edit.form.sku} disabled={!!edit.id} onChange={(e) => setForm({ sku: e.target.value.toUpperCase() })} required maxLength={32} /></Field>
+                <Field label="SKU"><Input placeholder="Automatic" value={edit.form.sku} disabled={!!edit.id} onChange={(e) => setForm({ sku: e.target.value.toUpperCase() })} maxLength={32} /></Field>
                 <Field label="Name" className="sm:col-span-2"><Input value={edit.form.name} onChange={(e) => setForm({ name: e.target.value })} required /></Field>
                 <Field label="Short name" hint="POS tile / receipt (24 chars)"><Input value={edit.form.shortName} maxLength={24} onChange={(e) => setForm({ shortName: e.target.value })} /></Field>
                 <Field label="Category">

@@ -62,7 +62,7 @@ export function RoomTypesPage() {
           <DialogContent title={edit.id ? `Edit ${edit.form.name}` : 'New room type'}>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-[120px_1fr] gap-3">
-                <Field label="Code"><Input value={edit.form.code} maxLength={16} required onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} /></Field>
+                <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} /></Field>
                 <Field label="Name"><Input value={edit.form.name} required onChange={(e) => setEdit({ ...edit, form: { ...edit.form, name: e.target.value } })} /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -163,7 +163,7 @@ export function RoomsPage() {
           <DialogContent title={edit.id ? `Room ${edit.form.number}` : 'New room'}>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="Number"><Input value={edit.form.number} required maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, number: e.target.value.toUpperCase() } })} /></Field>
+                <Field label="Number"><Input placeholder="Automatic (next on the floor)" value={edit.form.number} maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, number: e.target.value.toUpperCase() } })} /></Field>
                 <Field label="Floor"><Input type="number" value={edit.form.floor} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, floor: num(e.target.value) } })} /></Field>
                 <Field label="Building / wing"><Input value={edit.form.building} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, building: e.target.value } })} /></Field>
               </div>
@@ -298,7 +298,7 @@ export function RatePlansPage() {
           <DialogContent title={edit.id ? `Edit ${edit.form.name}` : 'New rate plan'} className="max-w-3xl">
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...edit, form: { ...edit.form, prices: edit.form.prices.filter((p) => p.rate > 0) } }) }}>
               <div className="grid grid-cols-[110px_1fr_160px] gap-3">
-                <Field label="Code"><Input value={edit.form.code} required maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} /></Field>
+                <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} /></Field>
                 <Field label="Name"><Input value={edit.form.name} required onChange={(e) => setEdit({ ...edit, form: { ...edit.form, name: e.target.value } })} /></Field>
                 <Field label="Kind"><Select value={edit.form.kind} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, kind: e.target.value as RatePlanKind } })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</Select></Field>
               </div>
@@ -400,7 +400,7 @@ export function CorporatesPage() {
           <DialogContent title={edit.id ? f.name : 'New corporate account'}>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-[110px_1fr] gap-3">
-                <Field label="Code"><Input value={f.code} required maxLength={16} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
+                <Field label="Code"><Input placeholder="Automatic" value={f.code} maxLength={16} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
                 <Field label="Company name"><Input value={f.name} required onChange={(e) => set({ name: e.target.value })} /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">

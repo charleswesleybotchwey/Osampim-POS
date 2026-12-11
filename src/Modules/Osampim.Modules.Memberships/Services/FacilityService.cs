@@ -69,8 +69,9 @@ public sealed class FacilityService
 
     public async Task<Result<FacilityDto>> SaveAsync(Guid? id, SaveFacilityRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length is 0 or > 16) return Error.Validation("Give the facility a short code (at most 16 characters), e.g. GYM.");
+        if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Trim().Length > 64) return Error.Validation("Name the facility, e.g. Gym or Swimming pool.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.Facilities.AnyAsync(x => x.CompanyId == CompanyId && x.Code == c && x.Id != id, ct));
+        if (code.Length > 16) return Error.Validation("A facility's code is at most 16 characters.");
         if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Trim().Length > 64) return Error.Validation("Name the facility, e.g. Gym or Swimming pool.");
         if (r.DayPassPrice < 0 || (r.DayPassEnabled && r.DayPassPrice <= 0)) return Error.Validation("Set the day pass price, or turn day passes off.");
         if (await _db.Facilities.AnyAsync(f => f.CompanyId == CompanyId && f.Code == code && f.Id != id, ct)) return Error.Conflict($"Another facility uses the code {code}.");

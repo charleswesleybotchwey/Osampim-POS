@@ -147,7 +147,7 @@ export function TerminalsPage() {
                 </Select>
               </Field>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="Code" hint="Prefixes offline receipts"><Input value={edit.form.code} disabled={!!edit.id} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} required maxLength={16} /></Field>
+                <Field label="Code" hint="Prefixes offline receipts"><Input placeholder="Automatic" value={edit.form.code} disabled={!!edit.id} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} maxLength={16} /></Field>
                 <Field label="Name" className="col-span-2"><Input value={edit.form.name} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, name: e.target.value } })} required /></Field>
               </div>
               <Field label="Receipt printer" hint="Printer name (desktop) or IP address (network printer)"><Input value={edit.form.receiptPrinter} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, receiptPrinter: e.target.value } })} /></Field>

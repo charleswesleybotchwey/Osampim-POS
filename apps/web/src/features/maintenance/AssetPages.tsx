@@ -90,7 +90,7 @@ function AssetDialog({ asset, onClose }: { asset: Asset | null; onClose: () => v
       <DialogContent title={a ? `${a.code} · ${a.name}` : 'Register an asset'} className="max-w-2xl">
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Code"><Input value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} required /></Field>
+            <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
             <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => set({ name: e.target.value })} required /></Field>
             <Field label="Category"><Select value={f.category} onChange={(e) => set({ category: e.target.value })} required><option value="">…</option>{(settings.data?.categories ?? []).map((c) => <option key={c}>{c}</option>)}</Select></Field>
             <Field label="Room"><Select value={f.roomId} onChange={(e) => set({ roomId: e.target.value })}><option value="">Not in a room</option>{(rooms.data ?? []).map((r) => <option key={r.id} value={r.id}>Room {r.number}</option>)}</Select></Field>

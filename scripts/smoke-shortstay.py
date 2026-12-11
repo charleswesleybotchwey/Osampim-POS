@@ -87,4 +87,15 @@ assert t["output"] and all(round(l["opening"] + l["charged"] - l["cleared"], 2) 
 assert round(t["outputCharged"], 2) == round(sum(l["charged"] for l in t["output"]), 2) and t["revenue"] > 0, t
 call("GET", f"/accounting/reports/tax-return?year={today.year}&month=13", expect=400)
 print(f"tax worksheet: {t['outputCharged']} charged, {t['inputClaimable']} to claim, {t['netOwed']} owed")
+# ---------- codes the system makes up (set-up needs only names) ----------
+a = call("POST", R, {"code": "", "name": "Fifty litre keg", "depositValue": 350, "isActive": True, "sortOrder": 0})
+b2 = call("POST", R, {"code": None, "name": "Fifty litre keg", "depositValue": 350, "isActive": True, "sortOrder": 0})
+assert a["code"] == "FIFTLK" and b2["code"] == "FIFTLK2", (a, b2)
+rt = call("GET", "/frontdesk/room-types")[0]
+have = {r["number"] for r in call("GET", "/frontdesk/rooms")}
+room = call("POST", "/frontdesk/rooms", {"number": "", "roomTypeId": rt["id"], "floor": 7, "building": None, "features": None, "isActive": False})
+assert room["number"] == "701" and room["number"] not in have, room
+again = call("POST", "/frontdesk/rooms", {"number": None, "roomTypeId": rt["id"], "floor": 7, "building": None, "features": None, "isActive": False})
+assert again["number"] == "702", again
+print("codes: returnables and room numbers made by the system")
 print("short stay smoke test passed")

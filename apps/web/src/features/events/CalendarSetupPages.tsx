@@ -125,7 +125,7 @@ function VenueDialog({ v, onClose }: { v: Venue | null; onClose: () => void }) {
       <DialogContent title={v ? v.name : 'New venue'}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Code"><Input value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} required /></Field>
+            <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
             <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => set({ name: e.target.value })} required /></Field>
             <Field label="Seated"><Input type="number" min={0} value={f.seated} onChange={(e) => set({ seated: e.target.value })} /></Field>
             <Field label="Standing"><Input type="number" min={0} value={f.standing} onChange={(e) => set({ standing: e.target.value })} /></Field>

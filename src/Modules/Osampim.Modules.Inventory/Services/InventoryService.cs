@@ -77,8 +77,8 @@ public sealed class InventoryService
     public Task<Result<LocationDto>> SaveLocationAsync(Guid? id, SaveLocationRequest req, CancellationToken ct) => Run(async () =>
     {
         var branchId = req.BranchId ?? _user.BranchId ?? throw InventoryException.Validation("Choose a branch.");
-        var code = req.Code.Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(req.Name)) throw InventoryException.Validation("Code and name are required.");
+        if (string.IsNullOrWhiteSpace(req.Name)) throw InventoryException.Validation("Name the store.");
+        var code = await Osampim.Shared.Codes.PickAsync(req.Code, req.Name, c => _db.Locations.IgnoreQueryFilters().AnyAsync(l => l.BranchId == branchId && l.Code == c && l.Id != id, ct));
         if (await _scope.RestrictedToAsync(ct) is not null) throw InventoryException.Forbidden("Vendors cannot change store locations.");
         Location loc;
         if (id is null)
@@ -122,8 +122,8 @@ public sealed class InventoryService
 
     public Task<Result<ItemDto>> SaveItemAsync(Guid? id, SaveItemRequest req, CancellationToken ct) => Run(async () =>
     {
-        var sku = req.Sku.Trim().ToUpperInvariant();
-        if (sku.Length == 0 || string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.BaseUnit)) throw InventoryException.Validation("SKU, name and base unit are required.");
+        if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.BaseUnit)) throw InventoryException.Validation("Name and base unit are required.");
+        var sku = await Osampim.Shared.Codes.PickAsync(req.Sku, req.Name, c => _db.Items.IgnoreQueryFilters().AnyAsync(i => i.CompanyId == CompanyId && i.Sku == c && i.Id != id, ct), 12);
         var units = (req.Units ?? new()).Where(u => !string.IsNullOrWhiteSpace(u.Name)).ToList();
         if (units.Any(u => u.Factor <= 0)) throw InventoryException.Validation("Unit factors must be positive.");
         if (units.Any(u => string.Equals(u.Name.Trim(), req.BaseUnit.Trim(), StringComparison.OrdinalIgnoreCase))) throw InventoryException.Validation("An alternative unit cannot have the base unit's name.");

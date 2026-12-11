@@ -117,7 +117,7 @@ function DetailsForm({ v, onClose, onCreated }: { v: Vendor | null; onClose: () 
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
       <fieldset disabled={!can} className="min-w-0 space-y-3">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Code"><Input value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} required maxLength={16} /></Field>
+          <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} maxLength={16} /></Field>
           <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => set({ name: e.target.value })} required /></Field>
           <Field label="Business"><Input value={f.businessType} onChange={(e) => set({ businessType: e.target.value })} required placeholder="Salon, gift shop, car hire…" /></Field>
           <Field label="Contact person"><Input value={f.contactName} onChange={(e) => set({ contactName: e.target.value })} /></Field>

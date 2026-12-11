@@ -80,8 +80,9 @@ public sealed class MembershipService
 
     public async Task<Result<PlanDto>> SavePlanAsync(Guid? id, SavePlanRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length is 0 or > 16) return Error.Validation("Give the plan a short code (at most 16 characters).");
+        if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Trim().Length > 128) return Error.Validation("Name the plan.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.Plans.AnyAsync(x => x.CompanyId == CompanyId && x.Code == c && x.Id != id, ct));
+        if (code.Length > 16) return Error.Validation("A plan's code is at most 16 characters.");
         if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Trim().Length > 128) return Error.Validation("Name the plan.");
         if (r.Price <= 0 || r.JoiningFee < 0) return Error.Validation("The price must be more than zero and the joining fee cannot be negative.");
         if (!MembershipMath.Periods.Contains(r.PeriodMonths)) return Error.Validation("A plan runs for 1, 3, 6 or 12 months.");

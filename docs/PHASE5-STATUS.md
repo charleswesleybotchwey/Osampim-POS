@@ -1,5 +1,15 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Codes made by the system — version 0.24.2 (added 11 Dec 2026)
+
+Set-up needs only names. Wherever a code, SKU or number used to be typed it may now be left blank and the server makes one:
+- a short code from the name ("Deluxe King Suite" → `DELUKS`), with a number added when it is taken (`DELUKS2`): room types, rate plans,
+  company accounts, branches, outlets, taxes, products (SKU), stock items (SKU), stores, suppliers, cost centres, venues, pay items, shifts,
+  leave types, assets, facilities, membership plans, tenants and returnables;
+- the next in a run: terminals (`T02`), rooms by floor (`101`, `102`… on floor 1; `G01`… on the ground floor) and ledger accounts
+  (ten after the highest under the same heading, or of the same type).
+A typed code is still accepted and kept. The forms show "Automatic" in the field. Shared helper: `Osampim.Shared.Codes`; tests `CodesTests` (3).
+
 ## Sprint 5.6 — Day use, crates and the tax worksheet — version 0.24.0 (added 9 Dec 2026)
 
 - **Day use** (Front desk → Day use): rooms sold by the hour from packages ("Short rest (3 hours)" at one price, taxes included, for any room

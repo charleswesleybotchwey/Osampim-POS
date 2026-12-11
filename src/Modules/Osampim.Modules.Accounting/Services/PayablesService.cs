@@ -40,9 +40,9 @@ public sealed class PayablesService
 
     public async Task<Result<SupplierDto>> SaveSupplierAsync(Guid? id, SaveSupplierRequest r, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(r.Code) || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Code and name are required.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the supplier.");
         if (r.PaymentTermsDays is < 0 or > 365) return Error.Validation("Payment terms are 0–365 days.");
-        var code = r.Code.Trim().ToUpperInvariant();
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.Suppliers.AnyAsync(s => s.CompanyId == CompanyId && s.Code == c && s.Id != id, ct));
         if (await _db.Suppliers.AnyAsync(s => s.CompanyId == CompanyId && s.Code == code && s.Id != id, ct)) return Error.Conflict($"Code {code} is already used.");
         if (r.DefaultExpenseAccountId is { } ea && !await _db.Accounts.AnyAsync(a => a.Id == ea && a.CompanyId == CompanyId && !a.IsGroup, ct)) return Error.Validation("Unknown expense account.");
         Supplier? s;

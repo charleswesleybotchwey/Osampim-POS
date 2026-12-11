@@ -62,8 +62,8 @@ public sealed class AssetService
 
     public async Task<Result<AssetDto>> SaveAsync(Guid? id, SaveAssetRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrWhiteSpace(r.Category)) return Error.Validation("Enter the code, name and category.");
+        if (string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrWhiteSpace(r.Category)) return Error.Validation("Enter the name and category.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.Assets.AnyAsync(x => x.CompanyId == _ctx.CompanyId && x.Code == c && x.Id != (id ?? Guid.Empty), ct));
         if (r.Cost < 0 || r.SalvageValue < 0 || r.UsefulLifeMonths < 0) return Error.Validation("Cost, salvage value and life cannot be negative.");
         if (r.SalvageValue > r.Cost) return Error.Validation("The salvage value cannot exceed the cost.");
         if (r.UsefulLifeMonths > 0 && r.Cost > 0 && r.PurchaseDate is null && r.DepreciationStart is null) return Error.Validation("Give the purchase date (or the month depreciation starts).");

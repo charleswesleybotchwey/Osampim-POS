@@ -56,9 +56,10 @@ public static class OrganisationEndpoints
         g.MapPost("/", async (SaveBranchRequest req, OrganisationDbContext db, Osampim.Shared.Abstractions.ILicenceGuard licence, CancellationToken ct) =>
         {
             if (await licence.CanAddAsync("branches", await db.Branches.CountAsync(b => b.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
-            var code = req.Code.Trim().ToUpperInvariant();
             var company = await db.Companies.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (company is null) return Results.Problem("Set up the company first.", statusCode: 400);
+            if (string.IsNullOrWhiteSpace(req.Name)) return Results.Problem("Name the branch.", statusCode: 400);
+            var code = await Osampim.Shared.Codes.PickAsync(req.Code, req.Name, c => db.Branches.IgnoreQueryFilters().AnyAsync(b => b.CompanyId == company.Id && b.Code == c, ct));
             if (await db.Branches.AnyAsync(b => b.CompanyId == company.Id && b.Code == code, ct)) return Results.Problem("Branch code already exists.", statusCode: 409);
             var b = new Branch { CompanyId = company.Id, Code = code };
             Apply(b, req);
@@ -98,8 +99,9 @@ public static class OrganisationEndpoints
 
         g.MapPost("/", async (SaveOutletRequest req, OrganisationDbContext db, CancellationToken ct) =>
         {
-            var code = req.Code.Trim().ToUpperInvariant();
             if (!await db.Branches.AnyAsync(b => b.Id == req.BranchId, ct)) return Results.Problem("Branch not found.", statusCode: 400);
+            if (string.IsNullOrWhiteSpace(req.Name)) return Results.Problem("Name the outlet.", statusCode: 400);
+            var code = await Osampim.Shared.Codes.PickAsync(req.Code, req.Name, c => db.Outlets.IgnoreQueryFilters().AnyAsync(o => o.BranchId == req.BranchId && o.Code == c, ct));
             if (await db.Outlets.AnyAsync(o => o.BranchId == req.BranchId && o.Code == code, ct)) return Results.Problem("Outlet code already exists in this branch.", statusCode: 409);
             var o = new Outlet { BranchId = req.BranchId, Code = code };
             Apply(o, req);
@@ -152,7 +154,10 @@ public static class OrganisationEndpoints
             if (req.IsActive && await licence.CanAddAsync("terminals", await db.Terminals.CountAsync(t => t.IsActive, ct), ct) is { } full) return Results.Problem(full, statusCode: 402, title: "Licence limit");
             var outlet = await db.Outlets.FirstOrDefaultAsync(o => o.Id == req.OutletId, ct);
             if (outlet is null) return Results.Problem("Outlet not found.", statusCode: 400);
-            var code = req.Code.Trim().ToUpperInvariant();
+            // No code typed: the next in the run (T01, T02…), as when a device asks to join.
+            var code = string.IsNullOrWhiteSpace(req.Code)
+                ? JoinEndpoints.NextCode(await db.Terminals.IgnoreQueryFilters().Where(t => t.BranchId == outlet.BranchId).Select(t => t.Code).ToListAsync(ct))
+                : req.Code.Trim().ToUpperInvariant();
             if (await db.Terminals.AnyAsync(t => t.BranchId == outlet.BranchId && t.Code == code, ct)) return Results.Problem("Terminal code already exists in this branch.", statusCode: 409);
             var key = TerminalDirectory.NewDeviceKey();
             var t = new Terminal
@@ -269,9 +274,9 @@ public static class OrganisationEndpoints
 
         g.MapPost("/", async (SaveTaxComponentRequest req, OrganisationDbContext db, CancellationToken ct) =>
         {
-            var code = req.Code.Trim().ToUpperInvariant();
             var company = await db.Companies.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (company is null) return Results.Problem("Set up the company first.", statusCode: 400);
+            var code = await Osampim.Shared.Codes.PickAsync(req.Code, req.Name, c => db.TaxComponents.IgnoreQueryFilters().AnyAsync(t => t.CompanyId == company.Id && t.Code == c, ct));
             if (await db.TaxComponents.AnyAsync(t => t.CompanyId == company.Id && t.Code == code, ct)) return Results.Problem("Tax code already exists.", statusCode: 409);
             var t = new TaxComponent { CompanyId = company.Id, Code = code };
             Apply(t, req);

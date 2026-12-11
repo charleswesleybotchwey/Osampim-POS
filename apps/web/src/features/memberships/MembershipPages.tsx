@@ -492,7 +492,7 @@ export function PlansPage() {
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
               <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
                 <Field label="Name"><Input required autoFocus maxLength={128} placeholder="e.g. Gym monthly" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-                <Field label="Code"><Input required maxLength={16} className="font-mono uppercase" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
+                <Field label="Code"><Input placeholder="Automatic" maxLength={16} className="font-mono uppercase" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Price"><Input required inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>

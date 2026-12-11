@@ -23,8 +23,8 @@ public sealed class SetupService
 
     public async Task<Result<VenueDto>> SaveVenueAsync(Guid? id, SaveVenueRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Enter the code and name.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the venue.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.Venues.AnyAsync(x => x.CompanyId == _ctx.CompanyId && x.Code == c && x.Id != (id ?? Guid.Empty), ct));
         if (r.CapacitySeated < 0 || r.CapacityStanding < 0 || r.HourlyRate < 0 || r.HalfDayRate < 0 || r.FullDayRate < 0 || r.BufferMinutes is < 0 or > 24 * 60)
             return Error.Validation("Capacities, rates and the buffer cannot be negative.");
         var branch = await _ctx.BranchAsync(ct);

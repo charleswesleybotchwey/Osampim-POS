@@ -154,7 +154,7 @@ export function PayablesPage() {
         {supEdit && (
           <DialogContent title={supEdit.id ? 'Edit supplier' : 'New supplier'}>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveSup.mutate(supEdit) }}>
-              <div className="grid grid-cols-[8rem_1fr] gap-3"><Field label="Code"><Input value={supEdit.form.code} onChange={(e) => sf('code', e.target.value)} required maxLength={16} /></Field><Field label="Name"><Input value={supEdit.form.name} onChange={(e) => sf('name', e.target.value)} required autoFocus /></Field></div>
+              <div className="grid grid-cols-[8rem_1fr] gap-3"><Field label="Code"><Input placeholder="Automatic" value={supEdit.form.code} onChange={(e) => sf('code', e.target.value)} maxLength={16} /></Field><Field label="Name"><Input value={supEdit.form.name} onChange={(e) => sf('name', e.target.value)} required autoFocus /></Field></div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="TIN"><Input value={supEdit.form.tin} onChange={(e) => sf('tin', e.target.value)} /></Field>
                 <Field label="Payment terms (days)"><Input type="number" min={0} max={365} value={supEdit.form.paymentTermsDays} onChange={(e) => sf('paymentTermsDays', Number(e.target.value))} /></Field>

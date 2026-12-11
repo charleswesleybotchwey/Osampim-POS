@@ -35,9 +35,17 @@ public sealed class ChartService
 
     public async Task<Result<AccountDto>> SaveAccountAsync(Guid? id, SaveAccountRequest r, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(r.Code) || !Regex.IsMatch(r.Code.Trim(), "^[0-9A-Za-z.-]{1,16}$")) return Error.Validation("Use a code of up to 16 letters or digits, e.g. 6025.");
+        if (!string.IsNullOrWhiteSpace(r.Code) && !Regex.IsMatch(r.Code.Trim(), "^[0-9A-Za-z.-]{1,16}$")) return Error.Validation("Use a code of up to 16 letters or digits, e.g. 6025.");
         if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the account.");
-        var code = r.Code.Trim();
+        var code = (r.Code ?? "").Trim();
+        if (code.Length == 0)
+        {
+            // No number typed: ten after the highest under the same heading (or of the same type), so the chart keeps its order with room between.
+            var all = await _db.Accounts.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == CompanyId).Select(x => new { x.Id, x.Code, x.ParentId, x.Type }).ToListAsync(ct);
+            int? Num(string c) => int.TryParse(c, out var n) ? n : null;
+            var near = all.Where(x => r.ParentId is { } p ? x.ParentId == p || x.Id == p : x.Type == r.Type).Select(x => Num(x.Code)).Where(n => n is not null).Select(n => n!.Value).DefaultIfEmpty(990).Max();
+            code = Osampim.Shared.Codes.NextNumber(all.Select(x => x.Code), near + 10);
+        }
         if (await _db.Accounts.AnyAsync(a => a.CompanyId == CompanyId && a.Code == code && a.Id != id, ct)) return Error.Conflict($"Code {code} is already used.");
         Account? parent = null;
         if (r.ParentId is { } pid)

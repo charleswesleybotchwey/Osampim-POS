@@ -355,7 +355,7 @@ function CentreDialog({ c, taken, onClose }: { c: CostCentre | null; taken: stri
       <DialogContent title={c ? `${c.code} · ${c.name}` : 'New cost centre'}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Code"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} required maxLength={16} /></Field>
+            <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} maxLength={16} /></Field>
             <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></Field>
           </div>
           <Field label="Outlet (its sales and stock lines)"><Select value={f.outletId} onChange={(e) => setF({ ...f, outletId: e.target.value })}><option value="">None</option>{(outlets.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>

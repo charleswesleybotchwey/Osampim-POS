@@ -97,7 +97,7 @@ export function OutletsPage() {
           <DialogContent title={branchEdit.id ? 'Edit branch' : 'New branch'}>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveBranch.mutate(branchEdit) }}>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="Code"><Input value={branchEdit.form.code} disabled={!!branchEdit.id} onChange={(e) => setBranchEdit({ ...branchEdit, form: { ...branchEdit.form, code: e.target.value.toUpperCase() } })} required maxLength={16} /></Field>
+                <Field label="Code"><Input placeholder="Automatic" value={branchEdit.form.code} disabled={!!branchEdit.id} onChange={(e) => setBranchEdit({ ...branchEdit, form: { ...branchEdit.form, code: e.target.value.toUpperCase() } })} maxLength={16} /></Field>
                 <Field label="Name" className="col-span-2"><Input value={branchEdit.form.name} onChange={(e) => setBranchEdit({ ...branchEdit, form: { ...branchEdit.form, name: e.target.value } })} required /></Field>
               </div>
               <Field label="Address"><Input value={branchEdit.form.address} onChange={(e) => setBranchEdit({ ...branchEdit, form: { ...branchEdit.form, address: e.target.value } })} /></Field>
@@ -124,7 +124,7 @@ export function OutletsPage() {
                 </Select>
               </Field>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="Code"><Input value={outletEdit.form.code} disabled={!!outletEdit.id} onChange={(e) => setOutletEdit({ ...outletEdit, form: { ...outletEdit.form, code: e.target.value.toUpperCase() } })} required maxLength={16} /></Field>
+                <Field label="Code"><Input placeholder="Automatic" value={outletEdit.form.code} disabled={!!outletEdit.id} onChange={(e) => setOutletEdit({ ...outletEdit, form: { ...outletEdit.form, code: e.target.value.toUpperCase() } })} maxLength={16} /></Field>
                 <Field label="Name" className="col-span-2"><Input value={outletEdit.form.name} onChange={(e) => setOutletEdit({ ...outletEdit, form: { ...outletEdit.form, name: e.target.value } })} required /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">

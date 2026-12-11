@@ -75,9 +75,10 @@ public sealed class CrateService
 
     public async Task<Result<ContainerDto>> SaveContainerAsync(Guid? id, SaveContainerRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant(); var name = (r.Name ?? "").Trim();
-        if (code.Length is 0 or > 16) return Error.Validation("Give the returnable a short code (at most 16 characters).");
+        var name = (r.Name ?? "").Trim();
         if (name.Length is 0 or > 64) return Error.Validation("Name the returnable, e.g. Crate of 24 (Guinness).");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, name, c => _db.ReturnableContainers.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == CompanyId && x.Code == c && x.Id != id, ct));
+        if (code.Length > 16) return Error.Validation("A returnable's code is at most 16 characters.");
         if (r.DepositValue is < 0 or > 1_000_000) return Error.Validation("Enter the deposit for one.");
         if (await _db.ReturnableContainers.AnyAsync(c => c.CompanyId == CompanyId && c.Code == code && c.Id != id, ct)) return Error.Conflict($"Code {code} is taken.");
         ReturnableContainer? c;

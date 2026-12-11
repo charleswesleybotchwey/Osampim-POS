@@ -104,8 +104,8 @@ public static class CatalogueEndpoints
         g.MapPost("/", async (SaveProductRequest req, CatalogueDbContext db, ICurrentUser user, IOutletScope scope, CancellationToken ct) =>
         {
             if (await VendorRuleAsync(scope, null, req, ct) is { } denied) return Results.Problem(denied, statusCode: 403);
-            var sku = req.Sku.Trim().ToUpperInvariant();
-            if (sku.Length == 0) return Results.Problem("SKU is required.", statusCode: 400);
+            if (string.IsNullOrWhiteSpace(req.Name)) return Results.Problem("Name the product.", statusCode: 400);
+            var sku = await Osampim.Shared.Codes.PickAsync(req.Sku, req.Name, c => db.Products.IgnoreQueryFilters().AnyAsync(p => p.CompanyId == Company(user) && p.Sku == c, ct), 12);
             if (await db.Products.AnyAsync(p => p.CompanyId == Company(user) && p.Sku == sku, ct)) return Results.Problem("SKU already exists.", statusCode: 409);
             var category = await db.Categories.FirstOrDefaultAsync(c => c.Id == req.CategoryId && c.CompanyId == Company(user), ct);
             if (category is null) return Results.Problem("Category not found.", statusCode: 400);

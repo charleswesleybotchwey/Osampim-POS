@@ -21,8 +21,8 @@ public sealed class BudgetService
 
     public async Task<Result<CostCentreDto>> SaveCentreAsync(Guid? id, SaveCostCentreRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Enter the code and name.");
+        if (string.IsNullOrWhiteSpace(r.Name)) return Error.Validation("Name the cost centre.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.CostCentres.AnyAsync(x => x.CompanyId == CompanyId && x.Code == c && x.Id != (id ?? Guid.Empty), ct));
         if (await _db.CostCentres.AnyAsync(c => c.CompanyId == CompanyId && c.Code == code && c.Id != (id ?? Guid.Empty), ct)) return Error.Conflict($"Cost centre {code} exists.");
         var others = await _db.CostCentres.AsNoTracking().Where(c => c.CompanyId == CompanyId && c.Id != (id ?? Guid.Empty) && c.IsActive).ToListAsync(ct);
         if (r.OutletId is { } o && others.FirstOrDefault(c => c.OutletId == o) is { } taken) return Error.Conflict($"That outlet already feeds {taken.Code} {taken.Name}.");

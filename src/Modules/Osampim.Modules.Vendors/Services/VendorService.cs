@@ -73,8 +73,8 @@ public sealed class VendorService
 
     public async Task<Result<VendorDto>> SaveAsync(Guid? id, SaveVendorRequest r, CancellationToken ct)
     {
-        var code = (r.Code ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 0 || string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrWhiteSpace(r.BusinessType)) return Error.Validation("Enter a code, the name and the kind of business.");
+        if (string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrWhiteSpace(r.BusinessType)) return Error.Validation("Enter the name and the kind of business.");
+        var code = await Osampim.Shared.Codes.PickAsync(r.Code, r.Name, c => _db.Vendors.AnyAsync(x => x.CompanyId == _ctx.CompanyId && x.Code == c && x.Id != (id ?? Guid.Empty), ct));
         if (await _db.Vendors.AnyAsync(v => v.CompanyId == _ctx.CompanyId && v.Code == code && v.Id != (id ?? Guid.Empty), ct)) return Error.Conflict($"Code {code} is taken.");
         var outletIds = (r.OutletIds ?? new()).Distinct().ToList();
         var userIds = (r.UserIds ?? new()).Distinct().ToList();
