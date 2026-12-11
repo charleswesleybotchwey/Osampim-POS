@@ -1,3 +1,4 @@
+import { SetupLink } from '@/components/SetupLink'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -83,7 +84,7 @@ export function FacilitiesPage() {
       {f && (
         <Dialog open onOpenChange={(o) => !o && setF(null)}>
           <DialogContent title={f.id ? `Edit ${f.name}` : 'New facility'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
               <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
                 <Field label="Name"><Input required autoFocus maxLength={64} placeholder="e.g. Gym" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
                 <Field label="Code"><Input placeholder="Automatic" maxLength={16} className="font-mono uppercase" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
@@ -120,9 +121,9 @@ export function FacilitiesPage() {
 export function PlanFacilities({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const list = useFacilities()
   const open = (list.data ?? []).filter((f) => f.isActive || value.includes(f.id))
-  if (!open.length) return null
+  if (!open.length) return <Field label="Covers" hint="With no facilities set up, the plan covers the whole club." action={<SetupLink to="/memberships/facilities">Add facilities</SetupLink>}><span /></Field>
   return (
-    <Field label="Covers" hint={value.length ? 'Members on this plan are turned away at the others.' : 'Nothing ticked: every facility.'}>
+    <Field label="Covers" action={<SetupLink to="/memberships/facilities">Add a facility</SetupLink>} hint={value.length ? 'Members on this plan are turned away at the others.' : 'Nothing ticked: every facility.'}>
       <div className="flex flex-wrap gap-2">
         {open.map((f) => {
           const on = value.includes(f.id)

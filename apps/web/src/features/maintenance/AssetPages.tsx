@@ -88,7 +88,7 @@ function AssetDialog({ asset, onClose }: { asset: Asset | null; onClose: () => v
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={a ? `${a.code} · ${a.name}` : 'Register an asset'} className="max-w-2xl">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
             <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => set({ name: e.target.value })} required /></Field>

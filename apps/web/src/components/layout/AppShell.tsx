@@ -1,3 +1,4 @@
+import { startDrafts } from '@/lib/drafts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { logoSrc, useBranding } from '@/lib/branding'
@@ -202,6 +203,7 @@ function PageSearch({ items, className, autoFocus, onDone }: { items: NavItem[];
  *  - phones : header with the menu button (a drawer with every module) and a bottom tab bar
  */
 export function AppShell() {
+  useEffect(() => { startDrafts() }, [])
   const has = useSession((s) => s.has)
   const brandInfo = useBranding()
   const info = useQuery({ queryKey: ['system-info'], queryFn: () => get<{ cloudHub?: boolean }>('/api/system/info'), staleTime: 10 * 60_000 })

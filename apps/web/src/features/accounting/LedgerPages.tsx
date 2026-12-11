@@ -77,7 +77,7 @@ export function ChartPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit account' : 'New account'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-[8rem_1fr] gap-3">
                 <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} onChange={(e) => f('code', e.target.value)} maxLength={16} /></Field>
                 <Field label="Name"><Input value={edit.form.name} onChange={(e) => f('name', e.target.value)} required maxLength={128} autoFocus /></Field>

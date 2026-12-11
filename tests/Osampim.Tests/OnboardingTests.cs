@@ -122,4 +122,16 @@ public class OnboardingTests
         UpdateMath.Read("""{"version":"soon","url":"https://github.com/x.exe"}""", hosts).Error.Should().Contain("version");
         UpdateMath.Read("not json", hosts).Error.Should().NotBeNull();
     }
+
+    [Fact]
+    public void A_code_chosen_by_the_install_script_is_used_only_when_it_is_strong_enough()
+    {
+        var set = new SetupGate("k7pq-2m9x-rt4w");
+        set.Code.Should().Be("K7PQ2M9XRT4W");
+        set.Allows(null, "k7pq 2m9x rt4w").Should().BeTrue();
+        set.Allows(null, "K7PQ2M9X").Should().BeFalse();
+        new SetupGate("1234").Code.Length.Should().Be(8);
+        new SetupGate("abc!defgh").Code.Length.Should().Be(8);
+        new SetupGate("").Code.Length.Should().Be(8);
+    }
 }

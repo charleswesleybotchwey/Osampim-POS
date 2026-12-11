@@ -15,6 +15,18 @@ can start with one and move to another later: the data moves with a backup and r
 | Speed | fastest (local network) | fast | sleeps when idle | good (depends on the hotel's internet) |
 | Best for | single hotel, unreliable internet, tight budget | single hotel whose owner checks reports from home | demos, training, trials | groups, owners who want no hardware on site |
 
+### Which one for which client
+
+| The client says | Set up | What you do |
+|---|---|---|
+| "One hotel, the internet is not reliable" | Option 1 | Run `Osampim-Setup.exe` on the server PC. |
+| "Same, but I want to see reports from home / staff phones should install the app" | Option 2 | Option 1, then Start menu → Osampim → **Turn on remote access** on the server PC. |
+| "No server PC on site, everything online" or "several branches" | Option 4 | Rent a small cloud server, run `setup.sh`, open the address and enter the set-up code. |
+| "Let me try it first" | Option 3 | Free trial on Render + Neon. |
+
+Whichever is chosen, **Settings → System → Opening Osampim from outside** shows the addresses that work for that
+server and, for an on-site PC, whether remote access is on.
+
 **Recommendation for most Ghanaian single properties:** option 1, adding option 2 once anyone needs remote
 access or phone installs. **For groups or hotels with dependable fibre:** option 4.
 
@@ -70,14 +82,22 @@ Limits: browsers only allow installing the app and its offline mode on `https` a
 
 ## Option 2 — On-site PC with private remote access (Tailscale)
 
-On top of option 1, free for small teams, nothing opened to the public internet.
+On top of option 1. Free for small teams, and nothing is opened to the public internet: only devices signed in to
+the owner's Tailscale network can open the address.
 
-1. Install **Tailscale** on the server PC and sign in (tailscale.com/download).
-2. In the Tailscale admin console → DNS: enable **MagicDNS** and **HTTPS certificates** (once).
-3. On the server run `powershell -ExecutionPolicy Bypass -File .\enable-remote-access.ps1` — it prints an address
-   like `https://osampim-server.tail1234.ts.net`.
-4. Owner/managers install Tailscale on their phone or laptop and sign in (or are invited). They open that https
-   address from anywhere; phones can install the app from it.
+1. On the server PC open **Start → Osampim → Turn on remote access** (manual package: run
+   `powershell -ExecutionPolicy Bypass -File .\enable-remote-access.ps1`). It installs Tailscale if it is missing,
+   opens the sign-in page (use the owner's account) and then shows an address like
+   `https://osampim-server.tail1234.ts.net`.
+2. The first time, Tailscale may ask for a one-time setting: in the Tailscale admin console → DNS, turn on
+   **MagicDNS** and **HTTPS Certificates**, then run step 1 again. The script opens that page for you.
+3. Owner and managers install Tailscale on their phone or laptop and sign in with the same account (or are invited
+   from the Tailscale admin console → Users). They open the https address from anywhere; phones can install the app
+   from it.
+4. Check it in Osampim: **Settings → System → Opening Osampim from outside** shows "Remote access on" and the address.
+
+Inside the hotel nothing changes: tills keep using the local address, so the hotel still works when the internet
+is down. To stop remote access: **Start → Osampim → Turn off remote access**.
 
 ## Option 3 — Free cloud trial (Render + Neon)
 
@@ -101,7 +121,12 @@ latency, which is fine for this app.
    ```
    It installs Docker and the firewall (SSH, HTTP, HTTPS only), writes `.env` with new random passwords, builds and
    starts PostgreSQL (not reachable from the internet), the app, and Caddy, which gets and renews the HTTPS
-   certificate by itself. At the end it prints the address and the first admin password.
+   certificate by itself. At the end it prints the address and a **set-up code**.
+   Open the address in any browser, enter the code, name the business and create the owner account with your own
+   username and password. There is no default password, and the code stops working once the owner account exists.
+   (Servers installed before 0.24.3 keep their existing admin account; nothing changes for them.)
+   Devices: phones, tablets and PCs just open the address in a browser (phones can install it as an app); the desktop
+   till app asks for the address the first time. Each device asks to join and is approved under Settings → Terminals.
 3. Backups run every night at 02:30 into `deploy/cloud-vps/backups` (30 days kept). Set the `OFFSITE_*` lines in
    `.env` and `docker compose up -d` to also send each one, encrypted, to S3-compatible storage (below).
 4. Updates: `bash update.sh` (takes a backup, pulls, rebuilds, restarts; migrations run on start).

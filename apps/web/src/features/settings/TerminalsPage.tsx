@@ -1,3 +1,4 @@
+import { SetupLink } from '@/components/SetupLink'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -140,8 +141,8 @@ export function TerminalsPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit terminal' : 'New terminal'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
-              <Field label="Outlet">
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+              <Field label="Outlet" action={<SetupLink to="/settings/outlets" missing={outlets.data?.length === 0}>{outlets.data?.length === 0 ? 'Add an outlet first' : 'Add an outlet'}</SetupLink>}>
                 <Select value={edit.form.outletId} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, outletId: e.target.value } })} required>
                   {outlets.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                 </Select>

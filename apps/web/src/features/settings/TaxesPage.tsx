@@ -78,7 +78,7 @@ export function TaxesPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit tax' : 'New tax'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} disabled={!!edit.id} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} maxLength={16} /></Field>
                 <Field label="Name" className="col-span-2"><Input value={edit.form.name} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, name: e.target.value } })} required /></Field>

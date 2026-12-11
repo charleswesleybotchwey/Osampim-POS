@@ -153,7 +153,7 @@ export function PayablesPage() {
       <Dialog open={!!supEdit} onOpenChange={(o) => !o && setSupEdit(null)}>
         {supEdit && (
           <DialogContent title={supEdit.id ? 'Edit supplier' : 'New supplier'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveSup.mutate(supEdit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveSup.mutate(supEdit) }}>
               <div className="grid grid-cols-[8rem_1fr] gap-3"><Field label="Code"><Input placeholder="Automatic" value={supEdit.form.code} onChange={(e) => sf('code', e.target.value)} maxLength={16} /></Field><Field label="Name"><Input value={supEdit.form.name} onChange={(e) => sf('name', e.target.value)} required autoFocus /></Field></div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="TIN"><Input value={supEdit.form.tin} onChange={(e) => sf('tin', e.target.value)} /></Field>
@@ -195,7 +195,7 @@ function BillDialog({ suppliers, onClose, onDone }: { suppliers: Supplier[]; onC
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title="Supplier bill" className="max-w-3xl">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Supplier"><Select value={supplierId} required
               onChange={(e) => { setSupplierId(e.target.value); const s = suppliers.find((x) => x.id === e.target.value); if (s?.defaultExpenseAccountId) setLines(lines.map((l) => (l.accountId ? l : { ...l, accountId: s.defaultExpenseAccountId! }))) }}>

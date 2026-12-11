@@ -14,7 +14,9 @@ This package is the manual way, with PostgreSQL installed separately:
    Connect a device, and scan the QR code. Approve each device under Settings > Terminals.
 5. Keep this PC on a UPS and copy backups off it regularly:
       powershell -ExecutionPolicy Bypass -File .\backup.ps1 -Destination "E:\OsampimBackups"
-6. Optional, remote access and phone app install (free): see enable-remote-access.ps1.
+6. Optional, remote access from anywhere and phone app install (free, with Tailscale):
+      powershell -ExecutionPolicy Bypass -File .\enable-remote-access.ps1
+   (Start menu > Osampim > Turn on remote access when installed with Osampim-Setup.exe.) See docs/DEPLOYMENT.md, option 2.
 
 Upgrading: run the newer Osampim-Setup.exe, use Settings > System > Updates, or unzip the new package and run install-server.ps1 again.
 Settings and data are kept.

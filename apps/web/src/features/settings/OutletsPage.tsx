@@ -95,7 +95,7 @@ export function OutletsPage() {
       <Dialog open={!!branchEdit} onOpenChange={(o) => !o && setBranchEdit(null)}>
         {branchEdit && (
           <DialogContent title={branchEdit.id ? 'Edit branch' : 'New branch'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveBranch.mutate(branchEdit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveBranch.mutate(branchEdit) }}>
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Code"><Input placeholder="Automatic" value={branchEdit.form.code} disabled={!!branchEdit.id} onChange={(e) => setBranchEdit({ ...branchEdit, form: { ...branchEdit.form, code: e.target.value.toUpperCase() } })} maxLength={16} /></Field>
                 <Field label="Name" className="col-span-2"><Input value={branchEdit.form.name} onChange={(e) => setBranchEdit({ ...branchEdit, form: { ...branchEdit.form, name: e.target.value } })} required /></Field>
@@ -117,7 +117,7 @@ export function OutletsPage() {
       <Dialog open={!!outletEdit} onOpenChange={(o) => !o && setOutletEdit(null)}>
         {outletEdit && (
           <DialogContent title={outletEdit.id ? 'Edit outlet' : 'New outlet'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveOutlet.mutate(outletEdit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveOutlet.mutate(outletEdit) }}>
               <Field label="Branch">
                 <Select value={outletEdit.form.branchId} onChange={(e) => setOutletEdit({ ...outletEdit, form: { ...outletEdit.form, branchId: e.target.value } })} required disabled={!!outletEdit.id}>
                   {branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

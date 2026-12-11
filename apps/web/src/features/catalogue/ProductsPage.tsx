@@ -1,3 +1,4 @@
+import { SetupLink } from '@/components/SetupLink'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -100,12 +101,12 @@ export function ProductsPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit product' : 'New product'} className="max-w-2xl">
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="SKU"><Input placeholder="Automatic" value={edit.form.sku} disabled={!!edit.id} onChange={(e) => setForm({ sku: e.target.value.toUpperCase() })} maxLength={32} /></Field>
                 <Field label="Name" className="sm:col-span-2"><Input value={edit.form.name} onChange={(e) => setForm({ name: e.target.value })} required /></Field>
                 <Field label="Short name" hint="POS tile / receipt (24 chars)"><Input value={edit.form.shortName} maxLength={24} onChange={(e) => setForm({ shortName: e.target.value })} /></Field>
-                <Field label="Category">
+                <Field label="Category" action={<SetupLink to="/catalogue/categories" missing={categories.data?.length === 0}>{categories.data?.length === 0 ? 'Add a category first' : 'Add a category'}</SetupLink>}>
                   <Select value={edit.form.categoryId} onChange={(e) => setForm({ categoryId: e.target.value })} required>
                     {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Select>
@@ -136,7 +137,7 @@ export function ProductsPage() {
                     {edit.form.barcodes.map((b) => <Badge key={b} variant="secondary" className="gap-1 font-mono">{b}<button type="button" onClick={() => setForm({ barcodes: edit.form.barcodes.filter((x) => x !== b) })}><X className="h-3 w-3" /></button></Badge>)}
                   </div>
                 </Field>
-                <Field label="Modifier groups">
+                <Field label="Modifier groups" action={<SetupLink to="/catalogue/modifiers">Add a group</SetupLink>}>
                   <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg border p-2">
                     {groups.data?.map((g) => (
                       <label key={g.id} className="flex items-center gap-2 text-sm">

@@ -98,4 +98,9 @@ assert room["number"] == "701" and room["number"] not in have, room
 again = call("POST", "/frontdesk/rooms", {"number": None, "roomTypeId": rt["id"], "floor": 7, "building": None, "features": None, "isActive": False})
 assert again["number"] == "702", again
 print("codes: returnables and room numbers made by the system")
+# ---------- how the server is reached (Settings > System) ----------
+ra = call("GET", "/system/remote-access")
+assert ra["kind"] == "onsite" and ra["address"] is None and isinstance(ra["local"], list), ra
+assert ra["tailscale"]["on"] is False and (ra["tailscale"]["installed"] or ra["tailscale"]["address"] is None), ra
+print("remote access: an on-site server says so, with Tailscale off")
 print("short stay smoke test passed")

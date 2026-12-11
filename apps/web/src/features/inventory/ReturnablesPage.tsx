@@ -182,7 +182,7 @@ function ContainerDialog({ value, onClose }: { value: Partial<Container>; onClos
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={value.id ? `Edit ${value.name}` : 'New returnable'} description="Something a supplier lends against a deposit.">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Code"><Input placeholder="Automatic" maxLength={16} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></Field>
             <div className="sm:col-span-2"><Field label="Name"><Input required autoFocus maxLength={64} placeholder="Crate of 24 (Guinness)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field></div>

@@ -163,6 +163,7 @@ builder.Services.AddRateLimiter(o =>
 builder.Services.AddSignalR();
 // Sprint 5.4: devices find the server on the network; the server checks for and installs updates.
 builder.Services.AddHttpClient("updates", c => { c.Timeout = TimeSpan.FromMinutes(30); c.DefaultRequestHeaders.UserAgent.ParseAdd("Osampim-Server"); });
+builder.Services.AddSingleton<Osampim.Api.Onboarding.TailscaleProbe>();
 builder.Services.AddSingleton<Osampim.Api.Onboarding.UpdateService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Osampim.Api.Onboarding.UpdateService>());
 builder.Services.AddHostedService<Osampim.Api.Onboarding.DiscoveryResponder>();

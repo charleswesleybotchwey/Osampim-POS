@@ -12,8 +12,8 @@ services:
     envVars:
       - key: ConnectionStrings__Default
         sync: false            # paste the Npgsql connection string of the free database
-      - key: Seed__AdminPassword
-        sync: false            # first admin password (changed at first login)
+      - key: Setup__Code
+        sync: false            # make up a set-up code: 8 or more letters and digits. Asked for once, when you create the owner account
       - key: Jwt__Key
         generateValue: true
       - key: ASPNETCORE_ENVIRONMENT

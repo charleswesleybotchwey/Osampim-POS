@@ -33,7 +33,8 @@ COMPANY_NAME=Osampim Hotel
 TIME_ZONE=Africa/Accra
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 JWT_KEY=$(openssl rand -hex 48)
-ADMIN_PASSWORD=Adm-$(openssl rand -hex 6)
+# Asked for once, when the owner opens the address and creates their account. No account exists before that.
+SETUP_CODE=$(openssl rand -hex 6 | tr 'a-f' 'A-F')
 BACKUP_KEEP_DAYS=30
 # Encrypts the backups sent off this server. Keep a copy elsewhere: without it they cannot be restored.
 BACKUP_PASSPHRASE=$(openssl rand -hex 24)
@@ -74,6 +75,17 @@ else
   echo "Started, but https://$DOMAIN is not answering yet. Check: docker compose logs -f api caddy"
   echo "If you used your own domain, its DNS A record must point to this server first."
 fi
-echo "First login:  admin / $ADMIN_PASSWORD   (you will be asked to change it)"
-echo "This password is also in $(pwd)/.env (ADMIN_PASSWORD). Daily backups go to $(pwd)/backups."
+echo
+if [ -n "${ADMIN_PASSWORD:-}" ]; then
+  # Installed before 0.24.3: the administrator account already exists.
+  echo "Sign in as before (admin). The first password is in $(pwd)/.env (ADMIN_PASSWORD)."
+else
+  echo "FINISH SET-UP"
+  echo "  1. Open  https://$DOMAIN  in any browser."
+  echo "  2. Enter the set-up code:  ${SETUP_CODE:-see docker compose logs api}"
+  echo "  3. Name the business and create the owner account (your own username and password)."
+  echo "The code works once; after the owner account exists it is no longer accepted."
+  echo "Then on each till, phone or tablet open https://$DOMAIN (the desktop app asks for this address) and approve it under Settings > Terminals."
+fi
+echo "Daily backups go to $(pwd)/backups."
 grep -q '^BACKUP_PASSPHRASE=' .env && echo "Backup passphrase (copy it somewhere safe, off this server): $(grep '^BACKUP_PASSPHRASE=' .env | cut -d= -f2)"

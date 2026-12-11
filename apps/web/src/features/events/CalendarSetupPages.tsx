@@ -123,7 +123,7 @@ function VenueDialog({ v, onClose }: { v: Venue | null; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={v ? v.name : 'New venue'}>
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
             <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => set({ name: e.target.value })} required /></Field>
@@ -162,7 +162,7 @@ function PackageDialog({ p, onClose }: { p: Package | null; onClose: () => void 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={p ? p.name : 'New package'} className="max-w-2xl">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></Field>
             <Field label="Kind"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as EventKind })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</Select></Field>

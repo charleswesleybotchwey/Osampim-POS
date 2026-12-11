@@ -115,7 +115,7 @@ function EmployeeForm({ e, can, onClose, onSaved }: { e: Employee | null; can: b
             {{ person: 'Personal', job: 'Job & leave', pay: 'Pay', access: 'Clock-in & portal' }[t]}</button>))}
           {e && e.status !== 'Active' && <span className="ml-auto"><StatusBadge status={e.status} /></span>}
         </div>
-        <form className="space-y-3" onSubmit={(x) => { x.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(x) => { x.preventDefault(); save.mutate() }}>
           <fieldset disabled={!can} className="space-y-3">
             {tab === 'person' && <div className="grid gap-3 sm:grid-cols-3">
               <Field label="First name"><Input value={f.firstName} onChange={(x) => set({ firstName: x.target.value })} required /></Field>

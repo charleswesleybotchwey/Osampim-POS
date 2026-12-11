@@ -199,7 +199,7 @@ jobs:
           dotnet publish src/Osampim.Api/Osampim.Api.csproj -c Release -r win-x64 --self-contained true -p:Version=$VERSION \
             -p:UpdateFeed=https://github.com/${{ github.repository }}/releases/latest/download/update.json -o payload/server
           cp -r apps/web/dist payload/server/wwwroot
-          mkdir -p payload/scripts && cp deploy/onsite-windows/install-server.ps1 deploy/onsite-windows/uninstall-server.ps1 deploy/onsite-windows/backup.ps1 payload/scripts/
+          mkdir -p payload/scripts && cp deploy/onsite-windows/install-server.ps1 deploy/onsite-windows/uninstall-server.ps1 deploy/onsite-windows/backup.ps1 deploy/onsite-windows/enable-remote-access.ps1 payload/scripts/
       - uses: actions/cache@v4
         with:
           path: ${{ env.PG_ZIP }}

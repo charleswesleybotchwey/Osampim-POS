@@ -450,6 +450,7 @@ Plans gain `facilityIds` (empty = every facility).
 | POST | /api/terminals/join-requests/{id}/approve `{outletId, terminalId?, name?, code?}` | org.terminals.manage | new till (next T-number unless `code`) or, with `terminalId`, the device behind that till is replaced; licence limit applies; returns the terminal |
 | POST | /api/terminals/join-requests/{id}/decline | org.terminals.manage | |
 | GET | /api/system/addresses | org.terminals.manage | `{port, urls}` — this PC's LAN addresses |
+| GET | /api/system/remote-access | org.terminals.manage | `{kind: onsite|online, address, local[], tailscale: {installed, signedIn, on, address, network}}` — how this server is reached. Read-only; Tailscale is switched on at the server PC |
 | GET | /api/system/update | system.update | `{current, feed, checkedAt, available {version, url, sha256, notes, published, size}, error, phase idle/downloading/backing-up/installing/failed, message, canInstall, cannotInstallReason}` |
 | POST | /api/system/update/check | system.update | checks the feed now |
 | POST | /api/system/update/install | system.update | 202 and starts download → checksum → backup → silent setup; 409 when there is nothing newer, one is running, or not on Windows |

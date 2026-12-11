@@ -1,5 +1,27 @@
 # Phase 5 — Enterprise and intelligence: status
 
+## Drafts, set-up links and the two remote set-ups — version 0.24.3 (added 11 Dec 2026)
+
+- **Drafts.** What is typed into a set-up form (products, categories, rooms and room types, rate plans, corporate accounts, guests,
+  outlets, terminals, taxes, stock items and locations, suppliers, budgets, employees, vendors and contracts, assets, venues,
+  packages, facilities, plans, members, returnables, day-use packages, ledger accounts, supplier bills) is kept on the device until
+  Save is pressed. Closing the dialog, refreshing or going to another page loses nothing; reopening the form puts the draft back
+  with a "Discard draft" link. Kept per signed-in user, only on that device, for 14 days; a draft goes back only into the form it
+  came from (the blank "new" form, or the same record unchanged). Forms with a password field and money-taking forms (payments,
+  day-use start, voids) are left out on purpose. `apps/web/src/lib/drafts.ts`; a form takes part with `data-draft`.
+- **Set-up links.** Where a form depends on something set up elsewhere, the field carries a link to that place: product → categories
+  and modifier groups; room and bulk rooms → room types; rate plan → room types and corporate accounts; terminal → outlets; stock
+  location → outlets; member → plans; plan → facilities; day use → rooms and room types. With nothing to choose from yet the link
+  becomes a button ("Add a category first"). The draft keeps the half-filled form for the way back. `components/SetupLink.tsx`.
+- **On-site with Tailscale.** `enable-remote-access.ps1` now installs Tailscale when missing, opens sign-in, turns the https address
+  on and explains the one-time admin setting; it ships in the installer with Start-menu entries (Turn on / Turn off remote access).
+  `GET /api/system/remote-access` (terminals permission) reports the addresses and Tailscale's state, read-only; Settings → System
+  shows it. The server never changes Tailscale's settings itself.
+- **Online server.** `setup.sh` no longer makes an admin account: it prints a set-up code (`Setup:Code`, random, kept in the
+  private `.env`) and the owner creates their own account in the wizard. Same for the Render trial. Older installs are unchanged.
+- Not run here: Tailscale itself and the cloud script (no Tailscale or Docker in the build sandbox). The status parsing is unit
+  tested; the script paths need one real run each.
+
 ## Codes made by the system — version 0.24.2 (added 11 Dec 2026)
 
 Set-up needs only names. Wherever a code, SKU or number used to be typed it may now be left blank and the server makes one:

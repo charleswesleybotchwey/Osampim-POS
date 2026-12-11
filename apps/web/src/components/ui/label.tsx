@@ -9,10 +9,14 @@ export const Label = React.forwardRef<React.ElementRef<typeof LabelPrimitive.Roo
 )
 Label.displayName = 'Label'
 
-export function Field({ label, children, hint, className }: { label: string; children: React.ReactNode; hint?: string; className?: string }) {
+/**
+ * `action` sits at the right of the label: used for the link to where the list in the field is set up
+ * (see SetupLink), so a missing category or room type is one click away.
+ */
+export function Field({ label, children, hint, className, action }: { label: string; children: React.ReactNode; hint?: string; className?: string; action?: React.ReactNode }) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <Label>{label}</Label>
+      <div className="flex items-baseline justify-between gap-2"><Label>{label}</Label>{action}</div>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>

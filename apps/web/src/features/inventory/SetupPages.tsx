@@ -1,3 +1,4 @@
+import { SetupLink } from '@/components/SetupLink'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -80,7 +81,7 @@ export function ItemsPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit item' : 'New stock item'} className="max-w-2xl">
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="SKU"><Input placeholder="Automatic" value={edit.form.sku} disabled={!!edit.id} onChange={(e) => setForm({ sku: e.target.value.toUpperCase() })} /></Field>
                 <Field label="Name" className="sm:col-span-2"><Input value={edit.form.name} onChange={(e) => setForm({ name: e.target.value })} required /></Field>
@@ -265,14 +266,14 @@ export function LocationsPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit location' : 'New location'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} disabled={!!edit.id} onChange={(e) => setForm({ code: e.target.value.toUpperCase() })} /></Field>
                 <Field label="Name" className="col-span-2"><Input value={edit.form.name} onChange={(e) => setForm({ name: e.target.value })} required /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Kind"><Select value={edit.form.kind} onChange={(e) => setForm({ kind: e.target.value as LocationKind })}>{LOCATION_KINDS.map((k) => <option key={k}>{k}</option>)}</Select></Field>
-                <Field label="Serves outlet"><Select value={edit.form.outletId} onChange={(e) => setForm({ outletId: e.target.value })}><option value="">— none —</option>{outlets.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>
+                <Field label="Serves outlet" action={<SetupLink to="/settings/outlets">Add an outlet</SetupLink>}><Select value={edit.form.outletId} onChange={(e) => setForm({ outletId: e.target.value })}><option value="">— none —</option>{outlets.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>
               </div>
               <SwitchField label="Default store of the branch" checked={edit.form.isDefault} onCheckedChange={(v) => setForm({ isDefault: v })} />
               <SwitchField label="Active" checked={edit.form.isActive} onCheckedChange={(v) => setForm({ isActive: v })} />

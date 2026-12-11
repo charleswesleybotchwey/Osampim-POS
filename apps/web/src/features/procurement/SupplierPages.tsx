@@ -82,7 +82,7 @@ function SupplierDialog({ s, onClose, onHistory }: { s: SupplierProfile | null; 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={s ? s.name : 'New supplier'} className="max-w-2xl">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <fieldset disabled={!can} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} maxLength={16} /></Field>
@@ -205,7 +205,7 @@ function BudgetDialog({ b, year, onClose, onDone }: { b: Budget | null; year: nu
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={b ? `${b.department} budget` : 'New budget'}>
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <Field label="Department"><DepartmentSelect value={dept} onChange={setDept} /></Field>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Year"><Input type="number" value={y} onChange={(e) => setY(e.target.value)} required /></Field>

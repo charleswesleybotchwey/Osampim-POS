@@ -32,7 +32,9 @@ services:
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=osampim;Username=osampim;Password=${POSTGRES_PASSWORD}"
       Jwt__Key: ${JWT_KEY:?run setup.sh first}
       Seed__CompanyName: ${COMPANY_NAME:-Osampim Hotel}
-      Seed__AdminPassword: ${ADMIN_PASSWORD:?run setup.sh first}
+      # New installs: the owner makes their own account in the set-up wizard, with this code. (ADMIN_PASSWORD is only read by servers installed before 0.24.3.)
+      Setup__Code: ${SETUP_CODE:-}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-}
       Deployment__TimeZone: ${TIME_ZONE:-Africa/Accra}
       Proxy__Enabled: "true"
       Swagger__Enabled: "false"

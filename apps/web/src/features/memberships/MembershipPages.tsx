@@ -1,3 +1,4 @@
+import { SetupLink } from '@/components/SetupLink'
 import { useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -127,8 +128,8 @@ function JoinDialog({ onClose, onDone }: { onClose: () => void; onDone: (id: str
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title="New member" description="The membership starts when the first invoice is paid. The member is also added to the guest list, or linked to the guest with the same phone or e-mail.">
         {onSale.length === 0 && !plans.isLoading ? <p className="text-sm">Set up a plan under Plans first.</p> : (
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); join.mutate() }}>
-            <Field label="Plan">
+          <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); join.mutate() }}>
+            <Field label="Plan" action={<SetupLink to="/memberships/plans" permission="memberships.manage" missing={onSale.length === 0}>{onSale.length === 0 ? 'Add a plan first' : 'Add a plan'}</SetupLink>}>
               <Select value={plan?.id ?? ''} onChange={(e) => setF({ ...f, planId: e.target.value })}>
                 {onSale.map((p) => <option key={p.id} value={p.id}>{p.name} — {formatMoney(p.price)} {PERIOD_LABEL[p.periodMonths]?.toLowerCase()}</option>)}
               </Select>
@@ -320,7 +321,7 @@ function EditDialog({ d, onClose, onDone }: { d: MemberDetail; onClose: () => vo
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={`Edit ${m.fullName}`}>
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <Field label="Full name"><Input required maxLength={128} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Phone"><Input inputMode="tel" maxLength={32} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
@@ -489,7 +490,7 @@ export function PlansPage() {
       {f && (
         <Dialog open onOpenChange={(o) => !o && setF(null)}>
           <DialogContent title={f.id ? `Edit ${f.name}` : 'New plan'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
               <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
                 <Field label="Name"><Input required autoFocus maxLength={128} placeholder="e.g. Gym monthly" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
                 <Field label="Code"><Input placeholder="Automatic" maxLength={16} className="font-mono uppercase" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>

@@ -1,3 +1,4 @@
+import { SetupLink } from '@/components/SetupLink'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -192,7 +193,7 @@ function StartDialog({ board, onClose, onDone }: { board: Board; onClose: () => 
       <DialogContent title="Start day use" description="Take the money first; the time starts when you save.">
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Room">
+            <Field label="Room" action={<SetupLink to="/frontdesk/rooms" permission="frontdesk.rooms.manage" missing={rooms.length === 0}>{rooms.length === 0 ? 'Add rooms first' : 'Add a room'}</SetupLink>}>
               <Select required value={f.roomId} onChange={(e) => setF({ ...f, roomId: e.target.value, packageId: '' })}>
                 {rooms.map((r) => <option key={r.id} value={r.id} disabled={!!r.problem}>{r.number} · {r.roomTypeName}{r.problem ? ` (${r.problem})` : ''}</option>)}
               </Select>
@@ -270,13 +271,13 @@ function PackageDialog({ value, onClose, onDone }: { value: Partial<Package>; on
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={value.id ? `Edit ${value.name}` : 'New day-use package'} description="A number of hours at one price, taxes included.">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <Field label="Name"><Input required autoFocus maxLength={64} placeholder="Short rest (3 hours)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Hours" hint="1 to 23"><Input required inputMode="numeric" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value.replace(/\D/g, '') })} /></Field>
             <Field label="Price" hint="Taxes included"><Input required inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
           </div>
-          <Field label="Sold for"><Select value={f.roomTypeId} onChange={(e) => setF({ ...f, roomTypeId: e.target.value })}><option value="">Any room</option>{(types.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name} only</option>)}</Select></Field>
+          <Field label="Sold for" action={<SetupLink to="/frontdesk/room-types">Add a room type</SetupLink>}><Select value={f.roomTypeId} onChange={(e) => setF({ ...f, roomTypeId: e.target.value })}><option value="">Any room</option>{(types.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name} only</option>)}</Select></Field>
           <SwitchField label="On sale" checked={f.isActive} onCheckedChange={(v) => setF({ ...f, isActive: v })} />
           <DialogFooter><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={save.isPending}>Save</Button></DialogFooter>
         </form>

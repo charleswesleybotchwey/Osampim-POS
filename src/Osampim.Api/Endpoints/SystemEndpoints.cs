@@ -30,6 +30,20 @@ public static class SystemEndpoints
             var port = http.Connection.LocalPort is > 0 and var p ? p : 5000;
             return Results.Ok(new { port, urls = Osampim.Api.Onboarding.ServerVersion.LanAddresses().Select(a => $"http://{a}:{port}") });
         }).RequireAuthorization(Permissions.TerminalsManage);
+        // How this server is reached: on the property's network, privately from outside (Tailscale on the server PC), or as an online server.
+        g.MapGet("/remote-access", async (HttpContext http, IConfiguration config, Osampim.Api.Onboarding.TailscaleProbe tailscale, CancellationToken ct) =>
+        {
+            var port = http.Connection.LocalPort is > 0 and var p ? p : 5000;
+            var online = string.Equals(config["Proxy:Enabled"], "true", StringComparison.OrdinalIgnoreCase);
+            var ts = online ? null : await tailscale.StateAsync(port, ct);
+            return Results.Ok(new
+            {
+                kind = online ? "online" : "onsite",
+                address = online ? $"https://{http.Request.Host.Value}" : null,
+                local = online ? Array.Empty<string>() : Osampim.Api.Onboarding.ServerVersion.LanAddresses().Select(a => $"http://{a}:{port}").ToArray(),
+                tailscale = ts
+            });
+        }).RequireAuthorization(Permissions.TerminalsManage);
         g.MapGet("/update", (Osampim.Api.Onboarding.UpdateService u) => Results.Ok(u.State())).RequireAuthorization(Permissions.SystemUpdate);
         g.MapPost("/update/check", async (Osampim.Api.Onboarding.UpdateService u, CancellationToken ct) => Results.Ok(await u.CheckAsync(ct))).RequireAuthorization(Permissions.SystemUpdate);
         g.MapPost("/update/install", (Osampim.Api.Onboarding.UpdateService u, Osampim.Shared.Abstractions.ICurrentUser user) =>

@@ -20,6 +20,7 @@ VersionInfoVersion={#AppVersion}
 DefaultDirName=C:\Osampim
 DisableDirPage=yes
 DisableProgramGroupPage=yes
+DefaultGroupName=Osampim
 DisableReadyPage=no
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
@@ -43,6 +44,11 @@ FinishedLabel=Osampim is installed and running.%n%nOpen it now to name your busi
 Source: "{#Payload}\server\*"; DestDir: "{app}\Server"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Payload}\pgsql\*"; DestDir: "{app}\pgsql"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Payload}\scripts\*"; DestDir: "{app}\Setup"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\Open Osampim"; Filename: "http://localhost:5000/"
+Name: "{group}\Turn on remote access"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Setup\enable-remote-access.ps1"""; Comment: "Private access from anywhere with Tailscale"; IconFilename: "{app}\Server\Osampim.Api.exe"
+Name: "{group}\Turn off remote access"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Setup\enable-remote-access.ps1"" -Off"; IconFilename: "{app}\Server\Osampim.Api.exe"
 
 [Run]
 Filename: "http://localhost:5000/"; Description: "Open Osampim to finish set-up"; Flags: postinstall shellexec nowait skipifsilent

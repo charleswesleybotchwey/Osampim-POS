@@ -66,7 +66,7 @@ export function CategoriesPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? 'Edit category' : 'New category'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <Field label="Name"><Input value={edit.form.name} onChange={(e) => f('name')(e.target.value)} required autoFocus /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Station" hint="Which kitchen or bar screen gets its tickets">

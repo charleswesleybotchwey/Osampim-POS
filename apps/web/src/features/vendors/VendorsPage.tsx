@@ -114,7 +114,7 @@ function DetailsForm({ v, onClose, onCreated }: { v: Vendor | null; onClose: () 
   const vendorOutlets = (outlets.data ?? []).filter((o) => o.isActive || f.outletIds.includes(o.id))
   const linkable = (users.data ?? []).filter((u) => u.isActive && (u.roles.includes('Vendor') || f.userIds.includes(u.id)))
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+    <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
       <fieldset disabled={!can} className="min-w-0 space-y-3">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Code"><Input placeholder="Automatic" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} maxLength={16} /></Field>
@@ -202,7 +202,7 @@ function ContractDialog({ vendorId, c, onClose }: { vendorId: string; c: Contrac
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={c ? `Contract ${c.number}` : 'New contract'} className="max-w-xl">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Starts"><Input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} required /></Field>
             <Field label="Ends (blank: open)"><Input type="date" value={f.endDate} onChange={(e) => set({ endDate: e.target.value })} /></Field>

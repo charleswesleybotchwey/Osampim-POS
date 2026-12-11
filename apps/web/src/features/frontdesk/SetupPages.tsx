@@ -1,3 +1,4 @@
+import { SetupLink } from '@/components/SetupLink'
 import { PhotosField } from '@/features/online/shared'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -60,7 +61,7 @@ export function RoomTypesPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? `Edit ${edit.form.name}` : 'New room type'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-[120px_1fr] gap-3">
                 <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} /></Field>
                 <Field label="Name"><Input value={edit.form.name} required onChange={(e) => setEdit({ ...edit, form: { ...edit.form, name: e.target.value } })} /></Field>
@@ -161,13 +162,13 @@ export function RoomsPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? `Room ${edit.form.number}` : 'New room'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Number"><Input placeholder="Automatic (next on the floor)" value={edit.form.number} maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, number: e.target.value.toUpperCase() } })} /></Field>
                 <Field label="Floor"><Input type="number" value={edit.form.floor} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, floor: num(e.target.value) } })} /></Field>
                 <Field label="Building / wing"><Input value={edit.form.building} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, building: e.target.value } })} /></Field>
               </div>
-              <Field label="Room type"><Select value={edit.form.roomTypeId} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, roomTypeId: e.target.value } })}>{types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></Field>
+              <Field label="Room type" action={<SetupLink to="/frontdesk/room-types" missing={types.data?.length === 0}>{types.data?.length === 0 ? 'Add a room type first' : 'Add a room type'}</SetupLink>}><Select value={edit.form.roomTypeId} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, roomTypeId: e.target.value } })}>{types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></Field>
               <Field label="Features" hint="e.g. pool view, connecting, wheelchair accessible"><Input value={edit.form.features} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, features: e.target.value } })} /></Field>
               <Field label="Notes"><Textarea rows={2} value={edit.form.notes} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, notes: e.target.value } })} /></Field>
               <SwitchField label="Active (can be sold)" checked={edit.form.isActive} onCheckedChange={(v) => setEdit({ ...edit, form: { ...edit.form, isActive: v } })} />
@@ -183,7 +184,7 @@ export function RoomsPage() {
         {bulk && (
           <DialogContent title="Add a range of rooms" description="Creates every number in the range; numbers that exist are skipped.">
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); addBulk.mutate() }}>
-              <Field label="Room type"><Select value={bulk.roomTypeId} onChange={(e) => setBulk({ ...bulk, roomTypeId: e.target.value })}>{types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></Field>
+              <Field label="Room type" action={<SetupLink to="/frontdesk/room-types" missing={types.data?.length === 0}>{types.data?.length === 0 ? 'Add a room type first' : 'Add a room type'}</SetupLink>}><Select value={bulk.roomTypeId} onChange={(e) => setBulk({ ...bulk, roomTypeId: e.target.value })}>{types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></Field>
               <div className="grid grid-cols-4 gap-3">
                 <Field label="Prefix"><Input value={bulk.prefix} placeholder="e.g. A" onChange={(e) => setBulk({ ...bulk, prefix: e.target.value })} /></Field>
                 <Field label="From"><Input type="number" value={bulk.from} onChange={(e) => setBulk({ ...bulk, from: num(e.target.value) })} /></Field>
@@ -267,7 +268,9 @@ export function RatePlansPage() {
   return (
     <>
       <PageHeader title="Rate plans" description="Prices per room type with weekend rates, seasons, extra-guest supplements, deposit and cancellation rules. Weekend nights are set in Settings (frontdesk.weekend_days)."
-        actions={can && <Button onClick={() => setEdit({ form: blank() })} disabled={!types.data?.length}><Plus /> Rate plan</Button>} />
+        actions={can && (types.data?.length === 0
+          ? <SetupLink to="/frontdesk/room-types" missing>Add a room type first</SetupLink>
+          : <Button onClick={() => setEdit({ form: blank() })} disabled={!types.data?.length}><Plus /> Rate plan</Button>)} />
       <div className="grid gap-4 lg:grid-cols-2">
         {plans.data?.map((p) => (
           <div key={p.id} className={`rounded-xl border bg-card p-4 ${p.isActive ? '' : 'opacity-60'}`}>
@@ -296,14 +299,14 @@ export function RatePlansPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && (
           <DialogContent title={edit.id ? `Edit ${edit.form.name}` : 'New rate plan'} className="max-w-3xl">
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...edit, form: { ...edit.form, prices: edit.form.prices.filter((p) => p.rate > 0) } }) }}>
+            <form data-draft className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...edit, form: { ...edit.form, prices: edit.form.prices.filter((p) => p.rate > 0) } }) }}>
               <div className="grid grid-cols-[110px_1fr_160px] gap-3">
                 <Field label="Code"><Input placeholder="Automatic" value={edit.form.code} maxLength={16} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, code: e.target.value.toUpperCase() } })} /></Field>
                 <Field label="Name"><Input value={edit.form.name} required onChange={(e) => setEdit({ ...edit, form: { ...edit.form, name: e.target.value } })} /></Field>
                 <Field label="Kind"><Select value={edit.form.kind} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, kind: e.target.value as RatePlanKind } })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</Select></Field>
               </div>
               {edit.form.kind === 'Corporate' && (
-                <Field label="Corporate account"><Select value={edit.form.corporateAccountId ?? ''} required onChange={(e) => setEdit({ ...edit, form: { ...edit.form, corporateAccountId: e.target.value || null } })}><option value="">Choose…</option>{corporates.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
+                <Field label="Corporate account" action={<SetupLink to="/frontdesk/corporates">Add an account</SetupLink>}><Select value={edit.form.corporateAccountId ?? ''} required onChange={(e) => setEdit({ ...edit, form: { ...edit.form, corporateAccountId: e.target.value || null } })}><option value="">Choose…</option>{corporates.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
               )}
               <div>
                 <div className="mb-1 text-sm font-medium">Prices per night (GH₵) <span className="font-normal text-muted-foreground">— leave a room type at 0 to not sell it on this plan</span></div>
@@ -398,7 +401,7 @@ export function CorporatesPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && f && (
           <DialogContent title={edit.id ? f.name : 'New corporate account'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <div className="grid grid-cols-[110px_1fr] gap-3">
                 <Field label="Code"><Input placeholder="Automatic" value={f.code} maxLength={16} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
                 <Field label="Company name"><Input value={f.name} required onChange={(e) => set({ name: e.target.value })} /></Field>
@@ -464,7 +467,7 @@ export function GuestsPage() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && f && (
           <DialogContent title={edit.id ? f.fullName : 'New guest'}>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
+            <form data-draft className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
               <Field label="Full name"><Input value={f.fullName} required onChange={(e) => set({ fullName: e.target.value })} /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Phone"><Input value={f.phone ?? ''} onChange={(e) => set({ phone: e.target.value })} /></Field>

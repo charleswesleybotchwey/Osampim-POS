@@ -20,7 +20,20 @@ public sealed record SetupRequest(string BusinessName, string? PropertyName, str
 public sealed class SetupGate
 {
     private const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
-    public string Code { get; } = NewCode(8);
+    public string Code { get; }
+
+    public SetupGate() : this(null) { }
+
+    /// <summary>
+    /// A new code every start, unless the install script chose one (Setup:Code): an online server has nobody sitting at it to read
+    /// setup-code.txt, so its script makes a random code, keeps it in the server's private settings and shows it to the installer.
+    /// A code that is short or has other characters is ignored, so a weak one cannot be configured by mistake.
+    /// </summary>
+    public SetupGate(string? configured)
+    {
+        var c = (configured ?? "").Trim().ToUpperInvariant().Replace("-", "").Replace(" ", "");
+        Code = c.Length is >= 8 and <= 32 && c.All(ch => ch is (>= 'A' and <= 'Z') or (>= '0' and <= '9')) ? c : NewCode(8);
+    }
 
     public static string NewCode(int length) => string.Concat(Enumerable.Range(0, length).Select(_ => Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)]));
 
